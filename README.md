@@ -92,7 +92,7 @@ await player.load('https://example.com/live/room1.flv');
 |---|---|
 | AAC | MSE（`mp4a`）或 WebCodecs `AudioDecoder` |
 | MP3 | WebCodecs `AudioDecoder` |
-| G.711 A-law / μ-law | JS 解码 + Web Audio；MSE 不支持时自动走旁路 |
+| G.711 A-law / μ-law | JS 解码 + Web Audio；MSE 不支持时自动走旁路（FLV 与 fMP4 均可） |
 
 G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里没有对应
 `SourceBuffer`，FluxKit 会用 **MSE 播视频 + Web Audio 播 G.711** 的混合方式，

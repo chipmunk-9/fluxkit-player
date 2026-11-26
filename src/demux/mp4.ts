@@ -569,11 +569,6 @@ export class Mp4Demuxer implements Demuxer {
     if (r.remaining < 8) return null;
     const entrySize = r.u32();
     const format = r.fourcc();
-    if (format === 'ec-3' || format === 'ac-3') {
-      this.sink.onError?.(new FluxKitError('UNSUPPORTED_AUDIO', `Dolby ${format} audio is not supported`));
-      return null;
-    }
-    if (format !== 'mp4a') return null;
 
     const entryStart = r.offset;
     r.skip(6);
@@ -582,6 +577,23 @@ export class Mp4Demuxer implements Demuxer {
     const channels = r.u16();
     r.skip(6); // samplesize + pre_defined + reserved
     const sampleRate = r.u32() >>> 16;
+
+    if (format === 'alaw' || format === 'ulaw') {
+      // G.711 in fMP4 (ZLMediaKit and some cameras use this).
+      return {
+        kind: 'audio',
+        id: trackId,
+        codec: format === 'alaw' ? 'g711a' : 'g711u',
+        timescale,
+        sampleRate: sampleRate || 8000,
+        channels: channels || 1,
+      };
+    }
+    if (format === 'ec-3' || format === 'ac-3') {
+      this.sink.onError?.(new FluxKitError('UNSUPPORTED_AUDIO', `Dolby ${format} audio is not supported`));
+      return null;
+    }
+    if (format !== 'mp4a') return null;
 
     const childStart = entryStart + 28;
     const childBytes = stsd.subarray(childStart, entryStart + (entrySize - 8));
