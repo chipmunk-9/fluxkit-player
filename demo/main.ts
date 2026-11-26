@@ -36,7 +36,14 @@ function appendLog(level: string, message: string): void {
 }
 
 function showError(err: unknown): void {
-  const message = err instanceof Error ? `${(err as { code?: string }).code ?? 'ERROR'}: ${err.message}` : String(err);
+  let message = err instanceof Error ? `${(err as { code?: string }).code ?? 'ERROR'}: ${err.message}` : String(err);
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    message +=
+      '\n\n常见原因：\n' +
+      '· 源站 HTTPS 是自签证书：浏览器在 fetch 阶段就会拦截，请先信任证书；\n' +
+      '· 跨域缺少 Access-Control-Allow-Origin：需要源站放行，或走同源反向代理。\n' +
+      '本地调试可把 https 源站代理到 http://localhost:5173 下再播放。';
+  }
   overlay.textContent = message;
   overlay.classList.remove('hidden');
 }

@@ -61,7 +61,10 @@ export class StreamSource implements MediaSourceLike {
     await this.http.start(
       this.url,
       {
-        onData: (chunk) => this.demuxer.push(chunk),
+        onData: (chunk) => {
+          this.ctx.onBytes?.(chunk.byteLength);
+          this.demuxer.push(chunk);
+        },
         onEnd: () => {
           this.demuxer.flush();
           this.ctx.onEnd();

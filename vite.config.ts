@@ -28,5 +28,16 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 5173,
     open: false,
+    proxy: {
+      // Dev-only workaround for streams behind a self-signed HTTPS cert:
+      // /zlm/live/x.flv -> https://172.16.1.54/zlm/live/x.flv
+      // Remove this and use a trusted certificate in production.
+      '/zlm': {
+        target: process.env.FLUXKIT_ZLM_TARGET || 'https://172.16.1.54',
+        changeOrigin: true,
+        secure: false,
+        ws: true,
+      },
+    },
   },
 }));

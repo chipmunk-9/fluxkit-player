@@ -348,6 +348,22 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - **软解不参与 A/V 漂移校正**：以音频时钟为准，音频不可用时使用系统时钟。
 - 仅支持 fMP4 的 MSE 封装；不生成 MPEG-TS。
 
+## 常见问题
+
+**播放不了，先检查网络层，而不是解码器：**
+
+- `HTTP 301 → HTTPS`：如果目标 HTTPS 使用自签证书，浏览器会在 `fetch` 阶段直接拦截
+  （`ERR_CERT_AUTHORITY_INVALID`），CORS 都还没开始。请在浏览器里访问一次并信任证书，
+  或给源站换成受信任的证书，或通过同源反向代理播放。
+- 跨域：源站必须返回 `Access-Control-Allow-Origin`（或页面与流同源，或走代理）。
+- 浏览器能打开 URL ≠ 能播放：`<video>` 的原生播放可以容忍一些证书/跨域差异，
+  而 MSE/WebCodecs 走 `fetch`，规则更严格。
+
+```bash
+# 开发期同源代理示例（Vite）：/zlm/* → https://172.16.1.54/zlm/*
+# vite.config.ts 里已给出 /zlm 的示例配置（secure: false）
+```
+
 ## 开发
 
 ```bash
