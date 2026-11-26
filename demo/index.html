@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FluxKit · 流光播放器</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">▲</span>
+        <div>
+          <h1>FluxKit</h1>
+          <p>一个播放器，所有流媒体 · H.264 / H.265 硬解</p>
+        </div>
+      </div>
+      <div class="badges">
+        <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span><span>RTSP</span><span>RTMP</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="player-column">
+        <div class="stage-wrap">
+          <div id="stage" class="stage"></div>
+          <div id="overlay" class="overlay hidden"></div>
+        </div>
+
+        <div class="controls">
+          <button id="playPause" class="primary">暂停</button>
+          <button id="stop">停止</button>
+          <label class="volume">
+            音量
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="1" />
+          </label>
+          <span id="time" class="time">00:00 / --:--</span>
+          <span id="mode" class="mode">idle</span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="card">
+          <h2>播放地址</h2>
+          <div class="row">
+            <input id="url" type="text" spellcheck="false" placeholder="https://…/live.flv  |  rtsp://…  |  …/index.m3u8" />
+            <button id="load" class="primary">播放</button>
+          </div>
+          <div class="row presets">
+            <select id="preset">
+              <option value="">— 示例地址 —</option>
+              <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">HLS · H.264 (mux)</option>
+              <option value="https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8">HLS · fMP4</option>
+              <option value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4">MP4 · H.264</option>
+            </select>
+            <select id="decoder">
+              <option value="auto">解码器：自动</option>
+              <option value="mse">强制 MSE</option>
+              <option value="webcodecs">强制 WebCodecs</option>
+              <option value="native">浏览器原生</option>
+            </select>
+          </div>
+          <details class="gateways">
+            <summary>RTSP / RTMP 网关（浏览器无法直连 TCP）</summary>
+            <label>RTSP WebSocket 网关 <input id="rtspGateway" placeholder="ws://localhost:8888/rtsp" /></label>
+            <label>RTMP WebSocket 网关 <input id="rtmpGateway" placeholder="ws://localhost:8888/rtmp" /></label>
+          </details>
+          <label class="check">
+            <input id="fallback" type="checkbox" checked />
+            解码失败时回退浏览器原生播放
+          </label>
+          <label class="check">
+            <input id="logDebug" type="checkbox" />
+            调试日志
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>运行状态</h2>
+          <dl id="stats" class="stats">
+            <div><dt>协议</dt><dd id="s-protocol">—</dd></div>
+            <div><dt>解码</dt><dd id="s-decoder">—</dd></div>
+            <div><dt>编码</dt><dd id="s-codec">—</dd></div>
+            <div><dt>分辨率</dt><dd id="s-resolution">—</dd></div>
+            <div><dt>帧率</dt><dd id="s-fps">—</dd></div>
+            <div><dt>码率</dt><dd id="s-kbps">—</dd></div>
+            <div><dt>缓冲</dt><dd id="s-buffer">—</dd></div>
+            <div><dt>延迟</dt><dd id="s-latency">—</dd></div>
+            <div><dt>已接收</dt><dd id="s-bytes">—</dd></div>
+            <div><dt>丢帧</dt><dd id="s-dropped">—</dd></div>
+          </dl>
+        </div>
+
+        <div class="card logs">
+          <h2>日志</h2>
+          <pre id="log"></pre>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

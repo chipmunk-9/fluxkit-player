@@ -1,0 +1,213 @@
+/** HLS playlist (m3u8) parsing. */
+
+export interface HlsVariant {
+  uri: string;
+  bandwidth: number;
+  resolution?: string;
+  codecs?: string;
+  frameRate?: number;
+}
+
+export interface HlsKey {
+  method: string;
+  uri?: string;
+}
+
+export interface HlsByteRange {
+  offset: number;
+  length: number;
+}
+
+export interface HlsSegment {
+  uri: string;
+  duration: number;
+  sequence: number;
+  discontinuity: boolean;
+  byterange?: HlsByteRange;
+  map?: string;
+  key?: HlsKey;
+}
+
+export interface HlsMediaPlaylist {
+  targetDuration: number;
+  mediaSequence: number;
+  segments: HlsSegment[];
+  endList: boolean;
+  map?: string;
+  encrypted: boolean;
+}
+
+export function resolveUrl(uri: string, base: string): string {
+  try {
+    return new URL(uri, base).href;
+  } catch {
+    return uri;
+  }
+}
+
+/** Parse `KEY=VALUE,KEY="a,b"` attribute lists. */
+export function parseAttributes(input: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  let current = '';
+  let quoted = false;
+  const parts: string[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '"') quoted = !quoted;
+    if (ch === ',' && !quoted) {
+      parts.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  parts.push(current);
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    let value = part.slice(eq + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+    out[key] = value;
+  }
+  return out;
+}
+
+function lines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+}
+
+export function parseMasterPlaylist(text: string, baseUrl: string): HlsVariant[] {
+  const variants: HlsVariant[] = [];
+  const all = lines(text);
+  for (let i = 0; i < all.length; i++) {
+    const line = all[i];
+    if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
+    const attrs = parseAttributes(line.slice('#EXT-X-STREAM-INF:'.length));
+    let uri = '';
+    for (let j = i + 1; j < all.length; j++) {
+      if (!all[j].startsWith('#')) {
+        uri = all[j];
+        break;
+      }
+    }
+    if (!uri) continue;
+    variants.push({
+      uri: resolveUrl(uri, baseUrl),
+      bandwidth: Number(attrs.BANDWIDTH ?? 0),
+      resolution: attrs.RESOLUTION,
+      codecs: attrs.CODECS,
+      frameRate: attrs['FRAME-RATE'] ? Number(attrs['FRAME-RATE']) : undefined,
+    });
+  }
+  return variants;
+}
+
+function parseByteRange(value: string, lastEnd: number): HlsByteRange {
+  const [lenStr, offStr] = value.split('@');
+  const length = Number(lenStr);
+  const offset = offStr !== undefined ? Number(offStr) : lastEnd;
+  return { offset: Number.isFinite(offset) ? offset : 0, length: Number.isFinite(length) ? length : 0 };
+}
+
+export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlaylist {
+  const all = lines(text);
+  const playlist: HlsMediaPlaylist = {
+    targetDuration: 4,
+    mediaSequence: 0,
+    segments: [],
+    endList: false,
+    encrypted: false,
+  };
+
+  let duration = 0;
+  let discontinuity = false;
+  let byterange: HlsByteRange | undefined;
+  let map: string | undefined;
+  let key: HlsKey | undefined;
+  const lastRangeEndByUri = new Map<string, number>();
+
+  for (let i = 0; i < all.length; i++) {
+    const line = all[i];
+    if (line.startsWith('#EXT-X-TARGETDURATION:')) {
+      playlist.targetDuration = Number(line.slice('#EXT-X-TARGETDURATION:'.length)) || 4;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+      playlist.mediaSequence = Number(line.slice('#EXT-X-MEDIA-SEQUENCE:'.length)) || 0;
+      continue;
+    }
+    if (line === '#EXT-X-ENDLIST') {
+      playlist.endList = true;
+      continue;
+    }
+    if (line === '#EXT-X-DISCONTINUITY') {
+      discontinuity = true;
+      continue;
+    }
+    if (line.startsWith('#EXTINF:')) {
+      duration = Number(line.slice('#EXTINF:'.length).split(',')[0]) || 0;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-BYTERANGE:')) {
+      // The next URI line is the segment this range belongs to; use its last
+      // end offset when "@offset" is omitted.
+      const next = all[i + 1];
+      const lastEnd = next && !next.startsWith('#') ? lastRangeEndByUri.get(resolveUrl(next, baseUrl)) ?? 0 : 0;
+      byterange = parseByteRange(line.slice('#EXT-X-BYTERANGE:'.length), lastEnd);
+      continue;
+    }
+    if (line.startsWith('#EXT-X-MAP:')) {
+      const attrs = parseAttributes(line.slice('#EXT-X-MAP:'.length));
+      if (attrs.URI) {
+        map = resolveUrl(attrs.URI, baseUrl);
+        if (!playlist.map) playlist.map = map;
+      }
+      continue;
+    }
+    if (line.startsWith('#EXT-X-KEY:')) {
+      const attrs = parseAttributes(line.slice('#EXT-X-KEY:'.length));
+      if (attrs.METHOD && attrs.METHOD !== 'NONE') {
+        playlist.encrypted = true;
+        key = { method: attrs.METHOD, uri: attrs.URI ? resolveUrl(attrs.URI, baseUrl) : undefined };
+      } else {
+        key = undefined;
+      }
+      continue;
+    }
+    if (line.startsWith('#')) continue;
+
+    const uri = resolveUrl(line, baseUrl);
+    const segment: HlsSegment = {
+      uri,
+      duration,
+      sequence: playlist.mediaSequence + playlist.segments.length,
+      discontinuity,
+      map: map ?? playlist.map,
+      key,
+    };
+    if (byterange) {
+      segment.byterange = byterange;
+      lastRangeEndByUri.set(uri, byterange.offset + byterange.length);
+    } else {
+      lastRangeEndByUri.delete(uri);
+    }
+    playlist.segments.push(segment);
+    duration = 0;
+    discontinuity = false;
+    byterange = undefined;
+  }
+
+  return playlist;
+}
+
+/** Pick a variant under the bitrate cap, preferring the highest quality. */
+export function selectVariant(variants: HlsVariant[], maxBandwidth?: number): HlsVariant | null {
+  if (variants.length === 0) return null;
+  const allowed = maxBandwidth ? variants.filter((v) => !v.bandwidth || v.bandwidth <= maxBandwidth) : variants;
+  const pool = allowed.length > 0 ? allowed : variants;
+  return [...pool].sort((a, b) => b.bandwidth - a.bandwidth)[0] ?? null;
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>FluxKit e2e</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      #stage {
+        width: 640px;
+        height: 360px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script type="module">
+      import { FluxKit } from '/dist/fluxkit.js';
+
+      const params = new URLSearchParams(location.search);
+      const url = params.get('url');
+      const decoder = params.get('decoder') ?? 'auto';
+
+      const player = new FluxKit('#stage', {
+        decoder,
+        autoplay: true,
+        muted: true,
+        logLevel: 'debug',
+        segmentDuration: 300,
+      });
+
+      window.__logs = [];
+      window.__error = null;
+      window.__player = player;
+
+      player.on('log', (l) => window.__logs.push(`${l.level}: ${l.message}`));
+      player.on('error', (e) => {
+        window.__error = { code: e.code ?? 'ERROR', message: e.message };
+      });
+
+      player.load(url).catch((e) => {
+        window.__error = { code: e.code ?? 'LOAD_ERROR', message: String(e && e.message ? e.message : e) };
+      });
+
+      window.__snapshot = () => {
+        const s = player.stats;
+        return {
+          error: window.__error,
+          currentTime: Math.round(player.currentTime * 100) / 100,
+          paused: player.paused,
+          duration: Number.isFinite(player.duration) ? player.duration : 'inf',
+          decoder: player.decoderMode,
+          stats: {
+            protocol: s.protocol,
+            decoder: s.decoder,
+            videoCodec: s.videoCodec ?? null,
+            width: s.width ?? 0,
+            height: s.height ?? 0,
+            fps: s.fps,
+            kbps: s.kbps,
+            frames: s.decodedVideoFrames,
+            dropped: s.droppedVideoFrames,
+            bufferAhead: Math.round(s.bufferAhead * 100) / 100,
+          },
+          video: {
+            width: player.videoElement.videoWidth,
+            height: player.videoElement.videoHeight,
+            readyState: player.videoElement.readyState,
+            display: getComputedStyle(player.videoElement).display,
+          },
+          canvas: {
+            width: player.canvasElement.width,
+            height: player.canvasElement.height,
+            display: getComputedStyle(player.canvasElement).display,
+          },
+          logs: window.__logs.slice(-20),
+        };
+      };
+    </script>
+  </body>
+</html>

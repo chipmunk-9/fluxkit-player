@@ -1,0 +1,936 @@
+/**
+ * FluxKit player façade.
+ *
+ *   const player = new FluxKit('#stage', { decoder: 'auto' });
+ *   await player.load('https://example.com/live/stream.flv');
+ *
+ * The player wires a Source (container + transport) into a Timeline, a
+ * Segmenter, and a Renderer (MSE or WebCodecs), and exposes playback controls
+ * plus typed events.
+ */
+import type {
+  FluxKitOptions,
+  LoadOptions,
+  PlayerEvents,
+  PlayerStats,
+  Protocol,
+  Renderer,
+  Sample,
+  SourceContext,
+  Track,
+  VideoTrack,
+} from './types';
+import { FluxKitError } from './types';
+import { detectProtocol, resolveOptions, type ResolvedOptions } from './config';
+import { Emitter } from './utils/events';
+import { Logger } from './utils/log';
+import { deferred, withTimeout, type Deferred } from './utils/async';
+import { Timeline } from './pipeline/timeline';
+import { Segmenter } from './pipeline/segmenter';
+import { StreamSource } from './source/stream';
+import { HlsSource } from './source/hls';
+import { RtmpSource } from './source/rtmp';
+import { RtspSource } from './source/rtsp';
+import type { MediaSourceLike } from './types';
+import { MseRenderer } from './render/mse';
+import { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
+import { mimeTypeFor } from './remux/fmp4';
+
+export const VERSION = '0.1.0';
+
+const EMPTY_STATS: PlayerStats = {
+  bytesReceived: 0,
+  kbps: 0,
+  protocol: 'flv',
+  decoder: 'none',
+  hardwareAcceleration: 'unknown',
+  fps: 0,
+  decodedVideoFrames: 0,
+  droppedVideoFrames: 0,
+  bufferAhead: 0,
+  latency: 0,
+  live: false,
+  droppedAudioFrames: 0,
+};
+
+interface Stage {
+  container: HTMLElement;
+  video: HTMLVideoElement;
+  canvas: HTMLCanvasElement;
+  created: HTMLElement[];
+}
+
+function createStage(target: HTMLElement | string): Stage {
+  const element = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
+  if (!element) throw new FluxKitError('ELEMENT_NOT_FOUND', `element not found: ${String(target)}`);
+
+  const video = element instanceof HTMLVideoElement ? element : null;
+  const canvas = element instanceof HTMLCanvasElement ? element : null;
+  const container = video || canvas ? (element.parentElement ?? element) : element;
+  const created: HTMLElement[] = [];
+
+  if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+
+  const videoEl = video ?? document.createElement('video');
+  if (!video) {
+    videoEl.style.cssText = 'display:block;width:100%;height:100%;background:#000;object-fit:contain';
+    videoEl.setAttribute('playsinline', '');
+    videoEl.preload = 'auto';
+    container.appendChild(videoEl);
+    created.push(videoEl);
+  }
+  videoEl.playsInline = true;
+  if (!videoEl.style.objectFit) videoEl.style.objectFit = 'contain';
+
+  const canvasEl = canvas ?? document.createElement('canvas');
+  if (!canvas) {
+    canvasEl.style.cssText =
+      'position:absolute;inset:0;width:100%;height:100%;display:none;background:#000';
+    container.appendChild(canvasEl);
+    created.push(canvasEl);
+  }
+  canvasEl.style.position = 'absolute';
+  canvasEl.style.inset = '0';
+
+  return { container, video: videoEl, canvas: canvasEl, created };
+}
+
+function bufferedContains(buffered: TimeRanges, time: number, tolerance = 0.25): boolean {
+  for (let i = 0; i < buffered.length; i++) {
+    if (time >= buffered.start(i) - tolerance && time <= buffered.end(i) + tolerance) return true;
+  }
+  return false;
+}
+
+export class FluxKit {
+  static readonly version = VERSION;
+
+  static isSupported(): boolean {
+    if (typeof window === 'undefined') return false;
+    return typeof MediaSource !== 'undefined' || isWebCodecsSupported();
+  }
+
+  private readonly options: ResolvedOptions;
+  private readonly logger: Logger;
+  private readonly emitter = new Emitter<PlayerEvents>();
+  private readonly stage: Stage;
+  private readonly video: HTMLVideoElement;
+  private readonly canvas: HTMLCanvasElement;
+
+  private readonly tracks = new Map<number, Track>();
+  private readonly timeline: Timeline;
+  private readonly segmenter: Segmenter;
+
+  private source: MediaSourceLike | null = null;
+  private renderer: Renderer | null = null;
+  private rendererPromise: Promise<void> | null = null;
+  private lastRendererError: Error | null = null;
+
+  private url = '';
+  private protocol: Protocol = 'flv';
+  private live = false;
+  private startMs = 0;
+  private nativeMode = false;
+  private loadId = 0;
+  private destroyed = false;
+  private preBuffer: Sample[] = [];
+  private readyDeferred: Deferred<void> | null = null;
+  private readonly switchAttempts = new Set<Protocol>();
+  private pendingSeek: number | null = null;
+
+  private statsTimer = 0;
+  private lastStats: PlayerStats = EMPTY_STATS;
+  private bytes = 0;
+  private lastBytes = 0;
+  private lastStatsAt = 0;
+  private lastFrames = 0;
+  private lastFpsAt = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private audioOnlyTimer = 0;
+  private wcPaused = false;
+  private sourcePaused = false;
+
+  constructor(target: HTMLElement | string, options: FluxKitOptions = {}) {
+    this.options = resolveOptions(options);
+    this.logger = new Logger(this.options.logLevel, this.options.logger, (level, message) =>
+      this.emitter.emit('log', { level, message }),
+    );
+    this.stage = createStage(target);
+    this.video = this.stage.video;
+    this.canvas = this.stage.canvas;
+
+    this.video.muted = this.options.muted;
+    this.video.loop = this.options.loop;
+    this.video.volume = this.options.volume;
+    this.video.playsInline = true;
+
+    this.timeline = new Timeline(this.tracks);
+    this.segmenter = new Segmenter({
+      durationMs: this.options.segmentDuration,
+      onSegment: (track, samples) => this.renderer?.write(track, samples),
+      getTrack: (id) => this.tracks.get(id),
+    });
+
+    this.bindVideoEvents();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Public API                                                        */
+  /* ---------------------------------------------------------------- */
+
+  on<K extends keyof PlayerEvents>(type: K, listener: (event: PlayerEvents[K]) => void): () => void {
+    return this.emitter.on(type, listener);
+  }
+
+  once<K extends keyof PlayerEvents>(type: K, listener: (event: PlayerEvents[K]) => void): () => void {
+    return this.emitter.once(type, listener);
+  }
+
+  off<K extends keyof PlayerEvents>(type: K, listener: (event: PlayerEvents[K]) => void): void {
+    this.emitter.off(type, listener);
+  }
+
+  get videoElement(): HTMLVideoElement {
+    return this.video;
+  }
+
+  get canvasElement(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
+  get currentProtocol(): Protocol {
+    return this.protocol;
+  }
+
+  get isLive(): boolean {
+    return this.live;
+  }
+
+  get decoderMode(): string {
+    return this.renderer?.mode ?? (this.nativeMode ? 'native' : 'none');
+  }
+
+  get stats(): PlayerStats {
+    return this.lastStats;
+  }
+
+  /** Current playback position in milliseconds. */
+  get currentTime(): number {
+    if (this.nativeMode || this.renderer?.mode === 'mse') {
+      return (Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0) * 1000;
+    }
+    if (this.renderer instanceof WebCodecsRenderer) return this.renderer.currentTime * 1000;
+    return 0;
+  }
+
+  /** Duration in milliseconds; Infinity for live streams. */
+  get duration(): number {
+    if (this.nativeMode || this.renderer?.mode === 'mse') {
+      const mediaDuration = this.video.duration;
+      if (Number.isFinite(mediaDuration)) return mediaDuration * 1000;
+    }
+    if (this.source && !this.live && typeof this.source.duration === 'number') return this.source.duration * 1000;
+    return Infinity;
+  }
+
+  get paused(): boolean {
+    if (this.nativeMode || this.renderer?.mode === 'mse') return this.video.paused;
+    if (this.renderer?.mode === 'webcodecs') return this.wcPaused;
+    return true;
+  }
+
+  get volume(): number {
+    return this.video.volume;
+  }
+
+  setVolume(volume: number): void {
+    const v = Math.min(1, Math.max(0, volume));
+    this.video.volume = v;
+    this.renderer?.setVolume?.(v);
+  }
+
+  setMuted(muted: boolean): void {
+    this.video.muted = muted;
+  }
+
+  /** Applies to the next load(). */
+  setDecoderMode(mode: FluxKitOptions['decoder']): void {
+    this.options.decoder = mode ?? 'auto';
+  }
+
+  /** Applies to the next load(). */
+  setNativeFallback(enabled: boolean): void {
+    this.options.allowNativeFallback = enabled;
+  }
+
+  /** RTSP/RTMP WebSocket bridges; applies to the next load(). */
+  setTransport(transport: { rtspGateway?: string; rtmpGateway?: string }): void {
+    this.options.transport = { ...this.options.transport, ...transport };
+  }
+
+  async load(url: string, options: LoadOptions = {}): Promise<void> {
+    if (this.destroyed) throw new FluxKitError('DESTROYED', 'this player has been destroyed');
+
+    const loadId = ++this.loadId;
+    this.stopInternal();
+    this.url = url;
+    this.startMs = options.startTime ?? 0;
+    this.live = false;
+    this.nativeMode = false;
+    this.wcPaused = false;
+    this.sourcePaused = false;
+    this.pendingSeek = this.startMs > 0 ? this.startMs : null;
+    this.switchAttempts.clear();
+    this.tracks.clear();
+    this.preBuffer = [];
+    this.timeline.setStart(this.startMs);
+    this.readyDeferred = deferred<void>();
+    this.lastStats = { ...EMPTY_STATS, protocol: this.protocol };
+    this.bytes = 0;
+    this.lastBytes = 0;
+
+    this.protocol = this.options.protocol !== 'auto' ? this.options.protocol : detectProtocol(url);
+
+    this.logger.info(`loading ${this.protocol} ${url}`);
+
+    if (this.shouldUseNative()) {
+      await this.startNative(loadId);
+    } else {
+      this.source = this.createSource(this.protocol, this.startMs);
+      this.live = this.source.live;
+      this.lastStats.live = this.live;
+      try {
+        await this.source.start();
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        this.emitter.emit('error', error);
+        this.readyDeferred.reject(error);
+      }
+    }
+
+    try {
+      await withTimeout(this.readyDeferred.promise, Math.max(15_000, this.options.timeout), 'first frame');
+    } catch (err) {
+      if (loadId === this.loadId) throw err;
+    }
+  }
+
+  async play(): Promise<void> {
+    if (this.destroyed) return;
+    if (this.nativeMode || this.renderer?.mode === 'mse') {
+      this.renderer?.resumeAudio?.();
+      try {
+        await this.video.play();
+      } catch (err) {
+        this.emitter.emit(
+          'error',
+          new FluxKitError('AUTOPLAY_BLOCKED', 'playback was blocked; call play() from a user gesture', err),
+        );
+      }
+      return;
+    }
+    if (this.renderer?.mode === 'webcodecs') {
+      this.wcPaused = false;
+      this.renderer.setPaused?.(false);
+      await this.renderer.resumeAudio?.();
+      this.emitter.emit('play', undefined);
+    }
+  }
+
+  pause(): void {
+    if (this.nativeMode || this.renderer?.mode === 'mse') {
+      this.video.pause();
+      return;
+    }
+    if (this.renderer?.mode === 'webcodecs') {
+      this.wcPaused = true;
+      this.renderer.setPaused?.(true);
+      this.emitter.emit('pause', undefined);
+    }
+  }
+
+  async seek(ms: number): Promise<void> {
+    if (!Number.isFinite(ms) || ms < 0) return;
+
+    if (this.nativeMode) {
+      this.video.currentTime = ms / 1000;
+      this.emitter.emit('seeked', { time: ms });
+      return;
+    }
+
+    if (this.renderer?.mode === 'mse') {
+      const target = ms / 1000;
+      if (bufferedContains(this.video.buffered, target)) {
+        this.video.currentTime = target;
+        this.emitter.emit('seeked', { time: ms });
+        return;
+      }
+      if (!this.live && this.protocol === 'hls') {
+        this.pendingSeek = ms;
+        await this.restartAt(ms);
+        return;
+      }
+    }
+
+    this.emitter.emit(
+      'error',
+      new FluxKitError('SEEK_UNSUPPORTED', 'this stream cannot be seeked outside the buffered range'),
+    );
+  }
+
+  /** Tear down the current stream but keep the player reusable. */
+  stop(): void {
+    this.loadId++;
+    this.stopInternal();
+    this.readyDeferred?.reject(new FluxKitError('STOPPED', 'playback stopped'));
+    this.readyDeferred = null;
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.stopInternal();
+    this.emitter.removeAll();
+    for (const el of this.stage.created) el.remove();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Pipeline                                                          */
+  /* ---------------------------------------------------------------- */
+
+  private shouldUseNative(): boolean {
+    if (this.options.decoder === 'native') return true;
+    return this.protocol === 'hls' && this.options.hls.mode === 'native';
+  }
+
+  private createSource(protocol: Protocol, startMs: number): MediaSourceLike {
+    const ctx = this.buildSourceContext();
+    switch (protocol) {
+      case 'hls':
+        return new HlsSource(this.url, this.options, ctx, startMs);
+      case 'rtsp':
+        return new RtspSource(this.url, this.options, ctx);
+      case 'rtmp':
+        return new RtmpSource(this.url, this.options, ctx);
+      default:
+        return new StreamSource(protocol, this.url, this.options, ctx);
+    }
+  }
+
+  private onTracks(incoming: Track[]): void {
+    let changed = false;
+    for (const track of incoming) {
+      const previous = this.tracks.get(track.id);
+      if (!previous) {
+        this.tracks.set(track.id, track);
+        changed = true;
+      } else if (
+        previous.kind === 'video' &&
+        track.kind === 'video' &&
+        (previous.width !== track.width || previous.height !== track.height || previous.codec !== track.codec)
+      ) {
+        this.tracks.set(track.id, track);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+
+    const tracks = [...this.tracks.values()];
+    this.emitMetadata(tracks);
+
+    if (!this.renderer && !this.rendererPromise) {
+      if (tracks.some((t) => t.kind === 'video')) {
+        this.clearAudioOnlyTimer();
+        void this.startRenderer();
+      } else {
+        // Audio-only stream: give video a moment to show up before committing.
+        if (!this.audioOnlyTimer) {
+          this.audioOnlyTimer = window.setTimeout(() => {
+            this.audioOnlyTimer = 0;
+            if (!this.renderer && this.tracks.size > 0) void this.startRenderer();
+          }, 2000);
+        }
+      }
+      return;
+    }
+
+    if (this.renderer) void this.renderer.attach(tracks);
+  }
+
+  private emitMetadata(tracks: Track[]): void {
+    const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
+    if (!video) return;
+    if (video.width === this.lastWidth && video.height === this.lastHeight) return;
+    this.lastWidth = video.width;
+    this.lastHeight = video.height;
+    this.emitter.emit('metadata', {
+      width: video.width,
+      height: video.height,
+      duration: Number.isFinite(this.duration) ? this.duration / 1000 : undefined,
+      live: this.live,
+    });
+  }
+
+  private async startRenderer(): Promise<void> {
+    if (this.rendererPromise) return;
+    const loadId = this.loadId;
+    this.rendererPromise = this.createRenderer(loadId)
+      .catch((err) => this.onSourceError(err instanceof Error ? err : new Error(String(err))))
+      .finally(() => {
+        this.rendererPromise = null;
+      });
+    await this.rendererPromise;
+  }
+
+  private async createRenderer(loadId: number): Promise<void> {
+    const tracks = [...this.tracks.values()];
+    if (tracks.length === 0) return;
+
+    let renderer: Renderer | null = null;
+    const mode = this.options.decoder;
+    const canMse =
+      typeof MediaSource !== 'undefined' &&
+      mode !== 'webcodecs' &&
+      mode !== 'native' &&
+      tracks.every((track) => {
+        try {
+          return MediaSource.isTypeSupported(mimeTypeFor(track));
+        } catch {
+          return false;
+        }
+      });
+
+    if (canMse) {
+      try {
+        const mse = new MseRenderer(this.video, {
+          live: this.live,
+          liveBufferTarget: this.options.liveBufferTarget,
+          onError: (err) => this.emitter.emit('error', err),
+        });
+        await mse.attach(tracks);
+        renderer = mse;
+        this.logger.info('decoder: MSE');
+      } catch (err) {
+        this.lastRendererError = err instanceof Error ? err : new Error(String(err));
+        this.logger.warn(`MSE unavailable: ${this.lastRendererError.message}`);
+      }
+    }
+
+    if (!renderer && (mode === 'auto' || mode === 'webcodecs')) {
+      if (isWebCodecsSupported()) {
+        try {
+          const webcodecs = new WebCodecsRenderer(
+            {
+              hardwareAcceleration: this.options.hardwareAcceleration,
+              fit: this.options.webcodecs.fit,
+              volume: this.options.volume,
+              onError: (err) => this.emitter.emit('error', err),
+              onFirstFrame: (width, height) => this.emitter.emit('loaded', { width, height }),
+            },
+            this.canvas,
+          );
+          await webcodecs.attach(tracks);
+          renderer = webcodecs;
+          this.video.muted = true;
+          this.logger.info('decoder: WebCodecs');
+        } catch (err) {
+          this.lastRendererError = err instanceof Error ? err : new Error(String(err));
+          this.logger.warn(`WebCodecs unavailable: ${this.lastRendererError.message}`);
+        }
+      }
+    }
+
+    if (!renderer) {
+      if (
+        this.options.allowNativeFallback &&
+        (this.protocol === 'mp4' || this.protocol === 'hls' || this.protocol === 'native')
+      ) {
+        this.logger.warn('falling back to native playback');
+        await this.startNative(loadId);
+        return;
+      }
+      throw this.lastRendererError ?? new FluxKitError('NO_DECODER', 'no decoder is available for this stream');
+    }
+
+    if (loadId !== this.loadId) {
+      renderer.destroy();
+      return;
+    }
+
+    this.renderer = renderer;
+    this.showRenderer(renderer.mode);
+
+    this.emitter.emit('ready', { tracks, protocol: this.protocol, decoder: renderer.mode });
+    const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
+    if (video) this.emitter.emit('metadata', { width: video.width, height: video.height, live: this.live });
+
+    const pending = this.preBuffer;
+    this.preBuffer = [];
+    for (const sample of pending) this.segmenter.push(sample);
+
+    this.readyDeferred?.resolve();
+    this.startStats();
+
+    if (this.options.autoplay) this.safeAutoplay();
+  }
+
+  private onSample(sample: Sample): void {
+    const track = this.tracks.get(sample.trackId);
+    if (!track) return;
+    const normalized = this.timeline.normalize(sample);
+
+    if (!this.renderer) {
+      if (this.preBuffer.length < 4000) this.preBuffer.push(normalized);
+      return;
+    }
+    this.segmenter.push(normalized);
+  }
+
+  private onSourceEnd(): void {
+    this.segmenter.flush();
+    this.renderer?.endOfStream?.();
+
+    if (this.renderer?.mode === 'webcodecs' && !this.live) {
+      const check = window.setInterval(() => {
+        if (this.renderer instanceof WebCodecsRenderer && this.renderer.framesPending > 0) return;
+        window.clearInterval(check);
+        if (!this.destroyed) this.emitter.emit('ended', undefined);
+      }, 200);
+    }
+  }
+
+  private onSourceError(err: Error): void {
+    if (this.destroyed) return;
+
+    if (err instanceof FluxKitError && err.code === 'SWITCH_PROTOCOL') {
+      const detail = err.detail as { protocol?: Protocol } | undefined;
+      const next = detail?.protocol;
+      if (next && !this.switchAttempts.has(next)) {
+        this.switchAttempts.add(next);
+        this.logger.info(`content-type says ${next}; retrying`);
+        void this.switchProtocol(next);
+        return;
+      }
+    }
+
+    if (this.tryNativeFallback(err)) return;
+
+    this.logger.error(err.message);
+    this.emitter.emit('error', err);
+    this.readyDeferred?.reject(err);
+  }
+
+  private tryNativeFallback(err: Error): boolean {
+    if (!this.options.allowNativeFallback) return false;
+    if (this.nativeMode) return false;
+    if (this.protocol !== 'mp4' && this.protocol !== 'hls') return false;
+
+    const code = err instanceof FluxKitError ? err.code : '';
+    const recoverable = [
+      'MP4_MOOV_AT_END',
+      'MSE_UNSUPPORTED_CODEC',
+      'MSE_APPEND_ERROR',
+      'WEBCODECS_UNSUPPORTED',
+      'WEBCODECS_CONFIG_FAILED',
+      'NO_DECODER',
+    ].includes(code);
+    if (!recoverable) return false;
+
+    this.logger.warn(`decoder failed (${code}); falling back to native playback`);
+    void this.startNative(this.loadId);
+    return true;
+  }
+
+  private async switchProtocol(protocol: Protocol): Promise<void> {
+    const loadId = this.loadId;
+    this.stopPipeline();
+    this.tracks.clear();
+    this.preBuffer = [];
+    this.timeline.setStart(this.startMs);
+    this.readyDeferred = deferred<void>();
+    this.protocol = protocol;
+    this.source = this.createSource(protocol, this.startMs);
+    this.live = this.source.live;
+    try {
+      await this.source.start();
+      await this.readyDeferred.promise;
+    } catch (err) {
+      if (loadId === this.loadId) this.onSourceError(err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+
+  private async restartAt(ms: number): Promise<void> {
+    const loadId = this.loadId;
+    this.stopPipeline();
+    this.tracks.clear();
+    this.preBuffer = [];
+    this.startMs = ms;
+    this.timeline.setStart(ms);
+    this.readyDeferred = deferred<void>();
+    this.lastWidth = 0;
+    this.lastHeight = 0;
+
+    this.source = new HlsSource(this.url, this.options, this.buildSourceContext(), ms);
+    this.live = this.source.live;
+    try {
+      await this.source.start();
+      await this.readyDeferred.promise;
+      if (loadId === this.loadId) this.pendingSeek = ms;
+    } catch (err) {
+      this.onSourceError(err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+
+  private buildSourceContext(): SourceContext {
+    return {
+      onTracks: (tracks) => this.onTracks(tracks),
+      onSample: (sample) => this.onSample(sample),
+      onEnd: () => this.onSourceEnd(),
+      onError: (err) => this.onSourceError(err),
+      getBufferAhead: () => this.bufferAhead,
+      getCurrentTime: () => this.currentTime / 1000,
+      onBytes: (bytes) => {
+        this.bytes += bytes;
+      },
+    };
+  }
+
+  private async startNative(loadId: number): Promise<void> {
+    this.stopPipeline();
+    this.nativeMode = true;
+    this.showRenderer('native');
+    this.video.src = this.url;
+    this.video.load();
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => finish(new FluxKitError('NATIVE_TIMEOUT', 'native playback did not start')),
+        Math.max(15_000, this.options.timeout),
+      );
+      const onLoaded = () => finish();
+      const onError = () => finish(new FluxKitError('NATIVE_FAILED', 'native playback failed'));
+      const finish = (err?: Error) => {
+        window.clearTimeout(timer);
+        this.video.removeEventListener('loadedmetadata', onLoaded);
+        this.video.removeEventListener('error', onError);
+        if (err) reject(err);
+        else resolve();
+      };
+      this.video.addEventListener('loadedmetadata', onLoaded);
+      this.video.addEventListener('error', onError);
+    });
+
+    if (loadId !== this.loadId) return;
+
+    this.emitter.emit('ready', { tracks: [], protocol: this.protocol, decoder: 'native' });
+    this.emitter.emit('metadata', {
+      width: this.video.videoWidth,
+      height: this.video.videoHeight,
+      duration: Number.isFinite(this.video.duration) ? this.video.duration : undefined,
+      live: this.live,
+    });
+    this.readyDeferred?.resolve();
+    this.startStats();
+    if (this.options.autoplay) this.safeAutoplay();
+  }
+
+  private safeAutoplay(): void {
+    if (this.renderer?.mode === 'webcodecs') {
+      void this.play();
+      return;
+    }
+    void this.video.play().catch((err) => {
+      this.logger.info(`autoplay blocked: ${String(err)}`);
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Stats / events                                                    */
+  /* ---------------------------------------------------------------- */
+
+  private startStats(): void {
+    if (this.statsTimer) return;
+    this.lastStatsAt = performance.now();
+    this.lastFpsAt = performance.now();
+    this.lastFrames = this.renderer?.stats.decodedVideoFrames ?? 0;
+    this.lastStats = { ...EMPTY_STATS, protocol: this.protocol };
+    this.statsTimer = window.setInterval(() => this.updateStats(), 1000);
+  }
+
+  private get bufferAhead(): number {
+    if (this.nativeMode) {
+      const b = this.video.buffered;
+      for (let i = 0; i < b.length; i++) {
+        if (b.start(i) <= this.video.currentTime && b.end(i) >= this.video.currentTime) {
+          return b.end(i) - this.video.currentTime;
+        }
+      }
+      return 0;
+    }
+    if (this.renderer instanceof MseRenderer) return this.renderer.bufferAhead;
+    if (this.renderer instanceof WebCodecsRenderer) return this.renderer.backlogSeconds;
+    return 0;
+  }
+
+  private updateStats(): void {
+    if (this.destroyed) return;
+    const now = performance.now();
+    const rendererStats = this.renderer?.stats ?? {
+      decodedVideoFrames: 0,
+      droppedVideoFrames: 0,
+      decodedAudioFrames: 0,
+    };
+
+    const dt = Math.max(0.001, (now - this.lastFpsAt) / 1000);
+    const fps = Math.max(0, (rendererStats.decodedVideoFrames - this.lastFrames) / dt);
+    this.lastFrames = rendererStats.decodedVideoFrames;
+    this.lastFpsAt = now;
+
+    const bitrateDt = Math.max(0.001, (now - this.lastStatsAt) / 1000);
+    const kbps = ((this.bytes - this.lastBytes) * 8) / 1000 / bitrateDt;
+    this.lastBytes = this.bytes;
+    this.lastStatsAt = now;
+
+    const bufferAhead = this.bufferAhead;
+
+    this.lastStats = {
+      bytesReceived: this.bytes,
+      kbps: Math.round(kbps),
+      protocol: this.protocol,
+      decoder: this.decoderMode,
+      hardwareAcceleration:
+        this.renderer instanceof WebCodecsRenderer
+          ? this.renderer.acceleration
+          : this.renderer?.mode === 'mse'
+            ? 'preferred'
+            : 'unknown',
+      videoCodec: this.findCodec('video'),
+      audioCodec: this.findCodec('audio'),
+      width: this.lastWidth || this.video.videoWidth || undefined,
+      height: this.lastHeight || this.video.videoHeight || undefined,
+      fps: Math.round(fps * 10) / 10,
+      decodedVideoFrames: rendererStats.decodedVideoFrames,
+      droppedVideoFrames: rendererStats.droppedVideoFrames,
+      bufferAhead,
+      latency: this.live ? bufferAhead : 0,
+      live: this.live,
+      droppedAudioFrames: 0,
+    };
+    this.emitter.emit('stats', this.lastStats);
+
+    if (this.renderer instanceof MseRenderer && !this.live) {
+      this.renderer.trimOld(60);
+    }
+
+    if (this.renderer instanceof WebCodecsRenderer && !this.live) {
+      const backlog = this.renderer.backlogSeconds;
+      if (backlog > 10 && !this.sourcePaused) {
+        this.source?.pause?.();
+        this.sourcePaused = true;
+      } else if (backlog < 4 && this.sourcePaused) {
+        this.source?.resume?.();
+        this.sourcePaused = false;
+      }
+    }
+
+    if (this.live && this.options.catchUp && this.renderer?.mode === 'mse') {
+      const target = this.options.liveBufferTarget;
+      if (bufferAhead > target * 2) this.video.playbackRate = 1.06;
+      else if (bufferAhead < target) this.video.playbackRate = 1;
+    }
+
+    if (this.pendingSeek !== null && !this.nativeMode) {
+      const target = this.pendingSeek / 1000;
+      if (this.renderer?.mode === 'mse' && bufferedContains(this.video.buffered, target, 0.5)) {
+        this.video.currentTime = target;
+        this.emitter.emit('seeked', { time: this.pendingSeek });
+        this.pendingSeek = null;
+      }
+    }
+
+  }
+
+  private findCodec(kind: 'video' | 'audio'): string | undefined {
+    for (const track of this.tracks.values()) {
+      if (track.kind !== kind) continue;
+      if (track.kind === 'video') return track.codec === 'hevc' ? 'HEVC' : 'H.264';
+      return track.codec === 'aac' ? 'AAC' : track.codec.toUpperCase();
+    }
+    return undefined;
+  }
+
+  private bindVideoEvents(): void {
+    this.video.addEventListener('play', () => this.emitter.emit('play', undefined));
+    this.video.addEventListener('pause', () => this.emitter.emit('pause', undefined));
+    this.video.addEventListener('ended', () => {
+      if (this.options.loop && !this.live) {
+        this.video.currentTime = 0;
+        void this.video.play();
+        return;
+      }
+      this.emitter.emit('ended', undefined);
+    });
+    this.video.addEventListener('error', () => {
+      if (this.nativeMode) {
+        this.emitter.emit('error', new FluxKitError('MEDIA_ERROR', 'the media element reported an error', this.video.error));
+      }
+    });
+    this.video.addEventListener('loadedmetadata', () => {
+      if (this.nativeMode) {
+        this.emitter.emit('metadata', {
+          width: this.video.videoWidth,
+          height: this.video.videoHeight,
+          duration: Number.isFinite(this.video.duration) ? this.video.duration : undefined,
+          live: this.live,
+        });
+      }
+    });
+  }
+
+  private showRenderer(mode: Renderer['mode']): void {
+    if (mode === 'webcodecs') {
+      this.canvas.style.display = 'block';
+      this.video.style.display = 'none';
+      return;
+    }
+    this.canvas.style.display = 'none';
+    this.video.style.display = 'block';
+  }
+
+  private clearAudioOnlyTimer(): void {
+    if (this.audioOnlyTimer) {
+      window.clearTimeout(this.audioOnlyTimer);
+      this.audioOnlyTimer = 0;
+    }
+  }
+
+  private stopPipeline(): void {
+    this.sourcePaused = false;
+    this.source?.stop();
+    this.source = null;
+    this.renderer?.destroy();
+    this.renderer = null;
+    this.rendererPromise = null;
+    this.clearAudioOnlyTimer();
+    if (this.statsTimer) {
+      window.clearInterval(this.statsTimer);
+      this.statsTimer = 0;
+    }
+    try {
+      this.video.pause();
+      this.video.removeAttribute('src');
+      this.video.load();
+    } catch {
+      // ignore
+    }
+    this.nativeMode = false;
+  }
+
+  private stopInternal(): void {
+    this.stopPipeline();
+    this.segmenter.flush();
+  }
+}
+
+export default FluxKit;

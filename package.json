@@ -1,0 +1,57 @@
+{
+  "name": "fluxkit",
+  "version": "0.1.0",
+  "description": "One player for every stream — H.264/H.265 hardware-accelerated playback for HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS, RTSP and RTMP on the web.",
+  "keywords": [
+    "video",
+    "player",
+    "h265",
+    "hevc",
+    "h264",
+    "flv",
+    "fmp4",
+    "hls",
+    "rtsp",
+    "rtmp",
+    "webcodecs",
+    "mse",
+    "low-latency"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/fluxkit.umd.cjs",
+  "module": "./dist/fluxkit.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/fluxkit.js",
+      "require": "./dist/fluxkit.umd.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && node e2e/run.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

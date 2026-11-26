@@ -1,0 +1,247 @@
+/**
+ * FluxKit — public types.
+ */
+
+/** Container / transport that FluxKit knows how to read. */
+export type Protocol = 'flv' | 'ws-flv' | 'mp4' | 'fmp4' | 'hls' | 'rtsp' | 'rtmp' | 'native';
+
+/** How compressed frames are turned into pictures. */
+export type DecoderMode = 'auto' | 'mse' | 'webcodecs' | 'native';
+
+export type LogLevel = 'silent' | 'error' | 'warn' | 'info' | 'debug';
+
+export interface VideoTrack {
+  kind: 'video';
+  /** MP4 track id (1-based). */
+  id: number;
+  codec: 'avc' | 'hevc';
+  /** Ticks per second for this track's dts/pts. */
+  timescale: number;
+  width: number;
+  height: number;
+  fps?: number;
+  /** avcC / hvcC decoder configuration record. */
+  codecPrivate: Uint8Array;
+  profile?: number;
+  level?: number;
+}
+
+export interface AudioTrack {
+  kind: 'audio';
+  id: number;
+  codec: 'aac' | 'mp3' | 'opus';
+  timescale: number;
+  sampleRate: number;
+  channels: number;
+  /** AudioSpecificConfig for AAC. */
+  codecPrivate?: Uint8Array;
+}
+
+export type Track = VideoTrack | AudioTrack;
+
+/**
+ * One coded access unit.
+ *
+ * Video `data` is always in AVCC form (4-byte big-endian NAL length prefixes),
+ * regardless of the container it came from.
+ */
+export interface Sample {
+  trackId: number;
+  kind: 'video' | 'audio';
+  dts: number;
+  pts: number;
+  duration: number;
+  keyframe: boolean;
+  data: Uint8Array;
+}
+
+export interface DemuxerSink {
+  onTracks(tracks: Track[]): void;
+  onSample(sample: Sample): void;
+  onError?(err: Error): void;
+}
+
+export interface Demuxer {
+  readonly format: string;
+  /** Feed bytes. `position` is the absolute byte offset of `chunk[0]` when known. */
+  push(chunk: Uint8Array, position?: number): void;
+  /** Signal end of input; flush any buffered access units. */
+  flush(): void;
+  reset(): void;
+}
+
+export interface SourceContext {
+  onTracks(tracks: Track[]): void;
+  onSample(sample: Sample): void;
+  onEnd(): void;
+  onError(err: Error): void;
+  /** Seconds of media already buffered ahead of the playhead (used to pace HLS). */
+  getBufferAhead?: () => number;
+  getCurrentTime?: () => number;
+  /** Bytes received, for the stats overlay. */
+  onBytes?: (bytes: number) => void;
+}
+
+export interface MediaSourceLike {
+  readonly protocol: Protocol;
+  start(): Promise<void>;
+  stop(): void;
+  seek?(ms: number): Promise<void>;
+  /** Stop reading from the network (backpressure); optional. */
+  pause?(): void;
+  resume?(): void;
+  readonly live: boolean;
+  readonly duration?: number;
+}
+
+export interface RendererStats {
+  decodedVideoFrames: number;
+  droppedVideoFrames: number;
+  decodedAudioFrames: number;
+}
+
+export interface Renderer {
+  readonly mode: 'mse' | 'webcodecs' | 'native';
+  attach(tracks: Track[]): Promise<void>;
+  /** `samples` are sorted by dts and share a timeline. */
+  write(track: Track, samples: Sample[]): void;
+  flush(): void;
+  reset(): void;
+  destroy(): void;
+  endOfStream?(): void;
+  resumeAudio?(): Promise<void> | void;
+  setVolume?(volume: number): void;
+  setPaused?(paused: boolean): void;
+  readonly stats: RendererStats;
+}
+
+export interface PlayerStats {
+  /** Bytes received from the network since load(). */
+  bytesReceived: number;
+  /** Instantaneous bitrate in bits/second (1s window). */
+  kbps: number;
+  /** Protocol in use. */
+  protocol: Protocol;
+  /** 'mse' | 'webcodecs' | 'native'. */
+  decoder: string;
+  /** Whether the active video decoder prefers hardware acceleration. */
+  hardwareAcceleration: 'preferred' | 'software' | 'unknown';
+  videoCodec?: string;
+  audioCodec?: string;
+  width?: number;
+  height?: number;
+  /** Frames per second currently being rendered. */
+  fps: number;
+  decodedVideoFrames: number;
+  droppedVideoFrames: number;
+  /** Seconds of media buffered ahead of the playhead. */
+  bufferAhead: number;
+  /** Live latency estimate in seconds (buffer end - currentTime). */
+  latency: number;
+  live: boolean;
+  droppedAudioFrames: number;
+}
+
+export class FluxKitError extends Error {
+  readonly code: string;
+  readonly detail?: unknown;
+
+  constructor(code: string, message: string, detail?: unknown) {
+    super(message);
+    this.name = 'FluxKitError';
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+export interface PlayerEvents {
+  /** Tracks discovered and renderer attached. Playback can start. */
+  ready: { tracks: Track[]; protocol: Protocol; decoder: string };
+  /** First frames rendered. */
+  loaded: { width: number; height: number };
+  metadata: { width: number; height: number; duration?: number; live: boolean };
+  stats: PlayerStats;
+  error: FluxKitError | Error;
+  ended: void;
+  seeked: { time: number };
+  play: void;
+  pause: void;
+  log: { level: string; message: string };
+}
+
+export interface LoggerLike {
+  (level: 'error' | 'warn' | 'info' | 'debug', message: string, ...args: unknown[]): void;
+}
+
+export interface RetryOptions {
+  /** Max reconnect attempts, 0 disables reconnecting. */
+  maxRetries: number;
+  /** Base delay in ms, doubled on each attempt. */
+  delay: number;
+  maxDelay: number;
+}
+
+export interface FluxKitOptions {
+  /** Force a decoder. Default 'auto'. */
+  decoder?: DecoderMode;
+  /** Force a protocol instead of sniffing the URL. */
+  protocol?: Protocol | 'auto';
+  /** Autoplay after the first frames arrive. */
+  autoplay?: boolean;
+  /** Start muted (required for most autoplay policies). */
+  muted?: boolean;
+  loop?: boolean;
+  volume?: number;
+  /** 'auto' lets FluxKit pick. */
+  logLevel?: LogLevel;
+  logger?: LoggerLike;
+  /** Allow falling back to the browser's native player for MP4/HLS. */
+  allowNativeFallback?: boolean;
+  /** Prefer hardware decoding in WebCodecs. */
+  hardwareAcceleration?: 'no-preference' | 'prefer-hardware' | 'prefer-software';
+  /** Target fragment size handed to MSE, ms. Lower = lower latency. */
+  segmentDuration?: number;
+  /** Keep at most this many seconds buffered in MSE for live streams. */
+  liveBufferTarget?: number;
+  /** Speed up playback slightly when far behind a live edge. */
+  catchUp?: boolean;
+  /** Reconnect policy for network streams. */
+  retry?: Partial<RetryOptions>;
+  /** Timeout for connect/handshake, ms. */
+  timeout?: number;
+  /** Extra headers for HTTP requests (may be rejected by CORS preflight). */
+  headers?: Record<string, string>;
+  /**
+   * Gateways for protocols a browser cannot speak directly.
+   * RTSP and RTMP require a WebSocket bridge on your server.
+   */
+  transport?: {
+    /** e.g. ws://localhost:8888/rtsp — receives RTSP text, returns RTP. */
+    rtspGateway?: string;
+    /** e.g. ws://localhost:8888/rtmp — proxies raw RTMP bytes. */
+    rtmpGateway?: string;
+  };
+  /** HLS specifics. */
+  hls?: {
+    /** 'demux' (default) builds fMP4 for MSE; 'native' uses <video src>. */
+    mode?: 'demux' | 'native';
+    /** Cap variant bitrate when the master playlist is used. */
+    maxBandwidth?: number;
+    /** Reload interval for live playlists, in target durations. */
+    liveReloadFactor?: number;
+  };
+  /** WebCodecs specifics. */
+  webcodecs?: {
+    /** Canvas fit style. */
+    fit?: 'contain' | 'cover' | 'fill';
+    /** Audio jitter buffer in seconds. */
+    audioBuffer?: number;
+  };
+}
+
+export interface LoadOptions {
+  /** Start position for VOD, ms. */
+  startTime?: number;
+  /** Do not autoplay this load. */
+  autoplay?: boolean;
+}
