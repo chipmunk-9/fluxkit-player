@@ -46,6 +46,7 @@ const EMPTY_STATS: PlayerStats = {
   fps: 0,
   decodedVideoFrames: 0,
   droppedVideoFrames: 0,
+  decodedAudioFrames: 0,
   bufferAhead: 0,
   latency: 0,
   live: false,
@@ -254,11 +255,15 @@ export class FluxKit {
   setVolume(volume: number): void {
     const v = Math.min(1, Math.max(0, volume));
     this.video.volume = v;
-    this.renderer?.setVolume?.(v);
+    this.renderer?.setVolume?.(this.video.muted ? 0 : v);
   }
 
   setMuted(muted: boolean): void {
     this.video.muted = muted;
+    // WebCodecs / software / G.711 audio does not go through the <video>
+    // element, so keep the renderer's audio gain in sync.
+    this.renderer?.setVolume?.(muted ? 0 : this.video.volume);
+    if (!muted) this.renderer?.resumeAudio?.();
   }
 
   /** Applies to the next load(). */
@@ -326,6 +331,7 @@ export class FluxKit {
   async play(): Promise<void> {
     if (this.destroyed) return;
     if (this.nativeMode || this.renderer?.mode === 'mse') {
+      this.renderer?.setPaused?.(false);
       this.renderer?.resumeAudio?.();
       try {
         await this.video.play();
@@ -348,6 +354,7 @@ export class FluxKit {
   pause(): void {
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       this.video.pause();
+      this.renderer?.setPaused?.(true);
       return;
     }
     if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') {
@@ -492,18 +499,22 @@ export class FluxKit {
 
     let renderer: Renderer | null = null;
     const mode = this.options.decoder;
+    const mseSupports = (track: Track): boolean => {
+      try {
+        return MediaSource.isTypeSupported(mimeTypeFor(track));
+      } catch {
+        return false;
+      }
+    };
+    const videoTrack = tracks.find((t) => t.kind === 'video');
+    // Unsupported audio (e.g. G.711) is fine: MseRenderer plays it through a
+    // Web Audio side channel. Only the video track must be MSE-compatible.
     const canMse =
       typeof MediaSource !== 'undefined' &&
       mode !== 'webcodecs' &&
       mode !== 'software' &&
       mode !== 'native' &&
-      tracks.every((track) => {
-        try {
-          return MediaSource.isTypeSupported(mimeTypeFor(track));
-        } catch {
-          return false;
-        }
-      });
+      (videoTrack ? mseSupports(videoTrack) : tracks.some(mseSupports));
 
     if (canMse) {
       try {
@@ -859,6 +870,7 @@ export class FluxKit {
       fps: Math.round(fps * 10) / 10,
       decodedVideoFrames: rendererStats.decodedVideoFrames,
       droppedVideoFrames: rendererStats.droppedVideoFrames,
+      decodedAudioFrames: rendererStats.decodedAudioFrames,
       bufferAhead,
       latency: this.live ? bufferAhead : 0,
       live: this.live,
@@ -905,7 +917,10 @@ export class FluxKit {
     for (const track of this.tracks.values()) {
       if (track.kind !== kind) continue;
       if (track.kind === 'video') return track.codec === 'hevc' ? 'HEVC' : 'H.264';
-      return track.codec === 'aac' ? 'AAC' : track.codec.toUpperCase();
+      if (track.codec === 'aac') return 'AAC';
+      if (track.codec === 'g711a') return 'G.711 A-law';
+      if (track.codec === 'g711u') return 'G.711 μ-law';
+      return track.codec.toUpperCase();
     }
     return undefined;
   }

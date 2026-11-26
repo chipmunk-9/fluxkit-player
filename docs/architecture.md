@@ -168,7 +168,20 @@ AVCC sample ──avccToAnnexB──► Annex-B AU
 - **H.264 限制**：h264bsd 只支持 Baseline；High/Main 抛
   `SOFT_PROFILE_UNSUPPORTED`，随后尝试原生播放。
 
-## 7. 直播低延迟
+## 7. 音频
+
+`render/audio.ts` 是三条渲染路径共用的音频输出：
+
+- **AAC**：`AudioDecoder` → `AudioBufferSourceNode`，带 60 ms 抖动缓冲；
+- **G.711**：JS 查表解码（8 kHz）→ Web Audio。MSE 没有 G.711 的
+  `SourceBuffer`，而浏览器的 WebCodecs G.711 支持并不一致，所以不依赖它；
+- **时钟**：默认音频是主时钟（WebCodecs / 软解）。MSE 场景下由
+  `MseRenderer` 注入 `setClockSource(() => video.currentTime)`，音频按
+  `pts - video.currentTime` 对齐调度，实现「MSE 视频 + Web Audio 音频」的混合播放；
+- **静音**：`muted` 会同时作用于 `<video>` 和 Web Audio 的 gain，避免视频静音了
+  但旁路音频还在响。
+
+## 8. 直播低延迟
 
 - `segmentDuration`（默认 500ms）控制 MSE 分片大小，越小首帧越快。
 - 播放时每秒统计 `bufferAhead`；超过 `liveBufferTarget × 2` 时把
@@ -176,7 +189,7 @@ AVCC sample ──avccToAnnexB──► Annex-B AU
 - HLS 直播按 `targetDuration / 2` 轮询播放列表，只拉取新序列号。
 - HLS VOD 在缓冲领先 30s 时暂停拉流，避免整部电影进内存。
 
-## 8. 错误传播
+## 9. 错误传播
 
 - `FluxKitError` 带 `code`，例如 `MP4_MOOV_AT_END`、`MSE_UNSUPPORTED_CODEC`、
   `SOFT_PROFILE_UNSUPPORTED`。
@@ -184,7 +197,7 @@ AVCC sample ──avccToAnnexB──► Annex-B AU
   都失败才 `emit('error')` 并 reject `load()` 的 Promise。
 - 解码器内部错误通过 `onError` 回调上抛，不会静默丢帧。
 
-## 9. 扩展点
+## 10. 扩展点
 
 新增容器：实现 `Demuxer`（`push` / `flush` / `reset`），在
 `source/stream.ts` 里按协议选择它，其余流程不变。

@@ -77,6 +77,7 @@ function renderStats(stats: PlayerStats): void {
   $('#s-latency').textContent = stats.live ? `${stats.latency.toFixed(1)} s` : 'VOD';
   $('#s-bytes').textContent = formatBytes(stats.bytesReceived);
   $('#s-dropped').textContent = String(stats.droppedVideoFrames);
+  $('#s-aframes').textContent = String(stats.decodedAudioFrames);
 }
 
 player.on('log', ({ level, message }) => appendLog(level, message));
@@ -136,9 +137,29 @@ $('#stop').addEventListener('click', () => {
   overlay.classList.remove('hidden');
 });
 
-$('#volume').addEventListener('input', (event) => {
-  player.setVolume(Number((event.target as HTMLInputElement).value));
+let muted = true;
+
+function renderMute(): void {
+  $('#mute').textContent = muted ? '取消静音' : '静音';
+}
+
+$('#mute').addEventListener('click', () => {
+  muted = !muted;
+  player.setMuted(muted);
+  renderMute();
 });
+
+$('#volume').addEventListener('input', (event) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  player.setVolume(value);
+  if (value > 0 && muted) {
+    muted = false;
+    player.setMuted(false);
+    renderMute();
+  }
+});
+
+renderMute();
 
 decoder.addEventListener('change', () => {
   player.setDecoderMode(decoder.value as 'auto' | 'mse' | 'webcodecs' | 'software' | 'native');

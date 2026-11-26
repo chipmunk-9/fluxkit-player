@@ -5,6 +5,7 @@
 import type { Renderer, RendererStats, Sample, Track } from '../types';
 import { FluxKitError } from '../types';
 import { Fmp4Muxer, mimeTypeFor } from '../remux/fmp4';
+import { AudioOutput } from './audio';
 
 interface QueueItem {
   data: Uint8Array;
@@ -28,6 +29,8 @@ export class MseRenderer implements Renderer {
   private readonly muxers = new Map<number, Fmp4Muxer>();
   private readonly attached = new Set<number>();
   private readonly trackList = new Map<number, Track>();
+  private readonly fallbackTracks = new Set<number>();
+  private fallbackAudio: AudioOutput | null = null;
   private endPending = false;
   private destroyed = false;
 
@@ -41,7 +44,7 @@ export class MseRenderer implements Renderer {
     return {
       decodedVideoFrames: quality?.totalVideoFrames ?? 0,
       droppedVideoFrames: quality?.droppedVideoFrames ?? 0,
-      decodedAudioFrames: 0,
+      decodedAudioFrames: this.fallbackAudio?.decodedFrames ?? 0,
     };
   }
 
@@ -49,12 +52,43 @@ export class MseRenderer implements Renderer {
     const fresh = tracks.filter((t) => !this.attached.has(t.id));
     if (fresh.length === 0) return;
 
-    if (!this.mediaSource) await this.initMediaSource();
+    const supported = (track: Track): boolean => {
+      try {
+        return MediaSource.isTypeSupported(mimeTypeFor(track));
+      } catch {
+        return false;
+      }
+    };
+
+    if (fresh.some(supported) && !this.mediaSource) await this.initMediaSource();
+
     for (const track of fresh) {
       this.attached.add(track.id);
       this.trackList.set(track.id, track);
+
+      if (!supported(track)) {
+        // e.g. G.711: MSE cannot mux it, play it through Web Audio instead.
+        if (track.kind !== 'audio') {
+          throw new FluxKitError('MSE_UNSUPPORTED_CODEC', `MediaSource does not support ${mimeTypeFor(track)}`);
+        }
+        this.ensureFallbackAudio().configure(track);
+        this.fallbackTracks.add(track.id);
+        continue;
+      }
       this.addTrack(track);
     }
+  }
+
+  private ensureFallbackAudio(): AudioOutput {
+    if (!this.fallbackAudio) {
+      this.fallbackAudio = new AudioOutput({
+        volume: this.video.muted ? 0 : this.video.volume,
+        onError: this.options.onError,
+      });
+      // Keep the Web Audio side channel aligned with the MSE video element.
+      this.fallbackAudio.setClockSource(() => (Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0));
+    }
+    return this.fallbackAudio;
   }
 
   private async initMediaSource(): Promise<void> {
@@ -112,6 +146,10 @@ export class MseRenderer implements Renderer {
 
   write(track: Track, samples: Sample[]): void {
     if (samples.length === 0 || this.destroyed) return;
+    if (this.fallbackTracks.has(track.id)) {
+      this.fallbackAudio?.write(samples);
+      return;
+    }
     const muxer = this.muxers.get(track.id);
     if (!muxer) return;
     const segment = muxer.fragment(samples);
@@ -204,11 +242,22 @@ export class MseRenderer implements Renderer {
   reset(): void {
     for (const q of this.queues.values()) q.length = 0;
     for (const muxer of this.muxers.values()) muxer.reset();
+    this.fallbackAudio?.reset();
     this.endPending = false;
   }
 
   setVolume(volume: number): void {
-    this.video.volume = Math.min(1, Math.max(0, volume));
+    const clamped = Math.min(1, Math.max(0, volume));
+    this.video.volume = clamped;
+    this.fallbackAudio?.setVolume(this.video.muted ? 0 : clamped);
+  }
+
+  resumeAudio(): Promise<void> | void {
+    return this.fallbackAudio?.resume();
+  }
+
+  setPaused(paused: boolean): void {
+    this.fallbackAudio?.setPaused(paused);
   }
 
   destroy(): void {
@@ -222,6 +271,9 @@ export class MseRenderer implements Renderer {
         // ignore
       }
     }
+    this.fallbackAudio?.destroy();
+    this.fallbackAudio = null;
+    this.fallbackTracks.clear();
     this.buffers.clear();
     this.queues.clear();
     this.muxers.clear();

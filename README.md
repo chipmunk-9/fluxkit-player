@@ -51,7 +51,7 @@ await player.load('https://example.com/live/room1.flv');
 | | |
 |---|---|
 | **协议** | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4） |
-| **编码** | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV 容器内） |
+| **编码** | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV）、G.711 A-law/μ-law（FLV 摄像机） |
 | **硬解** | MSE 原生硬解 / WebCodecs `prefer-hardware` |
 | **软解回退** | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM |
 | **低延迟** | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧 |
@@ -85,6 +85,18 @@ await player.load('https://example.com/live/room1.flv');
 
 `decoder: 'auto'` 会按 **MSE → WebCodecs → WASM 软解 → 原生** 的顺序协商，
 第一个能用的路径胜出。
+
+### 音频
+
+| 编码 | 播放方式 |
+|---|---|
+| AAC | MSE（`mp4a`）或 WebCodecs `AudioDecoder` |
+| MP3 | WebCodecs `AudioDecoder` |
+| G.711 A-law / μ-law | JS 解码 + Web Audio；MSE 不支持时自动走旁路 |
+
+G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里没有对应
+`SourceBuffer`，FluxKit 会用 **MSE 播视频 + Web Audio 播 G.711** 的混合方式，
+并按 `video.currentTime` 对齐音频，避免音画不同步。
 
 ## 安装与快速开始
 
@@ -194,6 +206,8 @@ const player = new FluxKit(document.querySelector('video')!, options);
    `VideoDecoder.isConfigSupported()`，再加载 WASM 解码器，最后才回退 `<video src>`。
 5. **软解播放时钟**：软解帧按 PTS 排队，优先跟随音频时钟（Web Audio），
    解码队列有上限（默认 4 帧），直播落后时丢弃过期帧。
+6. **音频旁路**：MSE 不能封装的音频（G.711）由 Web Audio 单独播放，
+   并把 `video.currentTime` 作为调度时钟；`muted` 同时作用于视频和 Web Audio。
 
 更多细节见 [docs/architecture.md](docs/architecture.md)。
 
@@ -344,6 +358,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - **HLS 不连续序列**（`EXT-X-DISCONTINUITY`，如插播广告）时间戳会跳变，
   目前只 flush 不重排，可能造成一次卡顿。
 - **Dolby (ac-3 / ec-3)** 音轨不支持；HLS 会自动回退到同一主播放列表里的 AAC 音轨。
+- **G.711** 固定按 8 kHz 解码；部分摄像机 FLV 头里的采样率字段不可信，所以不采用它。
+- 默认 `muted: true` 是为了自动播放；demo 右下角有「取消静音」按钮，取消后
+  G.711 / AAC 的 Web Audio 输出才会出声。
 - **软解性能**受设备 CPU 限制，且 H.264 软解只支持 Baseline。
 - **软解不参与 A/V 漂移校正**：以音频时钟为准，音频不可用时使用系统时钟。
 - 仅支持 fMP4 的 MSE 封装；不生成 MPEG-TS。
@@ -372,7 +389,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 21 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / 软解适配器
+npm run test       # 26 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
 npm run test:e2e   # 真实 Chrome：FLV / MP4 / HLS(TS+fMP4) / HEVC 软解
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
@@ -382,7 +399,8 @@ npm run build      # ESM + UMD + d.ts → dist/
 
 - HLS (TS)、HLS (fMP4 + 独立音轨)、HTTP-FLV、MP4；
 - H.264 的 MSE 与 WebCodecs 两条路径；
-- 在无 HEVC 平台解码器的 Chrome 上，`auto` 与 `software` 都能通过 libde265 播放。
+- 在无 HEVC 平台解码器的 Chrome 上，`auto` 与 `software` 都能通过 libde265 播放；
+- 真实 ZLMediaKit 摄像机的 4K H.264 + G.711 A-law（MSE 视频 + Web Audio 音频旁路）。
 
 目录结构：
 

@@ -290,6 +290,32 @@ export class FlvDemuxer implements Demuxer {
       return;
     }
 
+    if (soundFormat === 7 || soundFormat === 8) {
+      // G.711 A-law / mu-law (very common for IP cameras)
+      const codec = soundFormat === 7 ? 'g711a' : 'g711u';
+      if (!this.audioTrack || this.audioTrack.codec !== codec) {
+        this.audioTrack = {
+          kind: 'audio',
+          id: 2,
+          codec,
+          timescale: FLV_TIMESCALE,
+          sampleRate: 8000,
+          channels: soundType + 1,
+        };
+        this.sink.onTracks(this.tracks());
+      }
+      this.sink.onSample({
+        trackId: this.audioTrack.id,
+        kind: 'audio',
+        dts: timestamp,
+        pts: timestamp,
+        duration: 0,
+        keyframe: true,
+        data: data.slice(1),
+      });
+      return;
+    }
+
     if (soundFormat === 2) {
       // MP3
       if (!this.audioTrack) {

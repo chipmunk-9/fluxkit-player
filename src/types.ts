@@ -29,7 +29,7 @@ export interface VideoTrack {
 export interface AudioTrack {
   kind: 'audio';
   id: number;
-  codec: 'aac' | 'mp3' | 'opus';
+  codec: 'aac' | 'mp3' | 'opus' | 'g711a' | 'g711u';
   timescale: number;
   sampleRate: number;
   channels: number;
@@ -134,6 +134,7 @@ export interface PlayerStats {
   fps: number;
   decodedVideoFrames: number;
   droppedVideoFrames: number;
+  decodedAudioFrames: number;
   /** Seconds of media buffered ahead of the playhead. */
   bufferAhead: number;
   /** Live latency estimate in seconds (buffer end - currentTime). */

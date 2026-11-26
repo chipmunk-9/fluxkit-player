@@ -235,6 +235,9 @@ export function videoMimeType(track: VideoTrack): string {
 }
 
 export function audioMimeType(track: AudioTrack): string {
+  if (track.codec === 'g711a') return 'audio/mp4; codecs="alaw"';
+  if (track.codec === 'g711u') return 'audio/mp4; codecs="ulaw"';
+  if (track.codec === 'opus') return 'audio/mp4; codecs="opus"';
   const codec = track.codec === 'aac' ? aacCodecString(track.codecPrivate) : 'mp4a.40.34';
   return `audio/mp4; codecs="${codec}"`;
 }
@@ -249,7 +252,10 @@ export function codecLabel(track: Track): string {
     const { profile, level } = avcProfileLevel(track.codecPrivate);
     return `H.264 (avc1.${profile.toString(16).padStart(2, '0')}${level.toString(16).padStart(2, '0')})`;
   }
-  return track.codec === 'aac' ? 'AAC' : track.codec.toUpperCase();
+  if (track.codec === 'aac') return 'AAC';
+  if (track.codec === 'g711a') return 'G.711 A-law';
+  if (track.codec === 'g711u') return 'G.711 μ-law';
+  return track.codec.toUpperCase();
 }
 
 interface TrunEntry {

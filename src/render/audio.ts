@@ -1,9 +1,18 @@
 /**
- * Shared AAC audio output: AudioDecoder → Web Audio with a jitter buffer.
- * Used by both the WebCodecs and the WASM software renderers.
+ * Shared audio output.
+ *
+ * AAC goes through WebCodecs `AudioDecoder`; G.711 (A-law/μ-law) is decoded in
+ * JS because MSE cannot mux it and browser support for the WebCodecs G.711
+ * codecs is inconsistent. Both paths are scheduled through Web Audio.
+ *
+ * Two clock modes:
+ *  - internal (default): audio is the master clock (used by WebCodecs/soft video)
+ *  - external: schedule against another clock (the MSE <video>), so a G.711
+ *    audio side channel stays in sync with an MSE video track
  */
 import type { AudioTrack, Sample } from '../types';
 import { aacCodecString } from '../codec/aac';
+import { decodeG711Float, type G711Law } from '../codec/g711';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const g = globalThis as any;
@@ -16,6 +25,7 @@ export interface AudioOutputOptions {
 export class AudioOutput {
   private decoder: any = null;
   private track: AudioTrack | null = null;
+  private manualLaw: G711Law | null = null;
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
   private anchorMedia = 0;
@@ -23,6 +33,7 @@ export class AudioOutput {
   private anchored = false;
   private volume: number;
   private destroyed = false;
+  private clockSource: (() => number | null) | null = null;
 
   decodedFrames = 0;
 
@@ -31,10 +42,20 @@ export class AudioOutput {
   }
 
   get configured(): boolean {
-    return this.decoder !== null;
+    return this.decoder !== null || this.manualLaw !== null;
   }
 
   configure(track: AudioTrack): void {
+    this.track = track;
+
+    if (track.codec === 'g711a' || track.codec === 'g711u') {
+      // Decode in JS: 8 kHz mono G.711 is negligible CPU and avoids relying on
+      // per-browser WebCodecs G.711 support.
+      this.manualLaw = track.codec === 'g711a' ? 'alaw' : 'ulaw';
+      this.decoder = null;
+      return;
+    }
+
     const Ctor = g.AudioDecoder;
     if (!Ctor || !track.codecPrivate) return;
     try {
@@ -50,7 +71,6 @@ export class AudioOutput {
         numberOfChannels: track.channels,
         description: track.codecPrivate,
       });
-      this.track = track;
     } catch (err) {
       this.decoder = null;
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
@@ -58,10 +78,16 @@ export class AudioOutput {
   }
 
   write(samples: Sample[]): void {
+    if (this.destroyed || samples.length === 0) return;
+    if (this.manualLaw) {
+      this.writeManual(samples, this.manualLaw);
+      return;
+    }
+
     const Decoder = this.decoder;
     const Chunk = g.EncodedAudioChunk;
     const track = this.track;
-    if (!Decoder || !Chunk || !track || this.destroyed) return;
+    if (!Decoder || !Chunk || !track) return;
     for (const sample of samples) {
       if (Decoder.decodeQueueSize > 60) return;
       try {
@@ -79,10 +105,28 @@ export class AudioOutput {
     }
   }
 
-  /** Media time in seconds from the audio clock, or null before the first buffer. */
+  private writeManual(samples: Sample[], law: G711Law): void {
+    const ctx = this.ensureAudioContext();
+    const track = this.track;
+    if (!ctx || !track) return;
+    if (ctx.state !== 'running') return;
+    for (const sample of samples) {
+      if (sample.data.length === 0) continue;
+      const plane = decodeG711Float(sample.data, law);
+      this.schedule([plane], track.sampleRate, sample.pts / track.timescale);
+      this.decodedFrames++;
+    }
+  }
+
+  /** Media time in seconds from the active clock, or null before playback. */
   get clock(): number | null {
+    if (this.clockSource) return this.clockSource();
     if (!this.anchored || !this.ctx) return null;
     return this.anchorMedia + (this.ctx.currentTime - this.anchorCtx);
+  }
+
+  setClockSource(source: (() => number | null) | null): void {
+    this.clockSource = source;
   }
 
   private ensureAudioContext(): AudioContext | null {
@@ -97,7 +141,6 @@ export class AudioOutput {
   }
 
   private onData(data: any): void {
-    this.decodedFrames++;
     const ctx = this.ensureAudioContext();
     if (!ctx || !this.gain || ctx.state !== 'running') {
       try {
@@ -111,7 +154,7 @@ export class AudioOutput {
     try {
       const channels = data.numberOfChannels as number;
       const frames = data.numberOfFrames as number;
-      const buffer = ctx.createBuffer(channels, frames, data.sampleRate);
+      const planes: Float32Array[] = [];
       for (let ch = 0; ch < channels; ch++) {
         const plane = new Float32Array(frames);
         try {
@@ -119,37 +162,10 @@ export class AudioOutput {
         } catch {
           data.copyTo(plane, { planeIndex: ch });
         }
-        buffer.copyToChannel(plane, ch);
+        planes.push(plane);
       }
-
-      const pts = data.timestamp / 1e6;
-      const now = ctx.currentTime;
-
-      if (!this.anchored) {
-        this.anchored = true;
-        this.anchorMedia = pts;
-        this.anchorCtx = now + 0.06;
-      }
-
-      let startAt = this.anchorCtx + (pts - this.anchorMedia);
-      if (startAt < now + 0.01) {
-        startAt = now + 0.04;
-        this.anchorCtx = startAt;
-        this.anchorMedia = pts;
-      }
-      if (startAt > now + 1.5) return;
-
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(this.gain);
-      source.onended = () => {
-        try {
-          source.disconnect();
-        } catch {
-          // ignore
-        }
-      };
-      source.start(startAt);
+      this.schedule(planes, data.sampleRate as number, data.timestamp / 1e6);
+      this.decodedFrames++;
     } finally {
       try {
         data.close();
@@ -157,6 +173,52 @@ export class AudioOutput {
         // ignore
       }
     }
+  }
+
+  private schedule(planes: Float32Array[], sampleRate: number, pts: number): void {
+    const ctx = this.ensureAudioContext();
+    if (!ctx || !this.gain) return;
+
+    const now = ctx.currentTime;
+    let startAt: number;
+
+    const external = this.clockSource?.();
+    if (external !== null && external !== undefined) {
+      // Follow the video clock (MSE): schedule relative to how far this audio
+      // chunk is from the current playhead.
+      const delay = pts - external;
+      if (delay < -0.3) return;
+      if (delay > 2) return;
+      startAt = now + Math.max(0, delay) + 0.02;
+    } else {
+      if (!this.anchored) {
+        this.anchored = true;
+        this.anchorMedia = pts;
+        this.anchorCtx = now + 0.06;
+      }
+      startAt = this.anchorCtx + (pts - this.anchorMedia);
+      if (startAt < now + 0.01) {
+        startAt = now + 0.04;
+        this.anchorCtx = startAt;
+        this.anchorMedia = pts;
+      }
+      if (startAt > now + 1.5) return;
+    }
+
+    const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate);
+    for (let ch = 0; ch < planes.length; ch++) buffer.copyToChannel(planes[ch] as Float32Array<ArrayBuffer>, ch);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.gain);
+    source.onended = () => {
+      try {
+        source.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    source.start(startAt);
   }
 
   resume(): Promise<void> | void {
@@ -191,6 +253,7 @@ export class AudioOutput {
       // ignore
     }
     this.decoder = null;
+    this.manualLaw = null;
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;

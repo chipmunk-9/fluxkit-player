@@ -112,6 +112,33 @@ describe('FLV demuxer', () => {
     expect(samples[1].dts).toBe(23);
   });
 
+  it('detects G.711 A-law audio from IP cameras', () => {
+    const tracks: Track[] = [];
+    const samples: Sample[] = [];
+    const demuxer = new FlvDemuxer({
+      onTracks: (t) => {
+        tracks.length = 0;
+        tracks.push(...t);
+      },
+      onSample: (s) => samples.push(s),
+    });
+
+    // soundFormat=7, rate=0, 16-bit, mono, then raw A-law bytes
+    const audio = Uint8Array.of(0x72, 0xd5, 0x55, 0xd5);
+    demuxer.pushTag(8, 120, audio);
+
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0].kind).toBe('audio');
+    if (tracks[0].kind === 'audio') {
+      expect(tracks[0].codec).toBe('g711a');
+      expect(tracks[0].sampleRate).toBe(8000);
+      expect(tracks[0].channels).toBe(1);
+    }
+    expect(samples).toHaveLength(1);
+    expect(samples[0].data).toEqual(Uint8Array.of(0xd5, 0x55, 0xd5));
+    expect(samples[0].dts).toBe(120);
+  });
+
   it('handles Enhanced-RTMP HEVC fourCC tags', () => {
     const tracks: Track[] = [];
     const samples: Sample[] = [];
