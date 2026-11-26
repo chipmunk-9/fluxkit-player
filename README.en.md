@@ -1,0 +1,141 @@
+# FluxKit
+
+[中文](./README.md) · [Usage guide](./docs/USAGE.md) · [Architecture](./docs/architecture.md) · [Test report](./docs/TEST-REPORT.md)
+
+> **One player for every stream.** Low-latency web playback for HTTP-FLV,
+> WS-FLV, MP4, HTTP-FMP4 and HLS, with H.264/H.265 hardware decoding and a
+> WASM software fallback.
+
+`fluxkit-player` is a zero-runtime-dependency TypeScript video library. It
+demuxes the container, normalizes the timeline, muxes fMP4 when needed, then
+hands frames to **MSE** (native hardware decode), **WebCodecs**, or a **WASM
+software decoder** — and only then falls back to a plain `<video>`.
+
+- Package: **`fluxkit-player`** · Class / global: `FluxKit`
+- ESM + UMD + full TypeScript types
+
+---
+
+## Features
+
+| | |
+|---|---|
+| **Protocols** | HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS (TS / fMP4) |
+| **Codecs** | H.264, H.265, AAC, MP3 (FLV), G.711 A-law/μ-law (FLV) |
+| **Hardware decode** | MSE native / WebCodecs `prefer-hardware` |
+| **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM |
+| **Low latency** | ~200–500 ms fragments, live catch-up, buffer trimming |
+| **Robustness** | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail |
+| **HLS** | master playlist, alternate audio (`EXT-X-MEDIA`), byte ranges, live |
+
+## Install
+
+```bash
+npm install fluxkit-player
+
+# optional WASM software decoding
+npm install @yume-chan/libde265 @yume-chan/h264bsd
+```
+
+## Quick start
+
+```ts
+import { FluxKit } from 'fluxkit-player';
+
+const player = new FluxKit('#stage', {
+  decoder: 'auto',
+  autoplay: true,
+  muted: true,
+});
+
+player.on('stats', (s) => {
+  console.log(s.protocol, s.decoder, s.fps, s.kbps, s.latency);
+});
+
+await player.load('https://example.com/live/room1.flv');
+```
+
+```html
+<div id="stage" style="width: 960px; aspect-ratio: 16/9; background: #000"></div>
+```
+
+`FluxKit` creates a `<video>` (MSE) and a `<canvas>` (WebCodecs/software) inside
+the container automatically.
+
+### Browser (UMD)
+
+```html
+<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+<script>
+  const { FluxKit } = window.FluxKit;
+  const player = new FluxKit('#stage', { autoplay: true, muted: true });
+  player.load('/live/stream.flv');
+</script>
+```
+
+## Decoder negotiation
+
+```
+MSE → WebCodecs → WASM software → native <video>
+```
+
+Force a path with `decoder: 'mse' | 'webcodecs' | 'software' | 'native'`.
+The active path is reported by the `ready` event and `stats.decoder`.
+
+H.265 availability depends on the platform (Windows HEVC extension + GPU,
+macOS, Android). On Linux desktop Chrome it usually falls back to the WASM
+decoder:
+
+```ts
+const player = new FluxKit('#stage', {
+  softDecode: {
+    loaders: {
+      hevc: () => import('@yume-chan/libde265'),
+      avc: () => import('@yume-chan/h264bsd'),
+    },
+  },
+});
+```
+
+## API summary
+
+| Method | |
+|---|---|
+| `load(url, { startTime? })` | Load and resolve when the first track is ready |
+| `play()` / `pause()` | Playback (also for canvas renderers) |
+| `seek(ms)` | Seek; HLS VOD restarts from the nearest segment |
+| `stop()` / `destroy()` | Stop (reusable) / destroy |
+| `setVolume(v)` / `setMuted(b)` | Audio (also Web Audio side channel) |
+| `setDecoderMode(mode)` | Applies on the next `load()` |
+| `on/once/off` | Typed events |
+
+Options: `decoder`, `protocol`, `autoplay`, `muted`, `loop`, `volume`,
+`logLevel`, `allowNativeFallback`, `hardwareAcceleration`, `segmentDuration`,
+`liveBufferTarget`, `catchUp`, `retry`, `timeout`, `headers`, `hls`,
+`webcodecs`, `softDecode`.
+
+Events: `ready`, `loaded`, `metadata`, `stats`, `error`, `ended`, `seeked`,
+`play`, `pause`, `log`.
+
+Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
+`currentProtocol`, `decoderMode`, `stats`, `videoElement`, `canvasElement`,
+`mediaTracks`.
+
+## Documentation
+
+- [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
+- [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
+- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 11 real-Chrome E2E scenarios
+- [Changelog](./CHANGELOG.md)
+
+## Known limitations
+
+- HLS AES-128 encryption is not implemented.
+- MP4 requires faststart for the MSE path (native fallback otherwise).
+- Software H.264 is Baseline-only.
+- Dolby `ac-3` / `ec-3` is not supported.
+- G.711 is decoded at 8 kHz.
+
+## License
+
+MIT © FluxKit contributors

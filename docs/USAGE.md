@@ -1,0 +1,345 @@
+# FluxKit 使用指南
+
+面向业务接入的实操文档。完整 API 见 [README](../README.md)，架构见
+[architecture.md](./architecture.md)。
+
+---
+
+## 1. 安装
+
+```bash
+npm install fluxkit-player
+```
+
+需要 **WASM 软解**（H.265 在无平台解码器的浏览器上）时再装：
+
+```bash
+npm install @yume-chan/libde265 @yume-chan/h264bsd
+```
+
+> 软解是可选依赖；不装也能正常播 H.264（MSE/WebCodecs）。
+
+---
+
+## 2. 最小示例
+
+```ts
+import { FluxKit } from 'fluxkit-player';
+
+const player = new FluxKit('#stage', {
+  decoder: 'auto',   // 自动协商
+  autoplay: true,
+  muted: true,       // 浏览器自动播放要求静音
+});
+
+player.on('error', (err) => console.error(err));
+await player.load('https://example.com/live/room1.flv');
+```
+
+HTML 只需要一个**有尺寸**的容器：
+
+```html
+<div id="stage" style="width: 960px; aspect-ratio: 16/9; background: #000"></div>
+```
+
+`FluxKit` 会自动在容器里创建 `<video>`（MSE）和 `<canvas>`（WebCodecs/软解）。
+
+---
+
+## 3. 播放不同协议
+
+```ts
+// HTTP-FLV（低延迟直播）
+await player.load('https://cdn.example.com/live/room1.flv');
+
+// WS-FLV
+await player.load('wss://cdn.example.com/live/room1.flv');
+
+// HLS（自动识别 .m3u8）
+await player.load('https://cdn.example.com/vod/index.m3u8');
+
+// MP4（建议 faststart：moov 在 mdat 前）
+await player.load('https://cdn.example.com/vod/movie.mp4');
+
+// HTTP-FMP4（持续输出的 fMP4 流）
+await player.load('https://cdn.example.com/live/stream.live.mp4');
+```
+
+协议默认按 URL 后缀 + `Content-Type` 自动判断；也可以在构造时强制：
+
+```ts
+new FluxKit('#stage', { protocol: 'hls' });
+```
+
+---
+
+## 4. 容器与画面
+
+| 传入 | 行为 |
+|---|---|
+| `div`（推荐） | 自动创建 video + canvas，填满容器 |
+| `<video>` | 直接用这个 video，canvas 覆盖在其上 |
+| `<canvas>` | 直接用这个 canvas，video 作为音频/回退载体 |
+
+画面适配：
+
+```ts
+new FluxKit('#stage', {
+  webcodecs: { fit: 'contain' }, // 'contain' | 'cover' | 'fill'
+});
+```
+
+容器必须有宽高；建议 `aspect-ratio: 16/9`。
+
+---
+
+## 5. 解码路径
+
+`decoder: 'auto'` 的协商顺序：
+
+```
+MSE → WebCodecs → WASM 软解 → 原生 <video>
+```
+
+| 值 | 用途 |
+|---|---|
+| `'auto'` | 默认，推荐 |
+| `'mse'` | 只用 MSE（排查/强制硬解） |
+| `'webcodecs'` | 只用 WebCodecs |
+| `'software'` | 只用 WASM 软解 |
+| `'native'` | 直接 `<video src>`（仅 MP4/HLS） |
+
+当前实际使用的路径会通过 `ready` 事件和 `stats` 暴露：
+
+```ts
+player.on('ready', ({ decoder, protocol, tracks }) => {
+  console.log(protocol, decoder, tracks);
+});
+// decoder: 'mse' | 'webcodecs' | 'software' | 'native'
+```
+
+---
+
+## 6. H.265 与软解
+
+H.265 能不能硬解，取决于**浏览器 + 操作系统 + 硬件**，不是 npm 包能装的：
+
+- macOS / iOS：系统自带；
+- Windows：需要安装 **HEVC Video Extensions** + 支持 HEVC 的显卡；
+- Android / ChromeOS：设备支持即可；
+- Linux 桌面 Chrome/Chromium：通常不支持（本库会自动落到软解）。
+
+装软解并显式提供加载器（推荐，打包器才能静态分析）：
+
+```ts
+const player = new FluxKit('#stage', {
+  softDecode: {
+    enabled: true,
+    loaders: {
+      hevc: () => import('@yume-chan/libde265'),
+      avc: () => import('@yume-chan/h264bsd'),
+    },
+  },
+});
+```
+
+Vite 用户如果遇到依赖优化问题，在 `vite.config.ts` 加：
+
+```ts
+optimizeDeps: {
+  exclude: ['@yume-chan/libde265', '@yume-chan/h264bsd'],
+}
+```
+
+软解性能参考：720p 约 30fps，1080p 可能不足，4K 不建议。
+H.264 软解只支持 **Baseline**；High/Main 会回退原生或报
+`SOFT_PROFILE_UNSUPPORTED`。
+
+---
+
+## 7. React
+
+```tsx
+import { useEffect, useRef } from 'react';
+import { FluxKit, type FluxKitOptions } from 'fluxkit-player';
+
+export function FluxPlayer({
+  src,
+  options,
+}: {
+  src: string;
+  options?: FluxKitOptions;
+}) {
+  const stage = useRef<HTMLDivElement>(null);
+  const player = useRef<FluxKit | null>(null);
+
+  useEffect(() => {
+    if (!stage.current) return;
+    const instance = new FluxKit(stage.current, {
+      autoplay: true,
+      muted: true,
+      ...options,
+    });
+    player.current = instance;
+    void instance.load(src).catch(console.error);
+    return () => {
+      instance.destroy();
+      player.current = null;
+    };
+  }, [src]);
+
+  return <div ref={stage} style={{ width: '100%', aspectRatio: '16 / 9' }} />;
+}
+```
+
+完整示例见 [`examples/react/FluxPlayer.tsx`](../examples/react/FluxPlayer.tsx)。
+
+## 8. Vue 3
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { FluxKit, type FluxKitOptions } from 'fluxkit-player';
+
+const props = defineProps<{ src: string; options?: FluxKitOptions }>();
+const el = ref<HTMLDivElement>();
+let player: FluxKit | null = null;
+
+onMounted(async () => {
+  player = new FluxKit(el.value!, { autoplay: true, muted: true, ...props.options });
+  await player.load(props.src);
+});
+
+onBeforeUnmount(() => player?.destroy());
+</script>
+
+<template>
+  <div ref="el" class="flux-player" />
+</template>
+
+<style scoped>
+.flux-player { width: 100%; aspect-ratio: 16 / 9; }
+</style>
+```
+
+完整示例见 [`examples/vue/FluxPlayer.vue`](../examples/vue/FluxPlayer.vue)。
+
+---
+
+## 9. 直接 `<script>` 引入（UMD）
+
+```html
+<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+<script>
+  // 全局是命名空间，类在 .FluxKit 上
+  const { FluxKit } = window.FluxKit;
+
+  const player = new FluxKit('#stage', { autoplay: true, muted: true });
+  player.load('/live/stream.flv');
+</script>
+```
+
+可直接打开的完整页面：[`examples/minimal.html`](../examples/minimal.html)。
+
+---
+
+## 10. 播放控制与事件
+
+```ts
+await player.load(url, { startTime: 0 }); // startTime: 毫秒
+await player.play();
+player.pause();
+await player.seek(30_000);                // 毫秒
+player.setVolume(0.8);
+player.setMuted(false);
+player.stop();                            // 停止，可复用
+player.destroy();                         // 销毁并移除自动创建的元素
+```
+
+| 事件 | 说明 |
+|---|---|
+| `ready` | 轨道已发现、渲染器就绪 |
+| `loaded` | 首帧渲染 |
+| `metadata` | 宽高、时长、是否直播 |
+| `stats` | 每秒一次：fps、码率、缓冲、延迟 |
+| `error` | `FluxKitError`（带 `code`） |
+| `ended` / `seeked` / `play` / `pause` | 播放状态 |
+| `log` | 内部日志 |
+
+```ts
+player.on('stats', (s) => {
+  console.log(s.protocol, s.decoder, s.fps, s.kbps, s.bufferAhead, s.latency);
+});
+```
+
+---
+
+## 11. 音频
+
+- 默认 `muted: true`，满足浏览器自动播放；
+- 用户点击后再 `player.setMuted(false)`；
+- AAC：MSE 或 WebCodecs `AudioDecoder`；
+- G.711（IP 摄像机常见）：MSE 不支持时自动走 **Web Audio 旁路**，
+  并按 `video.currentTime` 对齐；
+- `setVolume()` / `setMuted()` 同时作用于 `<video>` 和 Web Audio。
+
+```ts
+button.onclick = async () => {
+  player.setMuted(false);
+  await player.play();
+};
+```
+
+---
+
+## 12. 常见问题
+
+### 播放不了，但浏览器能直接打开 URL
+
+MSE/WebCodecs 走 `fetch`，比 `<video>` 严格：
+
+1. **CORS**：源站必须返回 `Access-Control-Allow-Origin`；
+2. **自签 HTTPS**：浏览器会在 TLS 阶段拦截，需要受信任证书；
+3. **HTTP 301 到 HTTPS**：`fetch` 会跟随，但证书不受信同样失败。
+
+排查：
+
+```js
+await fetch(url).then(r => r.status).catch(e => console.error(e));
+MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028"');
+```
+
+### 服务端返回 404 / 无效的流地址
+
+库会把服务端 JSON 的 `message` 透传到错误里，例如：
+
+```
+HTTP 404: 无效的流地址
+```
+
+ZLMediaKit 常见原因：只开了 HTTP-FLV，`.live.mp4` / `.live.m3u8` 需要
+`config.ini` 的 `[protocol]` 开启 `enable_fmp4` / `enable_hls`。
+
+### MP4 不能播
+
+需要 faststart（`moov` 在 `mdat` 前），否则 MSE 无法边下边播；
+库会自动回退原生 `<video>`。
+
+### HLS 加密
+
+AES-128 加密暂不支持，会报 `HLS_ENCRYPTED`。
+
+---
+
+## 13. 生产建议
+
+- 给媒体源配 **有效 TLS 证书**，并设置正确的 CORS；
+- 低延迟直播优先 **HTTP-FLV / WS-FLV**，HLS 作为兼容兜底；
+- H.265 终端兼容性不可控时，服务端转 H.264：
+  ```bash
+  ffmpeg -rtsp_transport tcp -i rtsp://cam/stream \
+    -c:v libx264 -preset veryfast -tune zerolatency \
+    -c:a aac -f flv rtmp://server/live/stream
+  ```
+- 播放页与媒体同域（nginx 反代）可以完全绕开 CORS；
+- 直播延迟调优：`segmentDuration: 300~500`、`liveBufferTarget: 1~2`。

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FluxKit minimal example</title>
+    <style>
+      body { margin: 0; padding: 24px; background: #0b0e14; color: #e7ecf5; font: 14px/1.5 system-ui, sans-serif; }
+      .row { display: flex; gap: 8px; margin-bottom: 16px; }
+      input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid #2a3446; background: #121722; color: inherit; }
+      button { padding: 8px 16px; border-radius: 8px; border: 0; background: #5b8cff; color: #fff; cursor: pointer; }
+      #stage { width: min(960px, 100%); aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <input id="url" spellcheck="false"
+        value="https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv" />
+      <button id="load">播放</button>
+    </div>
+    <div id="stage"></div>
+
+    <!-- 发布后可直接用 CDN；本地开发改成 ../dist/fluxkit.umd.cjs -->
+    <script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+    <script>
+      const { FluxKit } = window.FluxKit;
+      const player = new FluxKit('#stage', {
+        decoder: 'auto',
+        autoplay: true,
+        muted: true,
+        logLevel: 'info',
+      });
+
+      player.on('stats', (s) => {
+        document.title = `${s.protocol} / ${s.decoder} / ${s.fps}fps`;
+      });
+      player.on('error', (err) => {
+        alert(err.code ? `${err.code}: ${err.message}` : err.message);
+      });
+
+      document.querySelector('#load').addEventListener('click', () => {
+        const url = document.querySelector('#url').value.trim();
+        if (url) player.load(url).catch(console.error);
+      });
+
+      player.load(document.querySelector('#url').value).catch(console.error);
+    </script>
+  </body>
+</html>

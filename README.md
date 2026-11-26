@@ -1,5 +1,7 @@
 # FluxKit · 流光
 
+[English](./README.en.md) · [使用指南](./docs/USAGE.md) · [架构](./docs/architecture.md) · [测试报告](./docs/TEST-REPORT.md)
+
 > **一个播放器，所有流媒体。**
 > 在浏览器里播放 HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS，H.264 / H.265 优先走硬件解码，失败时自动回退到 WASM 软解。
 
@@ -211,9 +213,9 @@ const player = new FluxKit(document.querySelector('video')!, options);
 
 更多细节见 [docs/architecture.md](docs/architecture.md)。
 
-文档索引：[README](README.md) · [架构](docs/architecture.md) ·
+文档索引：[使用指南](docs/USAGE.md) · [架构](docs/architecture.md) ·
 [测试报告](docs/TEST-REPORT.md) · [发布说明](docs/PUBLISHING.md) ·
-[更新日志](CHANGELOG.md)。
+[更新日志](CHANGELOG.md) · [English README](README.en.md)。
 
 ## API
 
