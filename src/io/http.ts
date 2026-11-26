@@ -1,4 +1,5 @@
 /** HTTP byte-stream loading with retry and abort support. */
+import { FluxKitError } from '../types';
 
 export interface StreamSink {
   onData(chunk: Uint8Array): void;
@@ -62,7 +63,28 @@ export class HttpStream {
         });
 
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
+          // Surface a JSON error from media servers (ZLMediaKit, nginx, ...)
+          // instead of a bare "HTTP 404".
+          let detail = '';
+          try {
+            const text = await res.text();
+            if (text) {
+              try {
+                const parsed = JSON.parse(text) as Record<string, unknown>;
+                const message = parsed.message ?? parsed.msg ?? parsed.error;
+                if (typeof message === 'string') detail = message;
+              } catch {
+                detail = text.slice(0, 200).replace(/\s+/g, ' ').trim();
+              }
+            }
+          } catch {
+            // ignore body read errors
+          }
+          throw new FluxKitError(
+            'HTTP_STATUS',
+            `HTTP ${res.status}${detail ? `: ${detail}` : ` ${res.statusText}`}`.trim(),
+            { status: res.status },
+          );
         }
         if (!res.body) throw new Error('response has no body (streaming not supported)');
 
@@ -80,6 +102,16 @@ export class HttpStream {
         return;
       } catch (err) {
         if (controller.signal.aborted) return;
+
+        // Client errors (404/403/...) are not transient; surface them at once.
+        if (err instanceof FluxKitError && err.code === 'HTTP_STATUS') {
+          const status = (err.detail as { status?: number } | undefined)?.status ?? 0;
+          if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+            sink.onError(err);
+            return;
+          }
+        }
+
         // Retry only if we never got data: reconnecting mid-stream would
         // duplicate bytes the demuxer has already consumed.
         if (received > 0 || attempt >= retry.maxRetries) {

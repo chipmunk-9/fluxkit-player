@@ -358,6 +358,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - 跨域：源站必须返回 `Access-Control-Allow-Origin`（或页面与流同源，或走代理）。
 - 浏览器能打开 URL ≠ 能播放：`<video>` 的原生播放可以容忍一些证书/跨域差异，
   而 MSE/WebCodecs 走 `fetch`，规则更严格。
+- ZLMediaKit 返回 `无效的流地址`：`.live.flv` 可用但 `.live.mp4` / `.live.ts` /
+  `hls.m3u8` 返回 404，通常是服务端没有开启对应协议。在 `config.ini` 的
+  `[protocol]` 中设置 `enable_fmp4=1`、`enable_ts=1`、`enable_hls=1` 后重启即可。
 
 ```bash
 # 开发期同源代理示例（Vite）：/zlm/* → https://172.16.1.54/zlm/*
