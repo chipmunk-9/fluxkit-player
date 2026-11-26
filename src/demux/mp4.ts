@@ -211,10 +211,16 @@ export class Mp4Demuxer implements Demuxer {
       }
       const payload = this.buf.consume(s.size);
       this.bufStart += s.size;
+      this.pendingIndex++;
+
+      // Samples whose track was not announced (e.g. an unsupported ec-3
+      // rendition) are dropped instead of being mislabelled.
+      const track = this.tracks.get(s.trackId);
+      if (!track) continue;
 
       const sample: Sample = {
         trackId: s.trackId,
-        kind: (this.tracks.get(s.trackId)?.kind ?? 'video'),
+        kind: track.kind,
         dts: s.dts,
         pts: s.pts,
         duration: s.duration,
@@ -222,7 +228,6 @@ export class Mp4Demuxer implements Demuxer {
         data: payload,
       };
       this.sink.onSample(sample);
-      this.pendingIndex++;
     }
 
     if (this.pendingIndex < this.pending.length) {
@@ -544,6 +549,10 @@ export class Mp4Demuxer implements Demuxer {
     if (r.remaining < 8) return null;
     const entrySize = r.u32();
     const format = r.fourcc();
+    if (format === 'ec-3' || format === 'ac-3') {
+      this.sink.onError?.(new FluxKitError('UNSUPPORTED_AUDIO', `Dolby ${format} audio is not supported`));
+      return null;
+    }
     if (format !== 'mp4a') return null;
 
     const entryStart = r.offset;

@@ -8,7 +8,7 @@
  * the DevTools protocol and waits until playback actually advances.
  */
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,59 @@ import { fileURLToPath } from 'node:url';
 const root = normalize(join(fileURLToPath(new URL('.', import.meta.url)), '..'));
 const PORT = 8123;
 const CDP_PORT = 9333;
+
+const FIXTURE_DIR = '/tmp/fluxkit-fmp4-fixture';
+
+/** Build a small fMP4 HLS stream (video + separate audio rendition). */
+async function prepareFmp4Fixture() {
+  await mkdir(FIXTURE_DIR, { recursive: true });
+  const appleBase = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4';
+  const fetchRange = async (url, offset, length) => {
+    const res = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return new Uint8Array(await res.arrayBuffer());
+  };
+
+  const video = [
+    ['vinit.m4s', 0, 719],
+    ['v0.m4s', 719, 1508000],
+    ['v1.m4s', 1508719, 1510244],
+  ];
+  for (const [name, offset, length] of video) {
+    await writeFile(join(FIXTURE_DIR, name), await fetchRange(`${appleBase}/v5/main.mp4`, offset, length));
+  }
+  const audio = [
+    ['ainit.m4s', 0, 616],
+    ['a0.m4s', 616, 121090],
+    ['a1.m4s', 121706, 121201],
+  ];
+  for (const [name, offset, length] of audio) {
+    await writeFile(join(FIXTURE_DIR, name), await fetchRange(`${appleBase}/a1/main.mp4`, offset, length));
+  }
+
+  const media = (init, a, b) => `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="${init}"
+#EXTINF:6,
+${a}
+#EXTINF:6,
+${b}
+#EXT-X-ENDLIST
+`;
+  await writeFile(join(FIXTURE_DIR, 'video.m3u8'), media('vinit.m4s', 'v0.m4s', 'v1.m4s'));
+  await writeFile(join(FIXTURE_DIR, 'audio.m3u8'), media('ainit.m4s', 'a0.m4s', 'a1.m4s'));
+  await writeFile(
+    join(FIXTURE_DIR, 'master.m3u8'),
+    `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=YES,URI="audio.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=960x540,CODECS="avc1.640020,mp4a.40.2",AUDIO="aud"
+video.m3u8
+`,
+  );
+}
 
 const scenarios = [
   {
@@ -43,6 +96,12 @@ const scenarios = [
     expect: { minTime: 0.8, minFrames: 3 },
   },
   {
+    name: 'hls-fmp4',
+    url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
     name: 'hls-auto',
     url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
     decoder: 'auto',
@@ -68,8 +127,11 @@ function startServer() {
           res.end();
           return;
         }
-        const file = normalize(join(root, path));
-        if (!file.startsWith(root)) {
+        const isFixture = path.startsWith('/fixtures/');
+        const file = isFixture
+          ? normalize(join(FIXTURE_DIR, path.slice('/fixtures/'.length)))
+          : normalize(join(root, path));
+        if (isFixture ? !file.startsWith(FIXTURE_DIR) : !file.startsWith(root)) {
           res.writeHead(403).end();
           return;
         }
@@ -192,6 +254,7 @@ async function runScenario(scenario, index) {
         ? {
             currentTime: last.currentTime,
             decoder: last.decoder,
+            tracks: last.tracks,
             video: last.video,
             canvas: last.canvas,
             stats: last.stats,
@@ -209,7 +272,16 @@ async function runScenario(scenario, index) {
 
 const server = await startServer();
 const only = process.argv.slice(2);
-const selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
+let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
+
+if (selected.some((s) => s.name === 'hls-fmp4')) {
+  try {
+    await prepareFmp4Fixture();
+  } catch (err) {
+    console.warn(`skipping hls-fmp4: could not build the fixture (${err.message})`);
+    selected = selected.filter((s) => s.name !== 'hls-fmp4');
+  }
+}
 
 let failed = 0;
 for (let i = 0; i < selected.length; i++) {

@@ -203,6 +203,11 @@ export class FluxKit {
     return this.protocol;
   }
 
+  /** Tracks discovered so far (video + audio). */
+  get mediaTracks(): Track[] {
+    return [...this.tracks.values()];
+  }
+
   get isLive(): boolean {
     return this.live;
   }
@@ -561,8 +566,12 @@ export class FluxKit {
     this.renderer = renderer;
     this.showRenderer(renderer.mode);
 
-    this.emitter.emit('ready', { tracks, protocol: this.protocol, decoder: renderer.mode });
-    const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
+    // Tracks may have arrived while the renderer was being created.
+    const allTracks = [...this.tracks.values()];
+    await renderer.attach(allTracks);
+
+    this.emitter.emit('ready', { tracks: allTracks, protocol: this.protocol, decoder: renderer.mode });
+    const video = allTracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video) this.emitter.emit('metadata', { width: video.width, height: video.height, live: this.live });
 
     const pending = this.preBuffer;

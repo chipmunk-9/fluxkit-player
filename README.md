@@ -55,6 +55,7 @@ await player.load('https://example.com/live/room1.flv');
 | **编码** | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV 容器内） |
 | **硬解** | MSE 原生硬解 / WebCodecs `hardwareAcceleration: 'prefer-hardware'` |
 | **低延迟** | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧 |
+| **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD |
 | **零依赖** | 不依赖 flv.js / hls.js / mpegts.js，全部自研 |
 | **容错** | 解码失败自动降级（MSE → WebCodecs → 原生）、Content-Type 纠错、断线重连 |
 | **类型** | 100% TypeScript，导出全部 demux/codec 工具函数 |
@@ -68,7 +69,7 @@ await player.load('https://example.com/live/room1.flv');
 | MP4 | HTTP | ✅ | faststart / moov 前置；moov 在尾部时回退原生 |
 | HTTP-FMP4 | HTTP | ✅ | 流式解析 `moof` / `mdat`，首帧即播 |
 | HLS (TS) | HTTP | ✅ | VOD + 直播、主播放列表、字节范围 |
-| HLS (fMP4) | HTTP | ✅ | `EXT-X-MAP` 初始化段 |
+| HLS (fMP4) | HTTP | ✅ | `EXT-X-MAP`、`EXT-X-MEDIA` 独立音轨、字节范围 |
 | RTSP | WebSocket 隧道 | ✅ | H.264 / H.265 / AAC，TCP interleaved，Basic / Digest 认证 |
 | RTMP | WebSocket 隧道 | ✅ | 握手 / chunk stream / AMF0 / play |
 | HLS AES-128 加密 | — | 🚧 | 计划中 |
@@ -240,7 +241,7 @@ new FluxKit(target, options?)
 
 只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
 `paused`、`volume`、`isLive`、`currentProtocol`、`decoderMode`、`stats`、
-`videoElement`、`canvasElement`。
+`videoElement`、`canvasElement`、`mediaTracks`。
 
 ### 事件
 
@@ -337,6 +338,7 @@ const player = new FluxKit('#stage', { decoder: 'webcodecs' });
 - **MP4** 需要 faststart（`moov` 在 `mdat` 前）；否则自动回退原生播放。
 - **HLS 不连续序列**（`EXT-X-DISCONTINUITY`，如插播广告）时间戳会跳变，
   目前只 flush 不重排，可能造成一次卡顿。
+- **Dolby (ac-3 / ec-3)** 音轨不支持；HLS 会自动回退到同一主播放列表里的 AAC 音轨。
 - **WebCodecs 路径**不做 RTCP/NTP 级 A/V 同步，长时间播放可能有毫秒级漂移；
   直播建议优先 MSE。
 - **H.265 软解**不在范围内。
@@ -347,8 +349,8 @@ const player = new FluxKit('#stage', { decoder: 'webcodecs' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 21 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / RTSP / RTP
-npm run test:e2e   # 真实 Chrome 端到端：FLV / MP4 / HLS × MSE / WebCodecs
+npm run test       # 22 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / RTSP / RTP
+npm run test:e2e   # 真实 Chrome 端到端：FLV / MP4 / HLS(TS+fMP4) × MSE / WebCodecs
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

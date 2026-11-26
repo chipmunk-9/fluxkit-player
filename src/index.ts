@@ -16,6 +16,7 @@ export { TsDemuxer, TS_TIMESCALE } from './demux/ts';
 export {
   parseMasterPlaylist,
   parseMediaPlaylist,
+  parseMediaRenditions,
   parseAttributes,
   selectVariant,
   resolveUrl,
@@ -23,6 +24,11 @@ export {
   type HlsSegment,
   type HlsVariant,
 } from './demux/hls';
+
+export { StreamSource } from './source/stream';
+export { HlsSource } from './source/hls';
+export { RtspSource } from './source/rtsp';
+export { RtmpSource } from './source/rtmp';
 
 export { MseRenderer } from './render/mse';
 export { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';

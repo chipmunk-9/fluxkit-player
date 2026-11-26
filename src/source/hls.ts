@@ -1,23 +1,39 @@
 /** HLS source: playlist parsing, segment loading, TS/fMP4 demuxing. */
-import type { Demuxer, MediaSourceLike, SourceContext } from '../types';
+import type { Demuxer, MediaSourceLike, SourceContext, Track } from '../types';
 import { FluxKitError } from '../types';
 import type { ResolvedOptions } from '../config';
 import { fetchBytes, fetchText } from '../io/http';
-import { parseMasterPlaylist, parseMediaPlaylist, selectVariant, type HlsMediaPlaylist, type HlsSegment } from '../demux/hls';
+import {
+  parseMasterPlaylist,
+  parseMediaPlaylist,
+  parseMediaRenditions,
+  selectVariant,
+  type HlsMediaPlaylist,
+  type HlsSegment,
+  type HlsVariant,
+} from '../demux/hls';
 import { TsDemuxer } from '../demux/ts';
 import { Mp4Demuxer } from '../demux/mp4';
 import { sleep } from '../utils/async';
 
+interface HlsTrack {
+  label: string;
+  url: string;
+  playlist: HlsMediaPlaylist;
+  demuxer: Demuxer;
+  index: number;
+  ended: boolean;
+  isAudio: boolean;
+}
+
 export class HlsSource implements MediaSourceLike {
   readonly protocol = 'hls' as const;
 
-  private demuxer: Demuxer | null = null;
-  private playlist: HlsMediaPlaylist | null = null;
-  private mediaUrl = '';
-  private nextSequence = 0;
+  private tracks: HlsTrack[] = [];
   private stopped = false;
   private _live = false;
   private mediaDuration = 0;
+  private audioOnly = false;
 
   constructor(
     private readonly url: string,
@@ -35,42 +51,109 @@ export class HlsSource implements MediaSourceLike {
   }
 
   async start(): Promise<void> {
-    const text = await fetchText(this.url, {
+    const masterText = await fetchText(this.url, {
       headers: this.options.headers,
       timeout: this.options.timeout,
     });
 
-    let playlistUrl = this.url;
-    let playlistText = text;
-    if (playlistText.includes('#EXT-X-STREAM-INF')) {
-      const variants = parseMasterPlaylist(playlistText, this.url);
-      const chosen = selectVariant(variants, this.options.hls.maxBandwidth);
-      if (!chosen) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
-      playlistUrl = chosen.uri;
-      playlistText = await fetchText(playlistUrl, { headers: this.options.headers, timeout: this.options.timeout });
-    }
-    this.mediaUrl = playlistUrl;
+    let mainUrl = this.url;
+    let variant: HlsVariant | null = null;
+    let audioCandidates: string[] = [];
 
-    const playlist = parseMediaPlaylist(playlistText, playlistUrl);
-    if (playlist.segments.length === 0) throw new FluxKitError('HLS_EMPTY', 'HLS playlist has no segments');
-    this.playlist = playlist;
-    this._live = !playlist.endList;
-    this.mediaDuration = playlist.segments.reduce((sum, s) => sum + s.duration, 0);
+    if (masterText.includes('#EXT-X-STREAM-INF')) {
+      const variants = parseMasterPlaylist(masterText, this.url);
+      variant = selectVariant(variants, this.options.hls.maxBandwidth);
+      if (!variant) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
+      mainUrl = variant.uri;
+
+      const renditions = parseMediaRenditions(masterText, this.url).filter((r) => r.type === 'AUDIO' && r.uri);
+      if (variant.audioGroup) {
+        const preferred = renditions.filter((r) => r.groupId === variant!.audioGroup);
+        const others = renditions.filter((r) => r.groupId !== variant!.audioGroup);
+        audioCandidates = [...preferred, ...others].map((r) => r.uri!);
+      }
+    } else if (masterText.includes('#EXT-X-MEDIA:')) {
+      const renditions = parseMediaRenditions(masterText, this.url).filter((r) => r.type === 'AUDIO' && r.uri);
+      audioCandidates = renditions.map((r) => r.uri!);
+    }
+    audioCandidates = [...new Set(audioCandidates)];
+
+    const isAudioOnlyVariant =
+      !!variant && !variant.resolution && /mp4a/i.test(variant.codecs ?? '') && !/avc1|hvc1|hev1/i.test(variant.codecs ?? '');
+    this.audioOnly = isAudioOnlyVariant;
+
+    const main = await this.createTrack(mainUrl, 'main', false);
+    this.tracks.push(main);
+
+    // Separate audio rendition (common for fMP4 HLS). Prefer the variant's
+    // group, but fall back to another AAC group when it is Dolby/unsupported.
+    if (audioCandidates.length > 0 && !isAudioOnlyVariant) {
+      let lastError: unknown = null;
+      for (const candidate of audioCandidates) {
+        try {
+          const audio = await this.createTrack(candidate, 'audio', true);
+          this.tracks.push(audio);
+          lastError = null;
+          break;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      if (lastError) {
+        this.ctx.onError(
+          new FluxKitError('HLS_AUDIO_FAILED', 'no playable alternate audio rendition', lastError),
+        );
+      }
+    }
+
+    this._live = this.tracks.some((t) => !t.playlist.endList);
+    this.mediaDuration = Math.max(
+      0,
+      ...this.tracks.map((t) => t.playlist.segments.reduce((sum, s) => sum + s.duration, 0)),
+    );
+
+    for (const track of this.tracks) void this.runLoop(track);
+  }
+
+  private async createTrack(url: string, label: string, isAudio: boolean): Promise<HlsTrack> {
+    const text = await fetchText(url, { headers: this.options.headers, timeout: this.options.timeout });
+    const playlist = parseMediaPlaylist(text, url);
+    if (playlist.segments.length === 0) throw new FluxKitError('HLS_EMPTY', `HLS playlist ${url} has no segments`);
 
     const isFmp4 =
-      !!playlist.map ||
-      playlist.segments.some((s) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(s.uri)));
+      !!playlist.map || playlist.segments.some((s) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(s.uri)));
 
+    let announced = false;
     const sink = {
-      onTracks: (tracks: Parameters<SourceContext['onTracks']>[0]) => this.ctx.onTracks(tracks),
-      onSample: (sample: Parameters<SourceContext['onSample']>[0]) => this.ctx.onSample(sample),
-      onError: (err: Error) => this.ctx.onError(err),
+      onTracks: (tracks: Track[]) => {
+        if (tracks.length > 0) announced = true;
+        this.ctx.onTracks(isAudio ? tracks.map(relabelAudio) : tracks);
+      },
+      onSample: (sample: Parameters<SourceContext['onSample']>[0]) =>
+        this.ctx.onSample(isAudio ? { ...sample, kind: 'audio' as const, trackId: 2 } : sample),
+      onError: (err: Error) => {
+        // While probing alternate audio renditions, unsupported codecs (ec-3)
+        // are expected; only surface real failures.
+        if (isAudio && err instanceof FluxKitError && err.code === 'UNSUPPORTED_AUDIO') return;
+        this.ctx.onError(err);
+      },
     };
-    this.demuxer = isFmp4 ? new Mp4Demuxer(sink) : new TsDemuxer(sink);
+    const demuxer: Demuxer = isFmp4 ? new Mp4Demuxer(sink) : new TsDemuxer(sink);
 
     if (isFmp4 && playlist.map) {
-      const init = await fetchBytes(playlist.map, { headers: this.options.headers, timeout: this.options.timeout });
-      this.demuxer.push(init);
+      const headers = { ...this.options.headers };
+      if (playlist.mapByterange) {
+        const { offset, length } = playlist.mapByterange;
+        headers.Range = `bytes=${offset}-${offset + length - 1}`;
+      }
+      const init = await fetchBytes(playlist.map, { headers, timeout: this.options.timeout });
+      demuxer.push(init);
+      if (!announced) {
+        throw new FluxKitError(
+          'HLS_UNSUPPORTED_TRACK',
+          `the init segment of ${url} contains no supported track`,
+        );
+      }
     }
 
     let index = 0;
@@ -81,44 +164,39 @@ export class HlsSource implements MediaSourceLike {
         index++;
       }
     }
-    this.nextSequence = playlist.segments[index]?.sequence ?? playlist.mediaSequence;
 
-    void this.loop(index);
+    return { label, url, playlist, demuxer, index, ended: false, isAudio };
   }
 
-  private async loop(index: number): Promise<void> {
+  private async runLoop(track: HlsTrack): Promise<void> {
     try {
       while (!this.stopped) {
-        const playlist = this.playlist;
-        if (!playlist) return;
-
-        if (index >= playlist.segments.length) {
-          if (playlist.endList) break;
-          await sleep(Math.max(300, playlist.targetDuration * 500));
-          await this.reload();
+        if (track.index >= track.playlist.segments.length) {
+          if (track.playlist.endList) break;
+          await sleep(Math.max(300, track.playlist.targetDuration * 500));
+          await this.reload(track);
           continue;
         }
 
-        const segment = playlist.segments[index++];
-        this.nextSequence = segment.sequence + 1;
-
+        const segment = track.playlist.segments[track.index++];
         if (segment.key && segment.key.method !== 'NONE') {
           throw new FluxKitError('HLS_ENCRYPTED', 'AES-128 encrypted HLS is not supported yet');
         }
-        if (segment.discontinuity) this.demuxer?.flush();
+        if (segment.discontinuity) track.demuxer.flush();
 
         const data = await this.fetchSegment(segment);
         if (this.stopped) return;
         this.ctx.onBytes?.(data.byteLength);
-        this.demuxer?.push(data);
+        track.demuxer.push(data);
 
-        if (!this._live) await this.waitForDemand();
-        else await this.paceLive();
+        if (!track.playlist.endList) await this.paceLive();
+        else await this.waitForDemand();
       }
 
       if (this.stopped) return;
-      this.demuxer?.flush();
-      this.ctx.onEnd();
+      track.ended = true;
+      track.demuxer.flush();
+      if (this.tracks.every((t) => t.ended)) this.ctx.onEnd();
     } catch (err) {
       if (!this.stopped) this.ctx.onError(err instanceof Error ? err : new Error(String(err)));
     }
@@ -132,16 +210,16 @@ export class HlsSource implements MediaSourceLike {
     return fetchBytes(segment.uri, { headers, timeout: this.options.timeout });
   }
 
-  private async reload(): Promise<void> {
-    const text = await fetchText(this.mediaUrl, { headers: this.options.headers, timeout: this.options.timeout });
-    const fresh = parseMediaPlaylist(text, this.mediaUrl);
-    if (!this.playlist) return;
-    this.playlist.endList = fresh.endList;
-    this.playlist.targetDuration = fresh.targetDuration || this.playlist.targetDuration;
-    this._live = !fresh.endList;
+  private async reload(track: HlsTrack): Promise<void> {
+    const text = await fetchText(track.url, { headers: this.options.headers, timeout: this.options.timeout });
+    const fresh = parseMediaPlaylist(text, track.url);
+    const known = new Set(track.playlist.segments.map((s) => s.sequence));
+    track.playlist.endList = fresh.endList;
+    track.playlist.targetDuration = fresh.targetDuration || track.playlist.targetDuration;
     for (const segment of fresh.segments) {
-      if (segment.sequence >= this.nextSequence) this.playlist.segments.push(segment);
+      if (!known.has(segment.sequence)) track.playlist.segments.push(segment);
     }
+    this._live = this.tracks.some((t) => !t.playlist.endList);
   }
 
   /** VOD: don't read the whole file into memory ahead of playback. */
@@ -160,9 +238,18 @@ export class HlsSource implements MediaSourceLike {
     if (ahead > target) await sleep(250);
   }
 
+  /** True when the chosen variant carries no video (audio-only radio stream). */
+  get isAudioOnly(): boolean {
+    return this.audioOnly;
+  }
+
   stop(): void {
     this.stopped = true;
   }
+}
+
+function relabelAudio(track: Track): Track {
+  return track.kind === 'audio' ? { ...track, id: 2 } : track;
 }
 
 function safePathname(uri: string): string {

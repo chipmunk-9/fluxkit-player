@@ -6,6 +6,17 @@ export interface HlsVariant {
   resolution?: string;
   codecs?: string;
   frameRate?: number;
+  audioGroup?: string;
+}
+
+export interface HlsRendition {
+  type: string;
+  groupId: string;
+  name: string;
+  uri?: string;
+  default: boolean;
+  autoselect: boolean;
+  language?: string;
 }
 
 export interface HlsKey {
@@ -25,6 +36,7 @@ export interface HlsSegment {
   discontinuity: boolean;
   byterange?: HlsByteRange;
   map?: string;
+  mapByterange?: HlsByteRange;
   key?: HlsKey;
 }
 
@@ -34,6 +46,7 @@ export interface HlsMediaPlaylist {
   segments: HlsSegment[];
   endList: boolean;
   map?: string;
+  mapByterange?: HlsByteRange;
   encrypted: boolean;
 }
 
@@ -101,9 +114,30 @@ export function parseMasterPlaylist(text: string, baseUrl: string): HlsVariant[]
       resolution: attrs.RESOLUTION,
       codecs: attrs.CODECS,
       frameRate: attrs['FRAME-RATE'] ? Number(attrs['FRAME-RATE']) : undefined,
+      audioGroup: attrs.AUDIO,
     });
   }
   return variants;
+}
+
+/** `#EXT-X-MEDIA` entries (alternate audio / subtitles). */
+export function parseMediaRenditions(text: string, baseUrl: string): HlsRendition[] {
+  const out: HlsRendition[] = [];
+  for (const line of lines(text)) {
+    if (!line.startsWith('#EXT-X-MEDIA:')) continue;
+    const attrs = parseAttributes(line.slice('#EXT-X-MEDIA:'.length));
+    if (!attrs.TYPE || !attrs['GROUP-ID']) continue;
+    out.push({
+      type: attrs.TYPE,
+      groupId: attrs['GROUP-ID'],
+      name: attrs.NAME ?? '',
+      uri: attrs.URI ? resolveUrl(attrs.URI, baseUrl) : undefined,
+      default: attrs.DEFAULT === 'YES',
+      autoselect: attrs.AUTOSELECT === 'YES',
+      language: attrs.LANGUAGE,
+    });
+  }
+  return out;
 }
 
 function parseByteRange(value: string, lastEnd: number): HlsByteRange {
@@ -127,6 +161,7 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
   let discontinuity = false;
   let byterange: HlsByteRange | undefined;
   let map: string | undefined;
+  let mapByterange: HlsByteRange | undefined;
   let key: HlsKey | undefined;
   const lastRangeEndByUri = new Map<string, number>();
 
@@ -164,7 +199,11 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
       const attrs = parseAttributes(line.slice('#EXT-X-MAP:'.length));
       if (attrs.URI) {
         map = resolveUrl(attrs.URI, baseUrl);
-        if (!playlist.map) playlist.map = map;
+        mapByterange = attrs.BYTERANGE ? parseByteRange(attrs.BYTERANGE, 0) : undefined;
+        if (!playlist.map) {
+          playlist.map = map;
+          playlist.mapByterange = mapByterange;
+        }
       }
       continue;
     }
@@ -187,6 +226,7 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
       sequence: playlist.mediaSequence + playlist.segments.length,
       discontinuity,
       map: map ?? playlist.map,
+      mapByterange: mapByterange ?? playlist.mapByterange,
       key,
     };
     if (byterange) {

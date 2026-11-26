@@ -53,6 +53,7 @@
           paused: player.paused,
           duration: Number.isFinite(player.duration) ? player.duration : 'inf',
           decoder: player.decoderMode,
+          tracks: player.mediaTracks.map((t) => ({ kind: t.kind, codec: t.codec })),
           stats: {
             protocol: s.protocol,
             decoder: s.decoder,
