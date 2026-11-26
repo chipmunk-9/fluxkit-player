@@ -36,7 +36,7 @@ export class StreamSource implements MediaSourceLike {
   }
 
   get duration(): number | undefined {
-    return undefined;
+    return this.demuxer instanceof Mp4Demuxer ? this.demuxer.duration : undefined;
   }
 
   async start(): Promise<void> {

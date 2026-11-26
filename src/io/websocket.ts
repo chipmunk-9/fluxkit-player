@@ -1,4 +1,4 @@
-/** WebSocket transport shared by WS-FLV, RTSP-over-WS and RTMP-over-WS. */
+/** WebSocket transport for WS-FLV. */
 
 export interface WsOptions {
   timeout?: number;

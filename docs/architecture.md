@@ -6,8 +6,8 @@
 URL
  │  协议探测（扩展名 / 显式配置 / Content-Type 纠错）
  ▼
-Source           source/stream.ts  source/hls.ts  source/rtsp.ts  source/rtmp.ts
- │               负责“字节从哪来”：HTTP 流、WebSocket、HLS 分片调度、RTSP/RTP、RTMP chunk
+Source           source/stream.ts  source/hls.ts
+ │               负责“字节从哪来”：HTTP 流、WebSocket、HLS 分片调度
  ▼
 Demuxer          demux/flv.ts  demux/mp4.ts  demux/ts.ts
  │               负责“字节是什么”：轨道配置（avcC/hvcC/ASC）+ 访问单元（AVCC）
@@ -18,7 +18,7 @@ Timeline         pipeline/timeline.ts
 Segmenter        pipeline/segmenter.ts
  │               按视频关键帧切成 ~500ms 的段
  ▼
-Renderer         render/mse.ts  render/webcodecs.ts
+Renderer         render/mse.ts  render/webcodecs.ts  render/software.ts
                  编码数据 → 画面 + 声音
 ```
 
@@ -45,15 +45,15 @@ interface Sample {
 }
 ```
 
-所有容器都归一到这个模型，因此新增一种协议只需要写一个 demuxer。
+所有容器都归一到这个模型，因此新增一种容器只需要写一个 demuxer。
 
 - **FLV**：时间戳单位 ms（timescale = 1000），视频已经是 AVCC，音频需要拆
   `AudioSpecificConfig`。
 - **MPEG-TS**：时间戳 90 kHz，Annex-B 需要转 AVCC，SPS/PPS 需要组装成
   `avcC` / `hvcC`。
 - **MP4/fMP4**：沿用文件自带 timescale，`stsd` 里直接拿配置记录。
-- **RTP**：视频 90 kHz，音频采样率；H.264 FU-A / STAP-A、H.265 FU/AP、
-  AAC AU-header 都在 `protocol/rtp.ts` 里重组为访问单元。
+- **HLS 独立音轨**：视频与音频是两个 fMP4 流，音频轨道 id 统一重映射为 2，
+  两条时间线汇入同一个 Timeline。
 
 ## 3. fMP4 封装
 
@@ -101,7 +101,7 @@ mdat  各样本数据顺序拼接
 
 ## 4. 时间线
 
-不同协议的起始时间戳千差万别（TS 可能从 90 万开始，RTP 是随机值）。
+不同协议的起始时间戳千差万别（TS 可能从 90 万开始，MP4 从任意 pts 开始）。
 `Timeline` 在第一条样本到来时算出基准：
 
 ```
@@ -113,28 +113,62 @@ normalized = (dtsMs - baseMs) * timescale / 1000
 - HLS 跳转重启时 `startMs = seekMs`，新数据仍然落在原媒体时间轴上，
   再把 `video.currentTime` 设到 `seekMs / 1000`。
 - DTS 不单调时向后推 1 个 tick，避免 MSE 卡死。
-- 33-bit 回绕在 TS/RTP demuxer 里用 `wrapOffset` 展开。
+- 33-bit 回绕在 TS demuxer 里用 `wrapOffset` 展开。
 
 ## 5. 解码器协商
 
 ```
 decoder: 'mse'       → 只用 MSE，失败即报错
 decoder: 'webcodecs' → 只用 WebCodecs
+decoder: 'software'  → 只用 WASM 软解
 decoder: 'native'    → 直接 <video src>
 decoder: 'auto'
    1. 所有轨道 mime 都通过 MediaSource.isTypeSupported
         → MseRenderer
    2. VideoDecoder.isConfigSupported 通过
         → WebCodecsRenderer（canvas + WebAudio）
-   3. mp4 / hls 且 allowNativeFallback
+   3. softDecode.enabled 且存在视频轨
+        → SoftwareRenderer（libde265 / h264bsd）
+   4. mp4 / hls 且 allowNativeFallback
         → <video src="…">
-   4. 抛出 NO_DECODER
+   5. 抛出 NO_DECODER
 ```
 
 MSE 失败会自动尝试下一条路径，因此 H.265 在 Chrome 上会先试 MSE（可能
-true，取决于平台），否则落到 WebCodecs。
+true，取决于平台），否则落到 WebCodecs，再不行落到 WASM 软解。
 
-## 6. 直播低延迟
+## 6. WASM 软解
+
+```
+AVCC sample ──avccToAnnexB──► Annex-B AU
+                                 │
+                     ┌───────────┴───────────┐
+                     ▼                       ▼
+              Libde265Decoder          H264BsdDecoder
+              (libde265.wasm)          (h264bsd.wasm)
+                     │                       │
+                     └───────────┬───────────┘
+                                 ▼
+                       SoftFrame（Y/U/V 平面 + pts）
+                                 ▼
+                     WebGL YUV→RGB（无 WebGL 时 2D）
+                                 ▼
+                              canvas
+```
+
+- **参数集**：MP4/FLV 的样本通常不含 VPS/SPS/PPS，适配器在每个关键帧前
+  从 `hvcC` / `avcC` 重新注入。
+- **PTS**：libde265 可能按解码顺序吐出帧，渲染器会把帧按 PTS 排序后再排队，
+  避免 B 帧导致乱序丢帧。
+- **时钟**：优先使用 Web Audio 的音频时钟；没有音频时使用
+  `performance.now()` 锚定。帧队列上限 `maxDecodeAhead`（默认 4），
+  解码与展示解耦，避免一次性吃掉整部 VOD。
+- **背压**：`backlogSeconds` 上报给播放器，播放器在 VOD 下暂停 HTTP 读取，
+  避免软解跟不上时内存暴涨。
+- **H.264 限制**：h264bsd 只支持 Baseline；High/Main 抛
+  `SOFT_PROFILE_UNSUPPORTED`，随后尝试原生播放。
+
+## 7. 直播低延迟
 
 - `segmentDuration`（默认 500ms）控制 MSE 分片大小，越小首帧越快。
 - 播放时每秒统计 `bufferAhead`；超过 `liveBufferTarget × 2` 时把
@@ -142,14 +176,15 @@ true，取决于平台），否则落到 WebCodecs。
 - HLS 直播按 `targetDuration / 2` 轮询播放列表，只拉取新序列号。
 - HLS VOD 在缓冲领先 30s 时暂停拉流，避免整部电影进内存。
 
-## 7. 错误传播
+## 8. 错误传播
 
-- `FluxKitError` 带 `code`，例如 `MP4_MOOV_AT_END`、`MSE_UNSUPPORTED_CODEC`。
+- `FluxKitError` 带 `code`，例如 `MP4_MOOV_AT_END`、`MSE_UNSUPPORTED_CODEC`、
+  `SOFT_PROFILE_UNSUPPORTED`。
 - Source 的 `onError` 会先尝试协议纠正（`SWITCH_PROTOCOL`）与解码降级，
   都失败才 `emit('error')` 并 reject `load()` 的 Promise。
 - 解码器内部错误通过 `onError` 回调上抛，不会静默丢帧。
 
-## 8. 扩展点
+## 9. 扩展点
 
 新增容器：实现 `Demuxer`（`push` / `flush` / `reset`），在
 `source/stream.ts` 里按协议选择它，其余流程不变。
@@ -159,3 +194,7 @@ true，取决于平台），否则落到 WebCodecs。
 
 新增解码器：实现 `Renderer`（`attach` / `write` / `destroy` / `stats`），
 在 `player.createRenderer()` 加入协商顺序。
+
+新增软解后端：实现 `SoftVideoDecoder`（`configure` / `init` / `decode` /
+`flush` / `close`），在 `soft/index.ts` 注册，并通过
+`softDecode.loaders` 提供模块加载器。

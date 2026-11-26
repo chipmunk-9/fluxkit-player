@@ -18,7 +18,12 @@ const player = new FluxKit(stage, {
   autoplay: true,
   muted: true,
   logLevel: 'info',
-  transport: {},
+  softDecode: {
+    loaders: {
+      hevc: () => import('@yume-chan/libde265'),
+      avc: () => import('@yume-chan/h264bsd'),
+    },
+  },
 });
 
 function appendLog(level: string, message: string): void {
@@ -129,7 +134,7 @@ $('#volume').addEventListener('input', (event) => {
 });
 
 decoder.addEventListener('change', () => {
-  player.setDecoderMode(decoder.value as 'auto' | 'mse' | 'webcodecs' | 'native');
+  player.setDecoderMode(decoder.value as 'auto' | 'mse' | 'webcodecs' | 'software' | 'native');
   appendLog('info', `decoder preference: ${decoder.value} (applies on next load)`);
 });
 
@@ -137,15 +142,8 @@ $('#fallback').addEventListener('change', (event) => {
   player.setNativeFallback((event.target as HTMLInputElement).checked);
 });
 
-const rtspGateway = $('#rtspGateway') as HTMLInputElement;
-const rtmpGateway = $('#rtmpGateway') as HTMLInputElement;
-for (const input of [rtspGateway, rtmpGateway]) {
-  input.addEventListener('change', () => {
-    player.setTransport({
-      rtspGateway: rtspGateway.value.trim() || undefined,
-      rtmpGateway: rtmpGateway.value.trim() || undefined,
-    });
-  });
-}
+$('#softDecode').addEventListener('change', (event) => {
+  player.setSoftDecode((event.target as HTMLInputElement).checked);
+});
 
 appendLog('info', 'FluxKit demo ready — paste a stream URL or pick a preset');

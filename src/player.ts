@@ -29,11 +29,10 @@ import { Timeline } from './pipeline/timeline';
 import { Segmenter } from './pipeline/segmenter';
 import { StreamSource } from './source/stream';
 import { HlsSource } from './source/hls';
-import { RtmpSource } from './source/rtmp';
-import { RtspSource } from './source/rtsp';
 import type { MediaSourceLike } from './types';
 import { MseRenderer } from './render/mse';
 import { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
+import { SoftwareRenderer } from './render/software';
 import { mimeTypeFor } from './remux/fmp4';
 
 export const VERSION = '0.1.0';
@@ -226,6 +225,7 @@ export class FluxKit {
       return (Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0) * 1000;
     }
     if (this.renderer instanceof WebCodecsRenderer) return this.renderer.currentTime * 1000;
+    if (this.renderer instanceof SoftwareRenderer) return this.renderer.currentTime * 1000;
     return 0;
   }
 
@@ -235,13 +235,15 @@ export class FluxKit {
       const mediaDuration = this.video.duration;
       if (Number.isFinite(mediaDuration)) return mediaDuration * 1000;
     }
-    if (this.source && !this.live && typeof this.source.duration === 'number') return this.source.duration * 1000;
+    if (!this.live && this.source && typeof this.source.duration === 'number') {
+      return this.source.duration * 1000;
+    }
     return Infinity;
   }
 
   get paused(): boolean {
     if (this.nativeMode || this.renderer?.mode === 'mse') return this.video.paused;
-    if (this.renderer?.mode === 'webcodecs') return this.wcPaused;
+    if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') return this.wcPaused;
     return true;
   }
 
@@ -269,9 +271,9 @@ export class FluxKit {
     this.options.allowNativeFallback = enabled;
   }
 
-  /** RTSP/RTMP WebSocket bridges; applies to the next load(). */
-  setTransport(transport: { rtspGateway?: string; rtmpGateway?: string }): void {
-    this.options.transport = { ...this.options.transport, ...transport };
+  /** Enable/disable the WASM software decoding fallback. */
+  setSoftDecode(enabled: boolean): void {
+    this.options.softDecode.enabled = enabled;
   }
 
   async load(url: string, options: LoadOptions = {}): Promise<void> {
@@ -335,7 +337,7 @@ export class FluxKit {
       }
       return;
     }
-    if (this.renderer?.mode === 'webcodecs') {
+    if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') {
       this.wcPaused = false;
       this.renderer.setPaused?.(false);
       await this.renderer.resumeAudio?.();
@@ -348,7 +350,7 @@ export class FluxKit {
       this.video.pause();
       return;
     }
-    if (this.renderer?.mode === 'webcodecs') {
+    if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') {
       this.wcPaused = true;
       this.renderer.setPaused?.(true);
       this.emitter.emit('pause', undefined);
@@ -414,10 +416,6 @@ export class FluxKit {
     switch (protocol) {
       case 'hls':
         return new HlsSource(this.url, this.options, ctx, startMs);
-      case 'rtsp':
-        return new RtspSource(this.url, this.options, ctx);
-      case 'rtmp':
-        return new RtmpSource(this.url, this.options, ctx);
       default:
         return new StreamSource(protocol, this.url, this.options, ctx);
     }
@@ -497,6 +495,7 @@ export class FluxKit {
     const canMse =
       typeof MediaSource !== 'undefined' &&
       mode !== 'webcodecs' &&
+      mode !== 'software' &&
       mode !== 'native' &&
       tracks.every((track) => {
         try {
@@ -542,6 +541,32 @@ export class FluxKit {
         } catch (err) {
           this.lastRendererError = err instanceof Error ? err : new Error(String(err));
           this.logger.warn(`WebCodecs unavailable: ${this.lastRendererError.message}`);
+        }
+      }
+    }
+
+    if (!renderer && (mode === 'auto' || mode === 'software') && this.options.softDecode.enabled) {
+      if (tracks.some((t) => t.kind === 'video')) {
+        try {
+          const software = new SoftwareRenderer(
+            {
+              fit: this.options.webcodecs.fit,
+              volume: this.options.volume,
+              maxDecodeAhead: this.options.softDecode.maxDecodeAhead,
+              dropLateFrames: this.options.softDecode.dropLateFrames,
+              loaders: this.options.softDecode.loaders,
+              onError: (err) => this.emitter.emit('error', err),
+              onFirstFrame: (width, height) => this.emitter.emit('loaded', { width, height }),
+            },
+            this.canvas,
+          );
+          await software.attach(tracks);
+          renderer = software;
+          this.video.muted = true;
+          this.logger.info(`decoder: software (${software.decoderName})`);
+        } catch (err) {
+          this.lastRendererError = err instanceof Error ? err : new Error(String(err));
+          this.logger.warn(`software decode unavailable: ${this.lastRendererError.message}`);
         }
       }
     }
@@ -600,9 +625,15 @@ export class FluxKit {
     this.segmenter.flush();
     this.renderer?.endOfStream?.();
 
-    if (this.renderer?.mode === 'webcodecs' && !this.live) {
+    if ((this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') && !this.live) {
       const check = window.setInterval(() => {
-        if (this.renderer instanceof WebCodecsRenderer && this.renderer.framesPending > 0) return;
+        const pending =
+          this.renderer instanceof WebCodecsRenderer
+            ? this.renderer.framesPending
+            : this.renderer instanceof SoftwareRenderer
+              ? this.renderer.framesPending
+              : 0;
+        if (pending > 0) return;
         window.clearInterval(check);
         if (!this.destroyed) this.emitter.emit('ended', undefined);
       }, 200);
@@ -642,6 +673,10 @@ export class FluxKit {
       'MSE_APPEND_ERROR',
       'WEBCODECS_UNSUPPORTED',
       'WEBCODECS_CONFIG_FAILED',
+      'SOFT_DECODER_MISSING',
+      'SOFT_DECODER_NO_CONFIG',
+      'SOFT_PROFILE_UNSUPPORTED',
+      'SOFT_DECODE_FAILED',
       'NO_DECODER',
     ].includes(code);
     if (!recoverable) return false;
@@ -779,6 +814,7 @@ export class FluxKit {
     }
     if (this.renderer instanceof MseRenderer) return this.renderer.bufferAhead;
     if (this.renderer instanceof WebCodecsRenderer) return this.renderer.backlogSeconds;
+    if (this.renderer instanceof SoftwareRenderer) return this.renderer.backlogSeconds;
     return 0;
   }
 
@@ -811,9 +847,11 @@ export class FluxKit {
       hardwareAcceleration:
         this.renderer instanceof WebCodecsRenderer
           ? this.renderer.acceleration
-          : this.renderer?.mode === 'mse'
-            ? 'preferred'
-            : 'unknown',
+          : this.renderer?.mode === 'software'
+            ? 'software'
+            : this.renderer?.mode === 'mse'
+              ? 'preferred'
+              : 'unknown',
       videoCodec: this.findCodec('video'),
       audioCodec: this.findCodec('audio'),
       width: this.lastWidth || this.video.videoWidth || undefined,
@@ -832,7 +870,10 @@ export class FluxKit {
       this.renderer.trimOld(60);
     }
 
-    if (this.renderer instanceof WebCodecsRenderer && !this.live) {
+    if (
+      (this.renderer instanceof WebCodecsRenderer || this.renderer instanceof SoftwareRenderer) &&
+      !this.live
+    ) {
       const backlog = this.renderer.backlogSeconds;
       if (backlog > 10 && !this.sourcePaused) {
         this.source?.pause?.();
@@ -898,7 +939,7 @@ export class FluxKit {
   }
 
   private showRenderer(mode: Renderer['mode']): void {
-    if (mode === 'webcodecs') {
+    if (mode === 'webcodecs' || mode === 'software') {
       this.canvas.style.display = 'block';
       this.video.style.display = 'none';
       return;

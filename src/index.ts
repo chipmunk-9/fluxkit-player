@@ -27,11 +27,13 @@ export {
 
 export { StreamSource } from './source/stream';
 export { HlsSource } from './source/hls';
-export { RtspSource } from './source/rtsp';
-export { RtmpSource } from './source/rtmp';
 
 export { MseRenderer } from './render/mse';
 export { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
+export { SoftwareRenderer } from './render/software';
+export { createSoftwareDecoder, type SoftFrame, type SoftVideoDecoder, type SoftLoaders } from './soft';
+export { Libde265Decoder } from './soft/libde265';
+export { H264BsdDecoder } from './soft/h264bsd';
 
 export {
   buildInitSegment,
@@ -46,6 +48,7 @@ export {
   parseAvcSps,
   buildAvcC,
   avcCodecString,
+  avccToAnnexB,
   splitAnnexB,
   nalsToAvcc,
   isAvcKeyframe,
@@ -62,10 +65,6 @@ export { parseAvcC, parseHvcC } from './codec/config';
 export { HttpStream, fetchText, fetchBytes } from './io/http';
 export { WsTransport, WsStream } from './io/websocket';
 
-export { RtmpClient, parseRtmpUrl, RTMP_TYPE } from './protocol/rtmp';
-export { RtspClient, md5, buildAuthorization } from './protocol/rtsp';
-export { parseSdp, base64ToBytes, hexToBytes } from './protocol/sdp';
-export { parseRtp, H264Depacketizer, HevcDepacketizer, AacDepacketizer } from './protocol/rtp';
 export { encodeAmf0, decodeAmf0, encodeAmf0Values, decodeAmf0All } from './protocol/amf0';
 
 export { Timeline } from './pipeline/timeline';

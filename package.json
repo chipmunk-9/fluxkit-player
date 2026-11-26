@@ -1,7 +1,7 @@
 {
   "name": "fluxkit",
   "version": "0.1.0",
-  "description": "One player for every stream — H.264/H.265 hardware-accelerated playback for HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS, RTSP and RTMP on the web.",
+  "description": "One player for every stream — H.264/H.265 hardware-accelerated playback plus WASM software fallback for HTTP-FLV, WS-FLV, MP4, HTTP-FMP4 and HLS on the web.",
   "keywords": [
     "video",
     "player",
@@ -11,8 +11,6 @@
     "flv",
     "fmp4",
     "hls",
-    "rtsp",
-    "rtmp",
     "webcodecs",
     "mse",
     "low-latency"
@@ -47,11 +45,25 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@yume-chan/h264bsd": "^1.1.1",
+    "@yume-chan/libde265": "^1.0.0",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18"
+  },
+  "peerDependencies": {
+    "@yume-chan/h264bsd": "^1.1.0",
+    "@yume-chan/libde265": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@yume-chan/libde265": {
+      "optional": true
+    },
+    "@yume-chan/h264bsd": {
+      "optional": true
+    }
   }
 }

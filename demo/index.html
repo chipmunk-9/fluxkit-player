@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="badges">
-        <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span><span>RTSP</span><span>RTMP</span>
+        <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span><span>H.264</span><span>H.265</span>
       </div>
     </header>
 
@@ -43,7 +43,7 @@
         <div class="card">
           <h2>播放地址</h2>
           <div class="row">
-            <input id="url" type="text" spellcheck="false" placeholder="https://…/live.flv  |  rtsp://…  |  …/index.m3u8" />
+            <input id="url" type="text" spellcheck="false" placeholder="https://…/live.flv  |  …/index.m3u8  |  …/movie.mp4" />
             <button id="load" class="primary">播放</button>
           </div>
           <div class="row presets">
@@ -57,17 +57,17 @@
               <option value="auto">解码器：自动</option>
               <option value="mse">强制 MSE</option>
               <option value="webcodecs">强制 WebCodecs</option>
+              <option value="software">强制软解 (WASM)</option>
               <option value="native">浏览器原生</option>
             </select>
           </div>
-          <details class="gateways">
-            <summary>RTSP / RTMP 网关（浏览器无法直连 TCP）</summary>
-            <label>RTSP WebSocket 网关 <input id="rtspGateway" placeholder="ws://localhost:8888/rtsp" /></label>
-            <label>RTMP WebSocket 网关 <input id="rtmpGateway" placeholder="ws://localhost:8888/rtmp" /></label>
-          </details>
           <label class="check">
             <input id="fallback" type="checkbox" checked />
             解码失败时回退浏览器原生播放
+          </label>
+          <label class="check">
+            <input id="softDecode" type="checkbox" checked />
+            允许 WASM 软解回退（H.265 / H.264 Baseline）
           </label>
           <label class="check">
             <input id="logDebug" type="checkbox" />

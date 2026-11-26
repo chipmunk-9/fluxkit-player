@@ -1,16 +1,16 @@
 # FluxKit · 流光
 
 > **一个播放器，所有流媒体。**
-> 在浏览器里播放 HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS、RTSP、RTMP，H.264 / H.265 优先走硬件解码。
+> 在浏览器里播放 HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS，H.264 / H.265 优先走硬件解码，失败时自动回退到 WASM 软解。
 
-`FluxKit` 是一个零依赖的 TypeScript 视频播放库。它自己完成解封装（demux）、
-时间线规整、fMP4 封装，再把数据交给 **MSE**（浏览器原生硬解）或
-**WebCodecs**（`VideoDecoder`，同样优先硬解）渲染，解码失败时还能回退到
+`FluxKit` 是一个零运行时依赖的 TypeScript 视频播放库。它自己完成解封装（demux）、
+时间线规整、fMP4 封装，再把数据交给 **MSE**（浏览器原生硬解）、
+**WebCodecs**（`VideoDecoder`，同样优先硬解）或 **WASM 软解**，最后才回退到
 浏览器原生 `<video>`。
 
 - 包名：`fluxkit` · 全局变量：`FluxKit` · 中文名：**流光 Kit**
-- 浏览器直接可用，无需 wasm、无需服务端转码（RTSP/RTMP 需要一个 WebSocket 隧道）
 - ESM / UMD 双格式，完整 TypeScript 类型
+- 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
 ---
 
@@ -18,7 +18,7 @@
 
 - [为什么叫 FluxKit](#为什么叫-fluxkit)
 - [特性](#特性)
-- [协议支持矩阵](#协议支持矩阵)
+- [协议与解码矩阵](#协议与解码矩阵)
 - [安装与快速开始](#安装与快速开始)
 - [架构](#架构)
 - [API](#api)
@@ -26,8 +26,7 @@
   - [方法](#方法)
   - [事件](#事件)
   - [统计信息](#统计信息)
-- [RTSP / RTMP 网关](#rtsp--rtmp-网关)
-- [解码路径与 H.265](#解码路径与-h265)
+- [解码路径与软解](#解码路径与软解)
 - [已知限制](#已知限制)
 - [开发](#开发)
 - [许可证](#许可证)
@@ -51,16 +50,19 @@ await player.load('https://example.com/live/room1.flv');
 
 | | |
 |---|---|
-| **协议** | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4）、RTSP、RTMP |
+| **协议** | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4） |
 | **编码** | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV 容器内） |
-| **硬解** | MSE 原生硬解 / WebCodecs `hardwareAcceleration: 'prefer-hardware'` |
+| **硬解** | MSE 原生硬解 / WebCodecs `prefer-hardware` |
+| **软解回退** | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM |
 | **低延迟** | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧 |
+| **零依赖** | 运行时无第三方依赖，全部自研（软解模块按需加载） |
+| **容错** | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级 |
 | **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD |
-| **零依赖** | 不依赖 flv.js / hls.js / mpegts.js，全部自研 |
-| **容错** | 解码失败自动降级（MSE → WebCodecs → 原生）、Content-Type 纠错、断线重连 |
-| **类型** | 100% TypeScript，导出全部 demux/codec 工具函数 |
+| **类型** | 100% TypeScript，导出全部 demux/codec/软解工具 |
 
-## 协议支持矩阵
+## 协议与解码矩阵
+
+### 容器 / 协议
 
 | 容器 / 协议 | 传输方式 | 状态 | 备注 |
 |---|---|:--:|---|
@@ -69,21 +71,28 @@ await player.load('https://example.com/live/room1.flv');
 | MP4 | HTTP | ✅ | faststart / moov 前置；moov 在尾部时回退原生 |
 | HTTP-FMP4 | HTTP | ✅ | 流式解析 `moof` / `mdat`，首帧即播 |
 | HLS (TS) | HTTP | ✅ | VOD + 直播、主播放列表、字节范围 |
-| HLS (fMP4) | HTTP | ✅ | `EXT-X-MAP`、`EXT-X-MEDIA` 独立音轨、字节范围 |
-| RTSP | WebSocket 隧道 | ✅ | H.264 / H.265 / AAC，TCP interleaved，Basic / Digest 认证 |
-| RTMP | WebSocket 隧道 | ✅ | 握手 / chunk stream / AMF0 / play |
+| HLS (fMP4) | HTTP | ✅ | `EXT-X-MAP`、`EXT-X-MEDIA` 独立音轨 |
 | HLS AES-128 加密 | — | 🚧 | 计划中 |
 | MPEG-DASH | — | ❌ | 不在 v0.1 范围 |
 
-> **为什么 RTSP/RTMP 需要隧道？** 浏览器不允许 JavaScript 打开原始 TCP
-> socket，而 RTSP/RTMP 都是 TCP 协议。FluxKit 实现了完整的协议栈，但字节
-> 需要经过一个 WebSocket ↔ TCP 的透明隧道。[示例网关](./examples/ws-tunnel.mjs)
-> 只有 40 行。
+### 解码路径
+
+| 编码 | MSE（硬解） | WebCodecs（硬解） | WASM 软解 | 原生 `<video>` |
+|---|:--:|:--:|:--:|---|
+| H.264 Baseline | ✅ | ✅ | ✅ h264bsd | ✅ |
+| H.264 Main / High | ✅ | ✅ | ❌（profile 限制） | ✅ |
+| H.265 / HEVC | 取决于平台 | 取决于平台 | ✅ libde265 | 取决于平台 |
+
+`decoder: 'auto'` 会按 **MSE → WebCodecs → WASM 软解 → 原生** 的顺序协商，
+第一个能用的路径胜出。
 
 ## 安装与快速开始
 
 ```bash
 npm install fluxkit
+
+# 需要软解时再装（可选）：
+npm install @yume-chan/libde265 @yume-chan/h264bsd
 ```
 
 ### ESM
@@ -92,7 +101,7 @@ npm install fluxkit
 import { FluxKit } from 'fluxkit';
 
 const player = new FluxKit('#stage', {
-  decoder: 'auto',        // 'auto' | 'mse' | 'webcodecs' | 'native'
+  decoder: 'auto',        // 'auto' | 'mse' | 'webcodecs' | 'software' | 'native'
   autoplay: true,
   muted: true,            // 浏览器自动播放策略要求静音
   liveBufferTarget: 1.5,  // 直播目标缓冲（秒），超过会轻微加速追帧
@@ -127,21 +136,13 @@ await player.load('https://cdn.example.com/vod/movie.mp4');
 await player.load('https://cdn.example.com/live/index.m3u8');
 await player.load('https://cdn.example.com/live/stream.fmp4');
 await player.load('wss://cdn.example.com/live/stream.flv');   // WS-FLV
-
-player.setTransport({
-  rtspGateway: 'ws://localhost:8889',
-  rtmpGateway: 'ws://localhost:8890',
-});
-
-await player.load('rtsp://admin:pass@192.168.1.10/Streaming/Channels/101');
-await player.load('rtmp://live.example.com/app/stream1');
 ```
 
 ### 原生 `<video>` / `<canvas>`
 
 ```ts
 const player = new FluxKit(document.querySelector('video')!, options);
-// WebCodecs 模式会自动在同级容器创建一个 canvas 覆盖层
+// WebCodecs / 软解模式会自动在同级容器创建一个 canvas 覆盖层
 ```
 
 传入 `div` 最省心：FluxKit 会创建 `<video>` 和 `<canvas>` 并叠放。
@@ -151,13 +152,12 @@ const player = new FluxKit(document.querySelector('video')!, options);
 ```
                        ┌──────────────────────────────────────────┐
   URL ──► 协议探测 ──► │ Source                                   │
-                       │  HttpStream / WsStream                   │
-                       │  HlsSource / RtspSource / RtmpSource     │
+                       │  HttpStream / WsStream / HlsSource       │
                        └───────────────┬──────────────────────────┘
                                        │ bytes
                        ┌───────────────▼──────────────────────────┐
                        │ Demuxer                                  │
-                       │  FLV · MP4/fMP4 · MPEG-TS · RTP          │
+                       │  FLV · MP4/fMP4 · MPEG-TS                │
                        │  → Track[] + Sample[]（统一 AVCC）        │
                        └───────────────┬──────────────────────────┘
                                        │ samples
@@ -167,13 +167,19 @@ const player = new FluxKit(document.querySelector('video')!, options);
                                        │
                        ┌───────────────▼──────────────────────────┐
                        │ Segmenter（按关键帧切 500ms 分片）        │
-                       └───────┬─────────────────────┬────────────┘
-                               │                     │
-                ┌──────────────▼───────┐   ┌─────────▼─────────────┐
-                │ MSE Renderer         │   │ WebCodecs Renderer    │
-                │ fMP4 → SourceBuffer  │   │ VideoDecoder → canvas │
-                │ <video> 原生硬解      │   │ AudioDecoder → WebAudio│
-                └──────────────────────┘   └───────────────────────┘
+                       └───────┬──────────────┬───────────────────┘
+                               │              │
+                ┌──────────────▼───┐   ┌──────▼────────────────────┐
+                │ MSE Renderer     │   │ WebCodecs Renderer        │
+                │ fMP4 → SourceBuffer │ VideoDecoder → canvas    │
+                │ <video> 原生硬解  │   │ AudioDecoder → WebAudio   │
+                └──────────────────┘   └──────┬────────────────────┘
+                                              │ 都不支持
+                                       ┌──────▼────────────────────┐
+                                       │ Software Renderer (WASM)  │
+                                       │ libde265 / h264bsd        │
+                                       │ YUV → WebGL → canvas      │
+                                       └───────────────────────────┘
 ```
 
 关键设计：
@@ -185,7 +191,9 @@ const player = new FluxKit(document.querySelector('video')!, options);
 3. **时间线归一化**：任何流的任意起始 PTS 都会归零；DTS 强制单调递增，
    MSE 不会因为非单调时间戳卡死。
 4. **解码器协商**：先问 `MediaSource.isTypeSupported()`，再问
-   `VideoDecoder.isConfigSupported()`，最后才回退 `<video src>`。
+   `VideoDecoder.isConfigSupported()`，再加载 WASM 解码器，最后才回退 `<video src>`。
+5. **软解播放时钟**：软解帧按 PTS 排队，优先跟随音频时钟（Web Audio），
+   解码队列有上限（默认 4 帧），直播落后时丢弃过期帧。
 
 更多细节见 [docs/architecture.md](docs/architecture.md)。
 
@@ -201,7 +209,7 @@ new FluxKit(target, options?)
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `decoder` | `'auto' \| 'mse' \| 'webcodecs' \| 'native'` | `'auto'` | 解码路径 |
+| `decoder` | `'auto' \| 'mse' \| 'webcodecs' \| 'software' \| 'native'` | `'auto'` | 解码路径 |
 | `protocol` | `Protocol \| 'auto'` | `'auto'` | 强制协议，默认按 URL / Content-Type 探测 |
 | `autoplay` | `boolean` | `true` | 首帧后自动播放 |
 | `muted` | `boolean` | `true` | 静音（自动播放策略） |
@@ -217,26 +225,41 @@ new FluxKit(target, options?)
 | `retry` | `{ maxRetries, delay, maxDelay }` | `3 / 1000 / 8000` | HTTP 连接重试 |
 | `timeout` | `number` | `10000` | 连接 / 握手超时（ms） |
 | `headers` | `Record<string,string>` | `{}` | HTTP 请求头 |
-| `transport.rtspGateway` | `string` | — | RTSP 的 WS 隧道地址 |
-| `transport.rtmpGateway` | `string` | — | RTMP 的 WS 隧道地址 |
 | `hls.mode` | `'demux' \| 'native'` | `'demux'` | HLS 走自研管线或原生 |
 | `hls.maxBandwidth` | `number` | — | 主播放列表码率上限 |
 | `webcodecs.fit` | `'contain' \| 'cover' \| 'fill'` | `'contain'` | 画面适配 |
 | `webcodecs.audioBuffer` | `number` | `0.15` | 音频抖动缓冲（秒） |
+| `softDecode.enabled` | `boolean` | `true` | 是否启用 WASM 软解回退 |
+| `softDecode.loaders` | `{ avc?, hevc? }` | 内置动态导入 | 自定义 WASM 模块加载器 |
+| `softDecode.maxDecodeAhead` | `number` | `4` | 软解预解码帧数上限 |
+| `softDecode.dropLateFrames` | `boolean` | `true` | 落后时丢弃过期帧 |
+
+软解加载器示例（推荐显式传入，打包器才能静态分析）：
+
+```ts
+const player = new FluxKit('#stage', {
+  softDecode: {
+    loaders: {
+      hevc: () => import('@yume-chan/libde265'),
+      avc: () => import('@yume-chan/h264bsd'),
+    },
+  },
+});
+```
 
 ### 方法
 
 | 方法 | 说明 |
 |---|---|
 | `load(url, { startTime?, autoplay? })` | 加载并等待首个 track / 首帧就绪 |
-| `play()` / `pause()` | 播放 / 暂停（WebCodecs 模式同样有效） |
+| `play()` / `pause()` | 播放 / 暂停（WebCodecs / 软解模式同样有效） |
 | `seek(ms)` | 跳转。缓存内直接 seek；HLS VOD 会从最近分片重启 |
 | `stop()` | 停止当前流，播放器可复用 |
 | `destroy()` | 销毁并移除自动创建的元素 |
 | `setVolume(v)` / `setMuted(b)` | 音量 / 静音 |
 | `setDecoderMode(mode)` | 下次 `load()` 生效 |
 | `setNativeFallback(enabled)` | 下次 `load()` 生效 |
-| `setTransport({ rtspGateway, rtmpGateway })` | 下次 `load()` 生效 |
+| `setSoftDecode(enabled)` | 下次 `load()` 生效 |
 | `on(type, fn)` / `once` / `off` | 事件订阅 |
 
 只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
@@ -260,8 +283,8 @@ player.on('log', ({ level, message }) => {});
 
 错误码（`err.code`）：`ELEMENT_NOT_FOUND`、`NO_DECODER`、`MSE_UNSUPPORTED_CODEC`、
 `WEBCODECS_UNSUPPORTED`、`MP4_MOOV_AT_END`、`HLS_ENCRYPTED`、
-`RTSP_GATEWAY_REQUIRED`、`RTMP_GATEWAY_REQUIRED`、`AUTOPLAY_BLOCKED`、
-`SEEK_UNSUPPORTED` 等。
+`SOFT_DECODER_MISSING`、`SOFT_DECODER_NO_CONFIG`、`SOFT_PROFILE_UNSUPPORTED`、
+`SOFT_DECODE_FAILED`、`AUTOPLAY_BLOCKED`、`SEEK_UNSUPPORTED` 等。
 
 ### 统计信息
 
@@ -270,7 +293,7 @@ interface PlayerStats {
   bytesReceived: number;
   kbps: number;
   protocol: Protocol;
-  decoder: 'mse' | 'webcodecs' | 'native' | 'none';
+  decoder: 'mse' | 'webcodecs' | 'software' | 'native' | 'none';
   hardwareAcceleration: 'preferred' | 'software' | 'unknown';
   videoCodec?: string;       // 'H.264' | 'HEVC'
   audioCodec?: string;
@@ -284,34 +307,7 @@ interface PlayerStats {
 }
 ```
 
-## RTSP / RTMP 网关
-
-浏览器里播放 RTSP/RTMP 的唯一方式是让服务端把 TCP 字节透明转发到
-WebSocket。仓库自带一个 40 行的示例：
-
-```bash
-npm i ws
-node examples/ws-tunnel.mjs 8889 554     # RTSP  → ws://localhost:8889
-node examples/ws-tunnel.mjs 8890 1935    # RTMP  → ws://localhost:8890
-```
-
-```ts
-const player = new FluxKit('#stage', {
-  transport: {
-    rtspGateway: 'ws://localhost:8889',
-    rtmpGateway: 'ws://localhost:8890',
-  },
-});
-await player.load('rtsp://admin:pass@192.168.1.10/Streaming/Channels/101');
-```
-
-> 生产环境请把隧道放在 TLS + 鉴权之后；它会转发任意 TCP 流量。
-
-如果不想暴露 RTSP/RTMP，另一种更省事的生产方案是让服务端转成 HTTP-FLV /
-HLS（例如 `ffmpeg -rtsp_transport tcp -i rtsp://… -c copy -f flv rtmp://…`），
-FluxKit 直接播放转封装后的地址即可。
-
-## 解码路径与 H.265
+## 解码路径与软解
 
 FluxKit 按以下顺序协商：
 
@@ -321,27 +317,35 @@ FluxKit 按以下顺序协商：
 2. **WebCodecs**：`VideoDecoder.isConfigSupported({ codec, description: hvcC })`
    - 在 MSE 不支持 HEVC 的环境里，`VideoDecoder` 往往仍可调用平台解码器；
    - 视频画到 `<canvas>`，音频走 Web Audio，FluxKit 自己维护播放时钟。
-3. **原生 `<video src>`**：仅 MP4 / HLS，且 `allowNativeFallback` 为 true。
+3. **WASM 软解**（`softDecode.enabled`）：
+   - H.265：`@yume-chan/libde265`（libde265 的 WASM 构建，支持 Main profile）；
+   - H.264：`@yume-chan/h264bsd`（仅 Baseline profile）；
+   - 两个模块都按需加载，约 165–300 KB；解码在 CPU 上完成，
+     YUV 平面通过 WebGL 着色器转 RGB（无 WebGL 时退化为 2D 转换）。
+4. **原生 `<video src>`**：仅 MP4 / HLS，且 `allowNativeFallback` 为 true。
 
 ```ts
-// 强制走 WebCodecs（例如想拿到解码帧做 AI 分析）
-const player = new FluxKit('#stage', { decoder: 'webcodecs' });
+// 强制软解（例如在无 HEVC 硬解的 Linux Chrome 上）
+const player = new FluxKit('#stage', { decoder: 'software' });
 ```
 
-**现实提醒**：Chrome 在 Linux 上通常既没有 HEVC 的 MSE 也没有 WebCodecs 解码器；
-纯软件解码不在 v0.1 范围内。这类环境请让服务端转码为 H.264，或等待 wasm 解码后端。
+**现实提醒**：
+
+- Chrome 在 Linux 上通常既没有 HEVC 的 MSE 也没有 WebCodecs 解码器，软件回退会接管；
+  720p 在普通笔记本上约 30fps，1080p 可能不足 30fps，4K 不建议。
+- 软解 H.264 仅覆盖 Baseline profile；High/Main 会抛 `SOFT_PROFILE_UNSUPPORTED`，
+  然后尝试原生播放。
+- 软解在主线实现，解码耗时较长的直播建议降低分辨率或服务端转码。
 
 ## 已知限制
 
 - **HLS AES-128 加密**尚未实现（会抛 `HLS_ENCRYPTED`）。
-- **RTSP/RTMP** 必须经过 WebSocket 隧道。
 - **MP4** 需要 faststart（`moov` 在 `mdat` 前）；否则自动回退原生播放。
 - **HLS 不连续序列**（`EXT-X-DISCONTINUITY`，如插播广告）时间戳会跳变，
   目前只 flush 不重排，可能造成一次卡顿。
 - **Dolby (ac-3 / ec-3)** 音轨不支持；HLS 会自动回退到同一主播放列表里的 AAC 音轨。
-- **WebCodecs 路径**不做 RTCP/NTP 级 A/V 同步，长时间播放可能有毫秒级漂移；
-  直播建议优先 MSE。
-- **H.265 软解**不在范围内。
+- **软解性能**受设备 CPU 限制，且 H.264 软解只支持 Baseline。
+- **软解不参与 A/V 漂移校正**：以音频时钟为准，音频不可用时使用系统时钟。
 - 仅支持 fMP4 的 MSE 封装；不生成 MPEG-TS。
 
 ## 开发
@@ -349,27 +353,33 @@ const player = new FluxKit('#stage', { decoder: 'webcodecs' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 22 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / RTSP / RTP
-npm run test:e2e   # 真实 Chrome 端到端：FLV / MP4 / HLS(TS+fMP4) × MSE / WebCodecs
+npm run test       # 21 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / 软解适配器
+npm run test:e2e   # 真实 Chrome：FLV / MP4 / HLS(TS+fMP4) / HEVC 软解
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```
+
+端到端测试会下载公开测试流和一段 720p HEVC 片段，验证：
+
+- HLS (TS)、HLS (fMP4 + 独立音轨)、HTTP-FLV、MP4；
+- H.264 的 MSE 与 WebCodecs 两条路径；
+- 在无 HEVC 平台解码器的 Chrome 上，`auto` 与 `software` 都能通过 libde265 播放。
 
 目录结构：
 
 ```
 src/
   player.ts            播放器门面
-  source/              协议源（stream / hls / rtsp / rtmp）
+  source/              stream / hls
   demux/               flv / mp4 / ts / hls 播放列表
   remux/               fMP4 muxer
   codec/               H.264 / H.265 / AAC 解析与配置记录
-  render/              mse / webcodecs
-  protocol/            rtmp / rtsp / rtp / sdp / amf0
+  render/              mse / webcodecs / software / audio
+  soft/                libde265 / h264bsd 适配器
+  protocol/            amf0（FLV metadata）
   pipeline/            timeline / segmenter
   io/                  http / websocket
 demo/                  可交互演示页
-examples/ws-tunnel.mjs RTSP/RTMP 的 WS 隧道
 test/                  vitest 单元测试
 e2e/                   无头 Chrome 端到端脚本
 ```

@@ -85,6 +85,7 @@ export class Mp4Demuxer implements Demuxer {
   private pendingIndex = 0;
   private moovDone = false;
   private sawMdatFirst = false;
+  private mediaDuration = 0;
 
   private readonly tracks = new Map<number, Track>();
 
@@ -94,6 +95,11 @@ export class Mp4Demuxer implements Demuxer {
 
   get fragmented(): boolean {
     return this.sawMoof;
+  }
+
+  /** Movie duration in seconds from mvhd, when present. */
+  get duration(): number | undefined {
+    return this.mediaDuration > 0 ? this.mediaDuration : undefined;
   }
 
   push(chunk: Uint8Array): void {
@@ -267,6 +273,20 @@ export class Mp4Demuxer implements Demuxer {
 
   private parseMoov(data: Uint8Array): void {
     const boxes = readBoxes(data);
+    const mvhd = findBox(boxes, 'mvhd');
+    if (mvhd) {
+      try {
+        const r = new ByteReader(mvhd.payload);
+        const version = r.u8();
+        r.u24();
+        r.skip(version === 1 ? 16 : 8);
+        const timescale = r.u32();
+        const duration = version === 1 ? r.u64() : r.u32();
+        if (timescale > 0 && duration > 0) this.mediaDuration = duration / timescale;
+      } catch {
+        // duration is optional
+      }
+    }
     for (const trak of findBoxes(boxes, 'trak')) {
       this.parseTrak(trak.payload);
     }

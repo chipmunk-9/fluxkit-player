@@ -37,6 +37,16 @@ async function prepareFmp4Fixture() {
   for (const [name, offset, length] of video) {
     await writeFile(join(FIXTURE_DIR, name), await fetchRange(`${appleBase}/v5/main.mp4`, offset, length));
   }
+  // 720p HEVC test clip (downloaded once, served locally to avoid CORS).
+  const hevcPath = join(FIXTURE_DIR, 'bbb-hevc.mp4');
+  try {
+    await readFile(hevcPath);
+  } catch {
+    const res = await fetch('https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/720/Big_Buck_Bunny_720_10s_1MB.mp4');
+    if (!res.ok) throw new Error(`HTTP ${res.status} for the HEVC fixture`);
+    await writeFile(hevcPath, new Uint8Array(await res.arrayBuffer()));
+  }
+
   const audio = [
     ['ainit.m4s', 0, 616],
     ['a0.m4s', 616, 121090],
@@ -90,6 +100,20 @@ const scenarios = [
     expect: { minTime: 1.0, minFrames: 3 },
   },
   {
+    name: 'hevc-software',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
+    decoder: 'software',
+    soft: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+  },
+  {
+    name: 'hevc-auto',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
+    decoder: 'auto',
+    soft: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+  },
+  {
     name: 'mp4-webcodecs',
     url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     decoder: 'webcodecs',
@@ -115,6 +139,7 @@ const mime = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.map': 'application/json',
+  '.wasm': 'application/wasm',
 };
 
 function startServer() {
@@ -128,10 +153,17 @@ function startServer() {
           return;
         }
         const isFixture = path.startsWith('/fixtures/');
-        const file = isFixture
-          ? normalize(join(FIXTURE_DIR, path.slice('/fixtures/'.length)))
-          : normalize(join(root, path));
-        if (isFixture ? !file.startsWith(FIXTURE_DIR) : !file.startsWith(root)) {
+        const isVendor = path.startsWith('/vendor/');
+        let file;
+        if (isFixture) file = normalize(join(FIXTURE_DIR, path.slice('/fixtures/'.length)));
+        else if (isVendor) file = normalize(join(root, 'node_modules/@yume-chan', path.slice('/vendor/'.length)));
+        else file = normalize(join(root, path));
+        const allowed = isFixture
+          ? file.startsWith(FIXTURE_DIR)
+          : isVendor
+            ? file.startsWith(normalize(join(root, 'node_modules/@yume-chan')))
+            : file.startsWith(root);
+        if (!allowed) {
           res.writeHead(403).end();
           return;
         }
@@ -206,7 +238,7 @@ async function runScenario(scenario, index) {
       '--autoplay-policy=no-user-gesture-required',
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${CDP_PORT}`,
-      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}`,
+      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}`,
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -274,7 +306,7 @@ const server = await startServer();
 const only = process.argv.slice(2);
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
 
-if (selected.some((s) => s.name === 'hls-fmp4')) {
+if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
   try {
     await prepareFmp4Fixture();
   } catch (err) {

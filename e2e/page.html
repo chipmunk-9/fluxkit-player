@@ -23,9 +23,20 @@
       const params = new URLSearchParams(location.search);
       const url = params.get('url');
       const decoder = params.get('decoder') ?? 'auto';
+      const withSoft = params.get('soft') === '1';
+
+      const softDecode = withSoft
+        ? {
+            loaders: {
+              hevc: () => import('/vendor/libde265/libde265.mjs'),
+              avc: () => import('/vendor/h264bsd/h264bsd.mjs'),
+            },
+          }
+        : undefined;
 
       const player = new FluxKit('#stage', {
         decoder,
+        softDecode,
         autoplay: true,
         muted: true,
         logLevel: 'debug',

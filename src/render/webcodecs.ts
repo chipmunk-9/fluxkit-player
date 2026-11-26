@@ -11,7 +11,7 @@ import type { AudioTrack, Renderer, RendererStats, Sample, Track, VideoTrack } f
 import { FluxKitError } from '../types';
 import { avcCodecString } from '../codec/h264';
 import { hevcCodecString } from '../codec/h265';
-import { aacCodecString } from '../codec/aac';
+import { AudioOutput } from './audio';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const g = globalThis as any;
@@ -32,46 +32,38 @@ export class WebCodecsRenderer implements Renderer {
   readonly mode = 'webcodecs' as const;
 
   private videoDecoder: any = null;
-  private audioDecoder: any = null;
+  private readonly audio: AudioOutput;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null = null;
 
   private frames: any[] = [];
   private videoBacklog: Array<{ track: VideoTrack; sample: Sample }> = [];
-  private droppingGop = false;
   private rafId = 0;
   private paused = false;
   private anchored = false;
-  private usingAudioClock = false;
   private anchorWall = 0;
   private anchorMedia = 0;
-  private anchorCtx = 0;
-
-  private audioCtx: AudioContext | null = null;
-  private gain: GainNode | null = null;
 
   private decodedVideo = 0;
   private droppedVideo = 0;
-  private decodedAudio = 0;
   private hardware: 'preferred' | 'software' | 'unknown' = 'unknown';
   private firstFrameReported = false;
   private destroyed = false;
-  private volume: number;
 
   constructor(private readonly options: WebCodecsOptions, canvas?: HTMLCanvasElement) {
     this.canvas = canvas ?? document.createElement('canvas');
     this.canvas.style.width = '100%';
     this.canvas.style.height = '100%';
     this.canvas.style.display = 'block';
-    this.volume = options.volume;
     this.ctx = this.canvas.getContext('2d', { alpha: false, desynchronized: true });
+    this.audio = new AudioOutput({ volume: options.volume, onError: options.onError });
   }
 
   get stats(): RendererStats {
     return {
       decodedVideoFrames: this.decodedVideo,
       droppedVideoFrames: this.droppedVideo,
-      decodedAudioFrames: this.decodedAudio,
+      decodedAudioFrames: this.audio.decodedFrames,
     };
   }
 
@@ -81,7 +73,7 @@ export class WebCodecsRenderer implements Renderer {
   }
 
   get framesPending(): number {
-    return this.frames.length;
+    return this.frames.length + this.videoBacklog.length;
   }
 
   get acceleration(): 'preferred' | 'software' | 'unknown' {
@@ -96,7 +88,7 @@ export class WebCodecsRenderer implements Renderer {
     const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video && !this.videoDecoder) await this.configureVideo(video);
     const audio = tracks.find((t): t is AudioTrack => t.kind === 'audio');
-    if (audio && !this.audioDecoder) this.configureAudio(audio);
+    if (audio && !this.audio.configured) this.audio.configure(audio);
   }
 
   private async configureVideo(track: VideoTrack): Promise<void> {
@@ -153,36 +145,10 @@ export class WebCodecsRenderer implements Renderer {
     }
   }
 
-  private configureAudio(track: AudioTrack): void {
-    const Ctor = g.AudioDecoder;
-    const Chunk = g.EncodedAudioChunk;
-    if (!Ctor || !Chunk || !track.codecPrivate) return;
-    const codec = aacCodecString(track.codecPrivate);
-    try {
-      this.audioDecoder = new Ctor({
-        output: (data: any) => this.onAudio(data),
-        error: (err: any) => {
-          const message = `audio decoder: ${err?.message ?? err}`;
-          this.options.onError?.(new Error(message));
-        },
-      });
-      this.audioDecoder.configure({
-        codec,
-        sampleRate: track.sampleRate,
-        numberOfChannels: track.channels,
-        description: track.codecPrivate,
-      });
-    } catch (err) {
-      // Audio is best-effort: video should still play.
-      this.audioDecoder = null;
-      this.options.onError?.(new FluxKitError('WEBCODECS_AUDIO_FAILED', 'AAC decoding is unavailable', err));
-    }
-  }
-
   write(track: Track, samples: Sample[]): void {
     if (this.destroyed || samples.length === 0) return;
     if (track.kind === 'video') this.writeVideo(track, samples);
-    else this.writeAudio(track, samples);
+    else this.audio.write(samples);
   }
 
   private writeVideo(track: VideoTrack, samples: Sample[]): void {
@@ -203,15 +169,6 @@ export class WebCodecsRenderer implements Renderer {
     while (this.videoBacklog.length > 0) {
       if (this.frames.length + Decoder.decodeQueueSize >= 8) break;
       const { track, sample } = this.videoBacklog.shift()!;
-
-      if (this.droppingGop) {
-        if (!sample.keyframe) {
-          this.droppedVideo++;
-          continue;
-        }
-        this.droppingGop = false;
-      }
-
       const chunk = new Chunk({
         type: sample.keyframe ? 'key' : 'delta',
         timestamp: Math.round((sample.pts * 1e6) / track.timescale),
@@ -234,26 +191,6 @@ export class WebCodecsRenderer implements Renderer {
     return Math.max(0, first.sample.pts / first.track.timescale - this.currentTime);
   }
 
-  private writeAudio(track: AudioTrack, samples: Sample[]): void {
-    const Decoder = this.audioDecoder;
-    const Chunk = g.EncodedAudioChunk;
-    if (!Decoder || !Chunk) return;
-    for (const sample of samples) {
-      if (Decoder.decodeQueueSize > 60) return;
-      const chunk = new Chunk({
-        type: 'key',
-        timestamp: Math.round((sample.pts * 1e6) / track.timescale),
-        duration: Math.round((sample.duration * 1e6) / track.timescale),
-        data: sample.data,
-      });
-      try {
-        Decoder.decode(chunk);
-      } catch {
-        return;
-      }
-    }
-  }
-
   private onFrame(frame: any): void {
     this.decodedVideo++;
     this.frames.push(frame);
@@ -273,9 +210,8 @@ export class WebCodecsRenderer implements Renderer {
   }
 
   private mediaTime(): number {
-    if (this.usingAudioClock && this.audioCtx) {
-      return this.anchorMedia + (this.audioCtx.currentTime - this.anchorCtx);
-    }
+    const audioClock = this.audio.clock;
+    if (audioClock !== null) return audioClock;
     return this.anchorMedia + (performance.now() - this.anchorWall) / 1000;
   }
 
@@ -341,90 +277,12 @@ export class WebCodecsRenderer implements Renderer {
     frame.close();
   }
 
-  private ensureAudioContext(): AudioContext | null {
-    if (this.audioCtx) return this.audioCtx;
-    const Ctor = g.AudioContext || g.webkitAudioContext;
-    if (!Ctor) return null;
-    this.audioCtx = new Ctor();
-    this.gain = this.audioCtx!.createGain();
-    this.gain.gain.value = this.volume;
-    this.gain.connect(this.audioCtx!.destination);
-    return this.audioCtx;
-  }
-
-  private onAudio(data: any): void {
-    this.decodedAudio++;
-    const ctx = this.ensureAudioContext();
-    if (!ctx || !this.gain || ctx.state !== 'running') {
-      data.close();
-      return;
-    }
-
-    try {
-      const channels = data.numberOfChannels as number;
-      const frames = data.numberOfFrames as number;
-      const buffer = ctx.createBuffer(channels, frames, data.sampleRate);
-      for (let ch = 0; ch < channels; ch++) {
-        const plane = new Float32Array(frames);
-        try {
-          data.copyTo(plane, { planeIndex: ch, format: 'f32-planar' });
-        } catch {
-          data.copyTo(plane, { planeIndex: ch });
-        }
-        buffer.copyToChannel(plane, ch);
-      }
-
-      const pts = data.timestamp / 1e6;
-      const now = ctx.currentTime;
-
-      if (!this.usingAudioClock) {
-        this.usingAudioClock = true;
-        this.anchorMedia = pts;
-        this.anchorCtx = now + 0.06;
-        this.anchorWall = performance.now();
-      }
-
-      let startAt = this.anchorCtx + (pts - this.anchorMedia);
-      if (startAt < now + 0.01) {
-        startAt = now + 0.04;
-        this.anchorCtx = startAt;
-        this.anchorMedia = pts;
-      }
-      if (startAt > now + 1.5) {
-        data.close();
-        return;
-      }
-
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(this.gain);
-      source.onended = () => {
-        try {
-          source.disconnect();
-        } catch {
-          // ignore
-        }
-      };
-      source.start(startAt);
-    } finally {
-      try {
-        data.close();
-      } catch {
-        // ignore
-      }
-    }
-  }
-
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;
-    if (this.audioCtx) {
-      if (paused) void this.audioCtx.suspend();
-      else void this.audioCtx.resume();
-    }
+    this.audio.setPaused(paused);
     if (!paused) {
       this.anchored = false;
-      this.usingAudioClock = false;
       const first = this.frames[0];
       if (first) {
         this.anchored = true;
@@ -436,13 +294,11 @@ export class WebCodecsRenderer implements Renderer {
   }
 
   resumeAudio(): Promise<void> | void {
-    const ctx = this.ensureAudioContext();
-    return ctx?.resume();
+    return this.audio.resume();
   }
 
   setVolume(volume: number): void {
-    this.volume = volume;
-    if (this.gain) this.gain.gain.value = volume;
+    this.audio.setVolume(volume);
   }
 
   flush(): void {
@@ -456,16 +312,14 @@ export class WebCodecsRenderer implements Renderer {
   reset(): void {
     try {
       this.videoDecoder?.reset();
-      this.audioDecoder?.reset();
     } catch {
       // ignore
     }
+    this.audio.reset();
     for (const frame of this.frames) frame.close();
     this.frames = [];
     this.videoBacklog = [];
-    this.droppingGop = false;
     this.anchored = false;
-    this.usingAudioClock = false;
     this.firstFrameReported = false;
   }
 
@@ -484,16 +338,10 @@ export class WebCodecsRenderer implements Renderer {
     this.videoBacklog = [];
     try {
       this.videoDecoder?.close();
-      this.audioDecoder?.close();
     } catch {
       // ignore
     }
     this.videoDecoder = null;
-    this.audioDecoder = null;
-    if (this.audioCtx) {
-      void this.audioCtx.close();
-      this.audioCtx = null;
-    }
-    this.gain = null;
+    this.audio.destroy();
   }
 }

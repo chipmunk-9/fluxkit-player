@@ -1,12 +1,17 @@
 import type { FluxKitOptions, LogLevel } from './types';
 
-export interface ResolvedOptions extends Required<Omit<FluxKitOptions, 'logger' | 'transport' | 'hls' | 'webcodecs' | 'headers' | 'retry'>> {
+export interface ResolvedOptions extends Required<Omit<FluxKitOptions, 'logger' | 'hls' | 'webcodecs' | 'headers' | 'retry' | 'softDecode'>> {
   logger?: FluxKitOptions['logger'];
   headers: Record<string, string>;
   retry: { maxRetries: number; delay: number; maxDelay: number };
-  transport: { rtspGateway?: string; rtmpGateway?: string };
   hls: { mode: 'demux' | 'native'; maxBandwidth?: number; liveReloadFactor: number };
   webcodecs: { fit: 'contain' | 'cover' | 'fill'; audioBuffer: number };
+  softDecode: {
+    enabled: boolean;
+    maxDecodeAhead: number;
+    dropLateFrames: boolean;
+    loaders?: { avc?: () => Promise<unknown>; hevc?: () => Promise<unknown> };
+  };
 }
 
 export const DEFAULTS = {
@@ -48,7 +53,6 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
     timeout: options.timeout ?? DEFAULTS.timeout,
     headers: options.headers ?? {},
     retry,
-    transport: options.transport ?? {},
     hls: {
       mode: options.hls?.mode ?? 'demux',
       maxBandwidth: options.hls?.maxBandwidth,
@@ -58,14 +62,18 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
       fit: options.webcodecs?.fit ?? 'contain',
       audioBuffer: options.webcodecs?.audioBuffer ?? 0.15,
     },
+    softDecode: {
+      enabled: options.softDecode?.enabled ?? true,
+      maxDecodeAhead: options.softDecode?.maxDecodeAhead ?? 4,
+      dropLateFrames: options.softDecode?.dropLateFrames ?? true,
+      loaders: options.softDecode?.loaders,
+    },
   };
 }
 
 /** Map a URL to the container/transport we should use. */
 export function detectProtocol(url: string): import('./types').Protocol {
   const lower = url.toLowerCase();
-  if (lower.startsWith('rtsp://')) return 'rtsp';
-  if (lower.startsWith('rtmp://') || lower.startsWith('rtmps://')) return 'rtmp';
   if (lower.startsWith('ws://') || lower.startsWith('wss://')) return 'ws-flv';
   if (lower.includes('.m3u8')) return 'hls';
   if (lower.includes('.mpd')) return 'native';

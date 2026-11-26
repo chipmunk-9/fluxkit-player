@@ -1,4 +1,4 @@
-/** AMF0 codec — used by FLV metadata and the RTMP control channel. */
+/** AMF0 codec — used to read FLV `onMetaData` script tags. */
 import { ByteWriter, concatBytes } from '../utils/bytes';
 
 export type AmfValue = number | string | boolean | null | undefined | AmfObject | AmfValue[];
@@ -82,7 +82,7 @@ export function decodeAmf0(data: Uint8Array, offset = 0): AmfDecodeResult {
       break;
     }
     case 0x11: {
-      // AMF3 switch — not supported by the RTMP/FLV subset we care about.
+      // AMF3 is outside the FLV metadata subset we need.
       return { value: undefined, offset: pos };
     }
     default:

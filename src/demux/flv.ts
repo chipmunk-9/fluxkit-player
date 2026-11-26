@@ -1,7 +1,7 @@
 /**
  * FLV demuxer.
  *
- * Handles plain FLV, HTTP-FLV, WS-FLV and (via the shared tag parser) RTMP.
+ * Handles plain FLV, HTTP-FLV and WS-FLV.
  * Supports AVC, HEVC (legacy codecId 12 and Enhanced-RTMP `hvc1` fourCC),
  * AAC, MP3 and onMetaData.
  */
@@ -99,7 +99,7 @@ export class FlvDemuxer implements Demuxer {
     this.parser.push(chunk);
   }
 
-  /** Feed an already-parsed FLV tag (used by the RTMP client). */
+  /** Feed an already-demuxed FLV tag (for custom transports). */
   pushTag(type: number, timestamp: number, data: Uint8Array): void {
     this.handleTag(type, timestamp, data);
   }

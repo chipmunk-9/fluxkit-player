@@ -18,8 +18,12 @@ export default defineConfig(({ command }) => ({
       fileName: (format) => (format === 'umd' ? 'fluxkit.umd.cjs' : 'fluxkit.js'),
     },
     rollupOptions: {
+      external: ['@yume-chan/libde265', '@yume-chan/h264bsd'],
       output: { exports: 'named' },
     },
+  },
+  optimizeDeps: {
+    exclude: ['@libav.js/variant-default', '@yume-chan/libde265', '@yume-chan/h264bsd'],
   },
   server: {
     port: 5173,

@@ -3,10 +3,10 @@
  */
 
 /** Container / transport that FluxKit knows how to read. */
-export type Protocol = 'flv' | 'ws-flv' | 'mp4' | 'fmp4' | 'hls' | 'rtsp' | 'rtmp' | 'native';
+export type Protocol = 'flv' | 'ws-flv' | 'mp4' | 'fmp4' | 'hls' | 'native';
 
 /** How compressed frames are turned into pictures. */
-export type DecoderMode = 'auto' | 'mse' | 'webcodecs' | 'native';
+export type DecoderMode = 'auto' | 'mse' | 'webcodecs' | 'software' | 'native';
 
 export type LogLevel = 'silent' | 'error' | 'warn' | 'info' | 'debug';
 
@@ -101,7 +101,7 @@ export interface RendererStats {
 }
 
 export interface Renderer {
-  readonly mode: 'mse' | 'webcodecs' | 'native';
+  readonly mode: 'mse' | 'webcodecs' | 'software' | 'native';
   attach(tracks: Track[]): Promise<void>;
   /** `samples` are sorted by dts and share a timeline. */
   write(track: Track, samples: Sample[]): void;
@@ -211,16 +211,6 @@ export interface FluxKitOptions {
   timeout?: number;
   /** Extra headers for HTTP requests (may be rejected by CORS preflight). */
   headers?: Record<string, string>;
-  /**
-   * Gateways for protocols a browser cannot speak directly.
-   * RTSP and RTMP require a WebSocket bridge on your server.
-   */
-  transport?: {
-    /** e.g. ws://localhost:8888/rtsp — receives RTSP text, returns RTP. */
-    rtspGateway?: string;
-    /** e.g. ws://localhost:8888/rtmp — proxies raw RTMP bytes. */
-    rtmpGateway?: string;
-  };
   /** HLS specifics. */
   hls?: {
     /** 'demux' (default) builds fMP4 for MSE; 'native' uses <video src>. */
@@ -229,6 +219,23 @@ export interface FluxKitOptions {
     maxBandwidth?: number;
     /** Reload interval for live playlists, in target durations. */
     liveReloadFactor?: number;
+  };
+  /**
+   * WASM software decoding, used when MSE and WebCodecs cannot decode the
+   * stream (typically H.265 on browsers without a platform decoder).
+   */
+  softDecode?: {
+    /** Default true; software is only tried after MSE and WebCodecs fail. */
+    enabled?: boolean;
+    /** Custom module loaders for the bundled WASM backends. */
+    loaders?: {
+      avc?: () => Promise<unknown>;
+      hevc?: () => Promise<unknown>;
+    };
+    /** Decoded frames kept ahead of the presentation clock. Default 4. */
+    maxDecodeAhead?: number;
+    /** Drop late frames when decoding cannot keep up. Default true. */
+    dropLateFrames?: boolean;
   };
   /** WebCodecs specifics. */
   webcodecs?: {
