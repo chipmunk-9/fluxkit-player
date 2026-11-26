@@ -8,6 +8,7 @@
  * the DevTools protocol and waits until playback actually advances.
  */
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
@@ -69,6 +70,14 @@ ${b}
 `;
   await writeFile(join(FIXTURE_DIR, 'video.m3u8'), media('vinit.m4s', 'v0.m4s', 'v1.m4s'));
   await writeFile(join(FIXTURE_DIR, 'audio.m3u8'), media('ainit.m4s', 'a0.m4s', 'a1.m4s'));
+  // Single fMP4 file (init + 2 media fragments) for the HTTP-FMP4 scenario.
+  const videoOnly = Buffer.concat([
+    await readFile(join(FIXTURE_DIR, 'vinit.m4s')),
+    await readFile(join(FIXTURE_DIR, 'v0.m4s')),
+    await readFile(join(FIXTURE_DIR, 'v1.m4s')),
+  ]);
+  await writeFile(join(FIXTURE_DIR, 'video-only.mp4'), videoOnly);
+
   await writeFile(
     join(FIXTURE_DIR, 'master.m3u8'),
     `#EXTM3U
@@ -126,6 +135,24 @@ const scenarios = [
     expect: { minTime: 1.0, minFrames: 3 },
   },
   {
+    name: 'ws-flv',
+    url: `ws://127.0.0.1:${PORT}/live.flv`,
+    decoder: 'mse',
+    expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
+    name: 'http-fmp4',
+    url: `http://127.0.0.1:${PORT}/fixtures/video-only.mp4`,
+    decoder: 'mse',
+    expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
+    name: 'error-json',
+    url: `http://127.0.0.1:${PORT}/fixtures/error.json`,
+    decoder: 'auto',
+    expectError: 'HTTP 404: 无效的流地址',
+  },
+  {
     name: 'hls-auto',
     url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
     decoder: 'auto',
@@ -144,9 +171,16 @@ const mime = {
 
 function startServer() {
   return new Promise((resolve) => {
+    let flvCache = null;
+
     const server = createServer(async (req, res) => {
       try {
         const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        if (path === '/fixtures/error.json') {
+          res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ success: false, message: '无效的流地址' }));
+          return;
+        }
         if (path === '/') {
           res.writeHead(302, { location: '/e2e/page.html' });
           res.end();
@@ -174,6 +208,50 @@ function startServer() {
         res.writeHead(404).end('not found');
       }
     });
+    // Minimal WebSocket-FLV server (binary frames + close) for the ws-flv test.
+    server.on('upgrade', async (req, socket) => {
+      socket.on('error', () => {});
+      const key = req.headers['sec-websocket-key'];
+      if (!key) {
+        socket.destroy();
+        return;
+      }
+      const accept = createHash('sha1')
+        .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest('base64');
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\n' +
+          'Upgrade: websocket\r\n' +
+          'Connection: Upgrade\r\n' +
+          `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+
+      try {
+        if (!flvCache) flvCache = await readFile(FLV_FIXTURE);
+        const data = flvCache;
+        let offset = 0;
+        const pump = () => {
+          if (socket.destroyed || !socket.writable) return;
+          if (offset >= data.length) {
+            socket.write(Buffer.from([0x88, 0x00]));
+            socket.end();
+            return;
+          }
+          const chunk = data.subarray(offset, offset + 32 * 1024);
+          offset += chunk.length;
+          const header =
+            chunk.length < 126
+              ? Buffer.from([0x82, chunk.length])
+              : Buffer.from([0x82, 126, chunk.length >> 8, chunk.length & 0xff]);
+          socket.write(Buffer.concat([header, chunk]));
+          setTimeout(pump, 16);
+        };
+        pump();
+      } catch (err) {
+        socket.destroy();
+      }
+    });
+
     server.listen(PORT, '127.0.0.1', () => resolve(server));
   });
 }
@@ -263,25 +341,35 @@ async function runScenario(scenario, index) {
       const snapshot = await cdp.evaluate('window.__snapshot ? window.__snapshot() : null');
       if (snapshot) {
         last = snapshot;
-        if (snapshot.error) break;
-        const ok =
-          snapshot.currentTime >= scenario.expect.minTime &&
-          snapshot.stats.frames >= scenario.expect.minFrames &&
-          (snapshot.video.width > 0 || snapshot.canvas.width > 0);
-        if (ok) break;
+        if (scenario.expectError) {
+          if (snapshot.error) break;
+        } else {
+          if (snapshot.error) break;
+          const ok =
+            snapshot.currentTime >= scenario.expect.minTime &&
+            snapshot.stats.frames >= scenario.expect.minFrames &&
+            (snapshot.video.width > 0 || snapshot.canvas.width > 0);
+          if (ok) break;
+        }
       }
       await sleep(400);
     }
 
-    const ok =
-      !!last &&
-      !last.error &&
-      last.currentTime >= scenario.expect.minTime &&
-      last.stats.frames >= scenario.expect.minFrames;
+    let ok;
+    if (scenario.expectError) {
+      ok = !!last?.error && String(last.error.message).includes(scenario.expectError);
+    } else {
+      ok =
+        !!last &&
+        !last.error &&
+        last.currentTime >= scenario.expect.minTime &&
+        last.stats.frames >= scenario.expect.minFrames;
+    }
 
     return {
       name: scenario.name,
       ok,
+      elapsedMs: Date.now() - started,
       snapshot: last
         ? {
             currentTime: last.currentTime,
@@ -302,6 +390,20 @@ async function runScenario(scenario, index) {
   }
 }
 
+const FLV_FIXTURE = '/tmp/fluxkit-ws-flv.flv';
+
+async function prepareFlvFixture() {
+  try {
+    await readFile(FLV_FIXTURE);
+  } catch {
+    const res = await fetch(
+      'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv',
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status} for the FLV fixture`);
+    await writeFile(FLV_FIXTURE, new Uint8Array(await res.arrayBuffer()));
+  }
+}
+
 const server = await startServer();
 const only = process.argv.slice(2);
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
@@ -311,7 +413,16 @@ if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
     await prepareFmp4Fixture();
   } catch (err) {
     console.warn(`skipping hls-fmp4: could not build the fixture (${err.message})`);
-    selected = selected.filter((s) => s.name !== 'hls-fmp4');
+    selected = selected.filter((s) => s.name !== 'hls-fmp4' && !s.name.startsWith('hevc-'));
+  }
+}
+
+if (selected.some((s) => s.name === 'ws-flv')) {
+  try {
+    await prepareFlvFixture();
+  } catch (err) {
+    console.warn(`skipping ws-flv: could not build the fixture (${err.message})`);
+    selected = selected.filter((s) => s.name !== 'ws-flv');
   }
 }
 
