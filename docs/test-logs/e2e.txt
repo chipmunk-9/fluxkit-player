@@ -1,0 +1,524 @@
+
+=== hls-mse (mse) ===
+{
+  "name": "hls-mse",
+  "ok": true,
+  "elapsedMs": 2425,
+  "snapshot": {
+    "currentTime": 1045.87,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 1920,
+      "height": 1080,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "hls",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 1920,
+      "height": 1080,
+      "fps": 56,
+      "kbps": 199932,
+      "frames": 56,
+      "dropped": 15,
+      "bufferAhead": 28.99
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading hls https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    "info: decoder: MSE"
+  ]
+}
+
+=== flv-mse (mse) ===
+{
+  "name": "flv-mse",
+  "ok": true,
+  "elapsedMs": 1214,
+  "snapshot": {
+    "currentTime": 1019.66,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 640,
+      "height": 360,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "flv",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 640,
+      "height": 360,
+      "fps": 25,
+      "kbps": 44084,
+      "frames": 25,
+      "dropped": 0,
+      "bufferAhead": 89.2
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading flv https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv",
+    "info: decoder: MSE"
+  ]
+}
+
+=== mp4-mse (mse) ===
+{
+  "name": "mp4-mse",
+  "ok": true,
+  "elapsedMs": 1213,
+  "snapshot": {
+    "currentTime": 839.57,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 960,
+      "height": 540,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 28,
+      "kbps": 9024,
+      "frames": 28,
+      "dropped": 0,
+      "bufferAhead": 4.24
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    "info: decoder: MSE"
+  ]
+}
+
+=== hevc-software (software) ===
+{
+  "name": "hevc-software",
+  "ok": true,
+  "elapsedMs": 1223,
+  "snapshot": {
+    "currentTime": 1148.97,
+    "decoder": "software",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "hevc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "HEVC",
+      "width": 1280,
+      "height": 720,
+      "fps": 32.9,
+      "kbps": 8448,
+      "frames": 33,
+      "dropped": 0,
+      "bufferAhead": 8.58
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
+    "info: decoder: software (libde265)"
+  ]
+}
+
+=== hevc-auto (auto) ===
+{
+  "name": "hevc-auto",
+  "ok": true,
+  "elapsedMs": 1233,
+  "snapshot": {
+    "currentTime": 1159.97,
+    "decoder": "software",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "hevc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "HEVC",
+      "width": 1280,
+      "height": 720,
+      "fps": 32.9,
+      "kbps": 8458,
+      "frames": 33,
+      "dropped": 0,
+      "bufferAhead": 8.59
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
+    "warn: WebCodecs unavailable: WebCodecs cannot decode hvc1.1.6.L93.90",
+    "info: decoder: software (libde265)"
+  ]
+}
+
+=== mp4-webcodecs (webcodecs) ===
+{
+  "name": "mp4-webcodecs",
+  "ok": true,
+  "elapsedMs": 1608,
+  "snapshot": {
+    "currentTime": 1060,
+    "decoder": "webcodecs",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 960,
+      "height": 540,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "webcodecs",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 31,
+      "kbps": 9023,
+      "frames": 31,
+      "dropped": 0,
+      "bufferAhead": 0.43
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    "info: decoder: WebCodecs"
+  ]
+}
+
+=== hls-fmp4 (mse) ===
+{
+  "name": "hls-fmp4",
+  "ok": true,
+  "elapsedMs": 1206,
+  "snapshot": {
+    "currentTime": 1112.89,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 960,
+      "height": 540,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "hls",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 60,
+      "kbps": 26074,
+      "frames": 60,
+      "dropped": 0,
+      "bufferAhead": 11.09
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading hls http://127.0.0.1:8123/fixtures/master.m3u8",
+    "info: decoder: MSE"
+  ]
+}
+
+=== ws-flv (mse) ===
+{
+  "name": "ws-flv",
+  "ok": true,
+  "elapsedMs": 1207,
+  "snapshot": {
+    "currentTime": 1065.55,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 640,
+      "height": 360,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "ws-flv",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 640,
+      "height": 360,
+      "fps": 24.9,
+      "kbps": 16217,
+      "frames": 25,
+      "dropped": 0,
+      "bufferAhead": 24.69
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading ws-flv ws://127.0.0.1:8123/live.flv",
+    "info: decoder: MSE"
+  ]
+}
+
+=== http-fmp4 (mse) ===
+{
+  "name": "http-fmp4",
+  "ok": true,
+  "elapsedMs": 1212,
+  "snapshot": {
+    "currentTime": 1119.59,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      }
+    ],
+    "video": {
+      "width": 960,
+      "height": 540,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 64,
+      "kbps": 24142,
+      "frames": 64,
+      "dropped": 0,
+      "bufferAhead": 10.74
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/video-only.mp4",
+    "info: decoder: MSE"
+  ]
+}
+
+=== error-json (auto) ===
+{
+  "name": "error-json",
+  "ok": true,
+  "elapsedMs": 412,
+  "snapshot": {
+    "currentTime": 0,
+    "decoder": "none",
+    "tracks": [],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "flv",
+      "decoder": "none",
+      "videoCodec": null,
+      "width": 0,
+      "height": 0,
+      "fps": 0,
+      "kbps": 0,
+      "frames": 0,
+      "dropped": 0,
+      "bufferAhead": 0
+    },
+    "error": {
+      "code": "HTTP_STATUS",
+      "message": "HTTP 404: 无效的流地址"
+    }
+  },
+  "logs": [
+    "info: loading flv http://127.0.0.1:8123/fixtures/error.json",
+    "error: HTTP 404: 无效的流地址"
+  ]
+}
+
+=== hls-auto (auto) ===
+{
+  "name": "hls-auto",
+  "ok": true,
+  "elapsedMs": 2416,
+  "snapshot": {
+    "currentTime": 1149.11,
+    "decoder": "mse",
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 1920,
+      "height": 1080,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "hls",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 1920,
+      "height": 1080,
+      "fps": 57,
+      "kbps": 147913,
+      "frames": 57,
+      "dropped": 16,
+      "bufferAhead": 18.77
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading hls https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    "info: decoder: MSE"
+  ]
+}
+
+E2E: all scenarios passed

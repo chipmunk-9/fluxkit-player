@@ -1,0 +1,48 @@
+{
+  "date": "2026-11-26",
+  "commit": "375f398",
+  "os": "Ubuntu 24.04.5 LTS, Linux 7.0.0-34-generic x86_64, 32 cores",
+  "node": "v24.22.1",
+  "npm": "11.19.1",
+  "typescript": "5.9.3",
+  "vite": "8.3.8",
+  "vitest": "5.1.2",
+  "e2eBrowser": "HeadlessChrome 154.0.8037.57 (google-chrome --headless=new)",
+  "demoBrowser": "Chromium 152.0.7977.167 (OpenCode in-app browser)",
+  "headlessCapabilities": {
+    "mediaSource": {
+      "h264": true,
+      "hevc": false,
+      "aac": true,
+      "alaw": false
+    },
+    "webCodecsVideo": {
+      "h264": true,
+      "hevc": false
+    },
+    "webCodecsAudio": {
+      "aac": true,
+      "alaw": true,
+      "ulaw": true
+    },
+    "webgl": true
+  },
+  "demoBrowserCapabilities": {
+    "mediaSource": {
+      "h264": true,
+      "hevc": true,
+      "aac": true,
+      "alaw": false
+    },
+    "webCodecsVideo": {
+      "h264": true,
+      "hevc": true
+    },
+    "webCodecsAudio": {
+      "aac": true,
+      "alaw": true,
+      "ulaw": true
+    },
+    "webgl": true
+  }
+}
