@@ -8,7 +8,7 @@
 **WebCodecs**（`VideoDecoder`，同样优先硬解）或 **WASM 软解**，最后才回退到
 浏览器原生 `<video>`。
 
-- 包名：`fluxkit` · 全局变量：`FluxKit` · 中文名：**流光 Kit**
+- 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
@@ -40,7 +40,7 @@
 取「流」与「光」（画面）之意。
 
 ```ts
-import { FluxKit } from 'fluxkit';
+import { FluxKit } from 'fluxkit-player';
 
 const player = new FluxKit('#stage', { decoder: 'auto' });
 await player.load('https://example.com/live/room1.flv');
@@ -101,7 +101,7 @@ G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里�
 ## 安装与快速开始
 
 ```bash
-npm install fluxkit
+npm install fluxkit-player
 
 # 需要软解时再装（可选）：
 npm install @yume-chan/libde265 @yume-chan/h264bsd
@@ -110,7 +110,7 @@ npm install @yume-chan/libde265 @yume-chan/h264bsd
 ### ESM
 
 ```ts
-import { FluxKit } from 'fluxkit';
+import { FluxKit } from 'fluxkit-player';
 
 const player = new FluxKit('#stage', {
   decoder: 'auto',        // 'auto' | 'mse' | 'webcodecs' | 'software' | 'native'
@@ -131,7 +131,7 @@ await player.load('https://example.com/live/room1.flv');
 ### `<script>` 直接引入
 
 ```html
-<script src="https://unpkg.com/fluxkit/dist/fluxkit.umd.cjs"></script>
+<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
 <script>
   // UMD 全局是所有导出的命名空间，播放器类在 .FluxKit 上
   const { FluxKit } = window.FluxKit;
@@ -210,6 +210,10 @@ const player = new FluxKit(document.querySelector('video')!, options);
    并把 `video.currentTime` 作为调度时钟；`muted` 同时作用于视频和 Web Audio。
 
 更多细节见 [docs/architecture.md](docs/architecture.md)。
+
+文档索引：[README](README.md) · [架构](docs/architecture.md) ·
+[测试报告](docs/TEST-REPORT.md) · [发布说明](docs/PUBLISHING.md) ·
+[更新日志](CHANGELOG.md)。
 
 ## API
 
@@ -389,8 +393,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 26 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
-npm run test:e2e   # 真实 Chrome：FLV / MP4 / HLS(TS+fMP4) / HEVC 软解
+npm run test       # 34 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
+npm run test:e2e   # 11 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```
@@ -420,6 +424,17 @@ demo/                  可交互演示页
 test/                  vitest 单元测试
 e2e/                   无头 Chrome 端到端脚本
 ```
+
+## 发布
+
+```bash
+npm run typecheck && npm test && npm run build
+npm pack --dry-run
+npm publish          # 发布到官方 npm（publishConfig 已固定）
+```
+
+包名为 `fluxkit-player`（`fluxkit` 已被 npm 上另一个无关包占用）。
+详见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
 
 ## 许可证
 

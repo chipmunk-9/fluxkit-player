@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-26
-- **被测代码**：`375f398`（`test: add codec/pipeline unit tests, ws-flv + http-fmp4 + 404 e2e scenarios`）
+- **被测代码**：`375f398`（功能源码；其后仅做文档与发布清理，源码未变）
 - **结论**：**通过**。静态检查、构建、34 个单元测试、11 个真实浏览器端到端场景全部通过；
   另有 4K 摄像机 + G.711、静音、服务端错误透传专项验证通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）

@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to FluxKit are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] — 2026-11-26
+
+### Added
+
+- Web player for **HTTP-FLV**, **WS-FLV**, **MP4**, **HTTP-FMP4** and **HLS**
+  (TS and fMP4), with H.264 / H.265 playback.
+- Decoder negotiation: **MSE → WebCodecs → WASM software → native `<video>`**.
+- Self-contained demuxers: FLV (AVC, HEVC, AAC, MP3, G.711), MP4/fMP4, MPEG-TS.
+- Own fragmented-MP4 muxer (`ftyp + moov + moof + mdat`) with per-track init
+  segments.
+- Low-latency pipeline: keyframe-aligned segmentation, live catch-up, buffer
+  trimming.
+- **WASM software fallback**: H.265 via `@yume-chan/libde265`, Baseline H.264
+  via `@yume-chan/h264bsd`; YUV → WebGL rendering, audio-clock sync.
+- **G.711 A-law / μ-law** audio (FLV and fMP4 `alaw`/`ulaw`), with a Web Audio
+  side channel when MSE cannot mux it.
+- HLS: master playlist, variants, `EXT-X-MAP`, alternate audio (`EXT-X-MEDIA`),
+  byte ranges, live reload.
+- Robustness: Content-Type sniffing and protocol correction, 4xx fast-fail with
+  server error messages, throughput/reconnect retry policy, monotonic timeline.
+- Typed event API, stats (fps/bitrate/buffer/latency/frames), `mediaTracks`.
+- 34 unit tests and 11 real-Chrome end-to-end scenarios.
+
+### Removed
+
+- RTSP / RTMP support and the WebSocket tunnel example. Browsers cannot open raw
+  TCP sockets; the supported low-latency HTTP/WS path is HTTP-FLV / WS-FLV.
+
+### Known limitations
+
+- HLS AES-128 encryption is not implemented.
+- Software H.264 decoding is Baseline-only (h264bsd).
+- G.711 is decoded at 8 kHz; FLV header sample-rate fields are ignored.
+- Dolby `ac-3` / `ec-3` is not supported.
+- MP4 requires faststart (`moov` before `mdat`) for the MSE path.
