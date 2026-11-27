@@ -5,6 +5,7 @@
 | [minimal.html](./minimal.html) | 单文件 UMD 示例：输入 URL、播放、错误提示 |
 | [react/FluxPlayer.tsx](./react/FluxPlayer.tsx) | React 函数组件封装 |
 | [vue/FluxPlayer.vue](./vue/FluxPlayer.vue) | Vue 3 `<script setup>` 封装 |
+| [soft-worker.js](./soft-worker.js) | 软解 Worker 入口（配合 `softDecode.worker`） |
 
 ## 本地跑 minimal.html
 
@@ -15,6 +16,33 @@ python3 -m http.server 8080
 ```
 
 `minimal.html` 默认引用 CDN；本地调试把 script 改成 `../dist/fluxkit.umd.cjs`。
+
+## Worker 软解
+
+```js
+// soft-worker.js
+import { installSoftWorker } from 'fluxkit-player';
+installSoftWorker(self);
+```
+
+```ts
+new FluxKit('#stage', {
+  softDecode: {
+    worker: '/soft-worker.js',
+    modules: {
+      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
+      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+    },
+  },
+});
+```
+
+Vite 用户可以用 `?worker`：
+
+```ts
+import SoftWorker from './soft-worker?worker';
+softDecode: { worker: () => new SoftWorker(), modules: { ... } }
+```
 
 ## 更完整的示例
 

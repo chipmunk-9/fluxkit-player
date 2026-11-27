@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Software decode in a module Worker (`softDecode.worker` + `softDecode.modules`):
+  decoding and YUV→RGBA run off the main thread, frames arrive as
+  `ImageBitmap` via `OffscreenCanvas`; automatic main-thread fallback.
+- `installSoftWorker()` worker bootstrap and `stats.decodeWorker`.
 - HTTP-FLV VOD duration from `onMetaData` (progress bar works for FLV files).
 - Live reconnect: exponential backoff on mid-stream drops, `reconnecting` /
   `reconnected` events, `autoReconnect` and `live` options, finite

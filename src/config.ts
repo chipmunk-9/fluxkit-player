@@ -26,6 +26,8 @@ export interface ResolvedOptions extends Required<
     maxDecodeAhead: number;
     dropLateFrames: boolean;
     loaders?: { avc?: () => Promise<unknown>; hevc?: () => Promise<unknown> };
+    worker?: string | (() => Worker);
+    modules?: { avc?: string; hevc?: string };
   };
 }
 
@@ -93,6 +95,8 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
       maxDecodeAhead: options.softDecode?.maxDecodeAhead ?? 4,
       dropLateFrames: options.softDecode?.dropLateFrames ?? true,
       loaders: options.softDecode?.loaders,
+      worker: options.softDecode?.worker,
+      modules: options.softDecode?.modules,
     },
   };
 }

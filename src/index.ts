@@ -31,7 +31,15 @@ export { HlsSource } from './source/hls';
 export { MseRenderer } from './render/mse';
 export { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
 export { SoftwareRenderer } from './render/software';
-export { createSoftwareDecoder, type SoftFrame, type SoftVideoDecoder, type SoftLoaders } from './soft';
+export {
+  createSoftwareDecoder,
+  installSoftWorker,
+  type SoftFrame,
+  type SoftVideoDecoder,
+  type SoftLoaders,
+  type SoftWorkerResponse,
+  type SoftWorkerScope,
+} from './soft';
 export { Libde265Decoder } from './soft/libde265';
 export { H264BsdDecoder } from './soft/h264bsd';
 

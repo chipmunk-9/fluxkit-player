@@ -11,6 +11,7 @@ import { avccToAnnexB } from '../codec/h264';
 import { AudioOutput } from './audio';
 import { createSoftwareDecoder, type SoftFrame, type SoftVideoDecoder } from '../soft';
 import type { SoftLoaders } from '../soft';
+import type { SoftWorkerResponse } from '../soft/worker-protocol';
 
 export interface SoftwareOptions {
   fit: 'contain' | 'cover' | 'fill';
@@ -18,6 +19,9 @@ export interface SoftwareOptions {
   maxDecodeAhead: number;
   dropLateFrames: boolean;
   loaders?: SoftLoaders;
+  /** Worker URL or factory for off-main-thread decode. */
+  worker?: string | (() => Worker);
+  modules?: { avc?: string; hevc?: string };
   onError?: (err: Error) => void;
   onFirstFrame?: (width: number, height: number) => void;
 }
@@ -26,6 +30,12 @@ interface PendingAccessUnit {
   annexB: Uint8Array;
   ptsUs: number;
   keyframe: boolean;
+}
+
+interface PresentItem {
+  ptsUs: number;
+  frame?: SoftFrame;
+  bitmap?: ImageBitmap;
 }
 
 interface GlState {
@@ -74,7 +84,7 @@ export class SoftwareRenderer implements Renderer {
   private readonly canvas: HTMLCanvasElement;
 
   private backlog: PendingAccessUnit[] = [];
-  private present: SoftFrame[] = [];
+  private present: PresentItem[] = [];
   private decoding = false;
   private rafId = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -96,6 +106,15 @@ export class SoftwareRenderer implements Renderer {
   private tmpCtx: CanvasRenderingContext2D | null = null;
   private imageData: ImageData | null = null;
   private resizeObserver: ResizeObserver | null = null;
+
+  private worker: Worker | null = null;
+  private workerReady = false;
+  private workerName = '';
+  private workerInFlight = 0;
+  private workerMaxInFlight = 4;
+  private workerId = 0;
+  private workerFlushPending = false;
+  private workerFlushId = 0;
 
   constructor(
     private readonly options: SoftwareOptions,
@@ -122,7 +141,17 @@ export class SoftwareRenderer implements Renderer {
   }
 
   get framesPending(): number {
-    return this.present.length + this.backlog.length + (this.decoding ? 1 : 0);
+    return (
+      this.present.length +
+      this.backlog.length +
+      (this.decoding ? 1 : 0) +
+      this.workerInFlight +
+      (this.workerFlushPending ? 1 : 0)
+    );
+  }
+
+  get usingWorker(): boolean {
+    return this.worker !== null;
   }
 
   get backlogSeconds(): number {
@@ -136,7 +165,7 @@ export class SoftwareRenderer implements Renderer {
   }
 
   get decoderName(): string {
-    return this.decoder?.name ?? 'none';
+    return this.workerName || this.decoder?.name || 'none';
   }
 
   captureStream(): MediaStream | null {
@@ -150,9 +179,13 @@ export class SoftwareRenderer implements Renderer {
 
   async attach(tracks: Track[]): Promise<void> {
     const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
-    if (video && !this.decoder) {
-      this.decoder = await createSoftwareDecoder(video, this.options.loaders);
+    if (video && !this.decoder && !this.worker) {
       this.videoTrack = video;
+      let workerReady = false;
+      if (this.options.worker) workerReady = await this.initWorker(video);
+      if (!workerReady) {
+        this.decoder = await createSoftwareDecoder(video, this.options.loaders);
+      }
       this.resize();
       this.observeResize();
     }
@@ -160,11 +193,100 @@ export class SoftwareRenderer implements Renderer {
     if (audio && !this.audio.configured) this.audio.configure(audio);
   }
 
+  private async initWorker(track: VideoTrack): Promise<boolean> {
+    let worker: Worker | null = null;
+    try {
+      const spec = this.options.worker!;
+      worker = typeof spec === 'function' ? spec() : new Worker(spec, { type: 'module' });
+      const name = await new Promise<string>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error('soft worker init timeout')), 8000);
+        worker!.onerror = (event: ErrorEvent) => {
+          window.clearTimeout(timer);
+          reject(new Error(event.message || 'soft worker error'));
+        };
+        worker!.onmessage = (event: MessageEvent) => {
+          const message = event.data as SoftWorkerResponse;
+          if (message.type === 'ready') {
+            window.clearTimeout(timer);
+            resolve(message.name);
+          } else if (message.type === 'error') {
+            window.clearTimeout(timer);
+            reject(new Error(message.message));
+          }
+        };
+        const codecPrivate = track.codecPrivate.slice();
+        worker!.postMessage(
+          {
+            type: 'init',
+            track: { ...track, codecPrivate },
+            modules: this.options.modules,
+          },
+          [codecPrivate.buffer as ArrayBuffer],
+        );
+      });
+
+      worker.onmessage = (event: MessageEvent) => this.onWorkerMessage(event.data as SoftWorkerResponse);
+      worker.onerror = (event: ErrorEvent) => {
+        this.options.onError?.(new Error(event.message || 'soft worker error'));
+      };
+      this.worker = worker;
+      this.workerReady = true;
+      this.workerName = name;
+      console.info(`[fluxkit] software decode worker: ${name}`);
+      return true;
+    } catch (err) {
+      worker?.terminate();
+      console.warn('[fluxkit] software worker unavailable, falling back to the main thread', err);
+      return false;
+    }
+  }
+
+  private onWorkerMessage(message: SoftWorkerResponse): void {
+    if (message.type === 'frames') {
+      this.workerInFlight = Math.max(0, this.workerInFlight - 1);
+      if (this.workerFlushPending && message.id === this.workerFlushId) this.workerFlushPending = false;
+
+      for (const frame of message.frames) {
+        this.decoded++;
+        this.present.push({ ptsUs: frame.ptsUs, bitmap: frame.bitmap });
+      }
+      if (this.present.length > 1) this.present.sort((a, b) => a.ptsUs - b.ptsUs);
+      if (!this.anchored && this.present.length > 0) {
+        this.anchored = true;
+        this.anchorMedia = this.present[0].ptsUs / 1e6;
+        this.anchorWall = performance.now();
+      }
+      this.startRaf();
+      this.pumpWorker();
+      return;
+    }
+    if (message.type === 'error') {
+      this.workerInFlight = Math.max(0, this.workerInFlight - 1);
+      this.options.onError?.(new Error(message.message));
+    }
+  }
+
+  private pumpWorker(): void {
+    const worker = this.worker;
+    if (!worker || !this.workerReady || this.paused || this.destroyed) return;
+    if (this.present.length >= this.options.maxDecodeAhead) return;
+
+    while (this.workerInFlight < this.workerMaxInFlight && this.backlog.length > 0) {
+      const next = this.backlog.shift()!;
+      const id = ++this.workerId;
+      this.workerInFlight++;
+      worker.postMessage(
+        { type: 'decode', id, data: next.annexB, ptsUs: next.ptsUs, keyframe: next.keyframe },
+        [next.annexB.buffer as ArrayBuffer],
+      );
+    }
+  }
+
   write(track: Track, samples: Sample[]): void {
     if (this.destroyed || samples.length === 0) return;
 
     if (track.kind === 'video') {
-      if (!this.decoder) return;
+      if (!this.decoder && !this.worker) return;
       for (const sample of samples) {
         this.backlog.push({
           annexB: avccToAnnexB(sample.data),
@@ -172,7 +294,8 @@ export class SoftwareRenderer implements Renderer {
           keyframe: sample.keyframe,
         });
       }
-      this.scheduleDecode();
+      if (this.worker) this.pumpWorker();
+      else this.scheduleDecode();
       return;
     }
 
@@ -180,7 +303,7 @@ export class SoftwareRenderer implements Renderer {
   }
 
   private scheduleDecode(): void {
-    if (this.decoding || this.destroyed || this.paused || !this.decoder) return;
+    if (this.worker || this.decoding || this.destroyed || this.paused || !this.decoder) return;
     if (this.present.length >= this.options.maxDecodeAhead) return;
     if (this.backlog.length === 0) return;
     this.decoding = true;
@@ -205,7 +328,7 @@ export class SoftwareRenderer implements Renderer {
 
     for (const frame of frames) {
       this.decoded++;
-      this.present.push(frame);
+      this.present.push({ ptsUs: frame.ptsUs, frame });
     }
     // libde265 can hand frames back in decode order; the presenter needs
     // presentation order.
@@ -240,14 +363,21 @@ export class SoftwareRenderer implements Renderer {
     }
 
     const now = this.mediaTime();
-    let picked: SoftFrame | null = null;
+    let picked: PresentItem | null = null;
     while (this.present.length > 0 && this.present[0].ptsUs / 1e6 <= now + 0.005) {
-      if (picked && this.options.dropLateFrames) this.dropped++;
+      if (picked && this.options.dropLateFrames) {
+        if (picked.bitmap) picked.bitmap.close();
+        this.dropped++;
+      }
       picked = this.present.shift()!;
     }
-    if (picked) this.render(picked);
+    if (picked) {
+      if (picked.bitmap) this.renderBitmap(picked.bitmap);
+      else if (picked.frame) this.render(picked.frame);
+    }
 
-    this.scheduleDecode();
+    if (this.worker) this.pumpWorker();
+    else this.scheduleDecode();
     if (this.present.length > 0 || this.backlog.length > 0) this.rafId = requestAnimationFrame(this.tick);
   };
 
@@ -274,6 +404,41 @@ export class SoftwareRenderer implements Renderer {
     if (!parent) return;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(parent);
+  }
+
+  private renderBitmap(bitmap: ImageBitmap): void {
+    const width = bitmap.width;
+    const height = bitmap.height;
+    if (!this.firstFrameReported && width > 0 && height > 0) {
+      this.firstFrameReported = true;
+      this.options.onFirstFrame?.(width, height);
+    }
+    this.resize();
+    if (!this.ctx2d) this.ctx2d = this.canvas.getContext('2d');
+    const ctx = this.ctx2d;
+    if (!ctx) {
+      bitmap.close();
+      return;
+    }
+
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, cw, ch);
+
+    let dw = cw;
+    let dh = ch;
+    if (this.options.fit === 'contain') {
+      const ratio = Math.min(cw / width, ch / height);
+      dw = width * ratio;
+      dh = height * ratio;
+    } else if (this.options.fit === 'cover') {
+      const ratio = Math.max(cw / width, ch / height);
+      dw = width * ratio;
+      dh = height * ratio;
+    }
+    ctx.drawImage(bitmap, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+    bitmap.close();
   }
 
   private render(frame: SoftFrame): void {
@@ -513,7 +678,8 @@ export class SoftwareRenderer implements Renderer {
       this.anchorMedia = this.present[0].ptsUs / 1e6;
       this.anchorWall = performance.now();
     }
-    this.scheduleDecode();
+    if (this.worker) this.pumpWorker();
+    else this.scheduleDecode();
     this.startRaf();
   }
 
@@ -530,12 +696,21 @@ export class SoftwareRenderer implements Renderer {
   }
 
   endOfStream(): void {
-    if (this.ended || !this.decoder) return;
+    if (this.ended) return;
+    if (this.worker) {
+      if (!this.workerReady) return;
+      this.ended = true;
+      this.workerFlushPending = true;
+      this.workerFlushId = ++this.workerId;
+      this.worker.postMessage({ type: 'flush', id: this.workerFlushId });
+      return;
+    }
+    if (!this.decoder) return;
     this.ended = true;
     try {
       for (const frame of this.decoder.flush()) {
         this.decoded++;
-        this.present.push(frame);
+        this.present.push({ ptsUs: frame.ptsUs, frame });
       }
     } catch {
       // ignore
@@ -545,6 +720,7 @@ export class SoftwareRenderer implements Renderer {
 
   reset(): void {
     this.backlog = [];
+    for (const item of this.present) item.bitmap?.close();
     this.present = [];
     this.anchored = false;
     this.ended = false;
@@ -563,6 +739,20 @@ export class SoftwareRenderer implements Renderer {
       // ignore
     }
     this.decoder = null;
+
+    if (this.worker) {
+      try {
+        this.worker.postMessage({ type: 'close' });
+      } catch {
+        // ignore
+      }
+      this.worker.terminate();
+      this.worker = null;
+      this.workerReady = false;
+    }
+    for (const item of this.present) item.bitmap?.close();
+    this.present = [];
+
     this.audio.destroy();
 
     if (this.gl) {

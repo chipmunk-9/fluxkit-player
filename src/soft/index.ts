@@ -37,3 +37,5 @@ export async function createSoftwareDecoder(
 }
 
 export type { SoftFrame, SoftPlane, SoftVideoDecoder } from './types';
+export { installSoftWorker } from './soft-worker';
+export type { SoftWorkerRequest, SoftWorkerResponse, SoftWorkerScope } from './worker-protocol';

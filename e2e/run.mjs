@@ -117,6 +117,15 @@ const scenarios = [
     probe: `(async () => { const b = await window.__player.snapshot(); return { ok: b.size > 0, shot: b.size }; })()`,
   },
   {
+    name: 'hevc-software-worker',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
+    decoder: 'software',
+    soft: true,
+    worker: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    expectWorker: true,
+  },
+  {
     name: 'hevc-auto',
     url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
     decoder: 'auto',
@@ -376,7 +385,7 @@ async function runScenario(scenario, index) {
       '--autoplay-policy=no-user-gesture-required',
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${CDP_PORT}`,
-      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}`,
+      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}${scenario.worker ? '&worker=1' : ''}`,
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -415,7 +424,8 @@ async function runScenario(scenario, index) {
             snapshot.stats.frames >= scenario.expect.minFrames &&
             (snapshot.video.width > 0 || snapshot.canvas.width > 0) &&
             audioOk &&
-            reconnectsOk;
+            reconnectsOk &&
+            (!scenario.expectWorker || snapshot.stats.decodeWorker === true);
           if (ok) break;
         }
       }
@@ -439,6 +449,7 @@ async function runScenario(scenario, index) {
         (scenario.expectAudioPeak === undefined ||
           (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak) &&
         (scenario.minReconnects === undefined || (last.reconnects ?? 0) >= scenario.minReconnects) &&
+        (!scenario.expectWorker || last.stats.decodeWorker === true) &&
         (!scenario.probe || !!probe?.ok);
     }
 

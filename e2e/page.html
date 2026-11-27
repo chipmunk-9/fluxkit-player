@@ -25,6 +25,7 @@
       const decoder = params.get('decoder') ?? 'auto';
       const withSoft = params.get('soft') === '1';
       const withControls = params.get('controls') === '1';
+      const withWorker = params.get('worker') === '1';
 
       const softDecode = withSoft
         ? {
@@ -38,7 +39,16 @@
       const player = new FluxKit('#stage', {
         decoder,
         controls: withControls,
-        softDecode,
+        softDecode: withWorker
+          ? {
+              loaders: softDecode?.loaders,
+              worker: '/e2e/soft-worker.js',
+              modules: {
+                hevc: '/vendor/libde265/libde265.mjs',
+                avc: '/vendor/h264bsd/h264bsd.mjs',
+              },
+            }
+          : softDecode,
         autoplay: true,
         muted: true,
         logLevel: 'debug',
@@ -90,6 +100,7 @@
             audioState: s.audioState,
             audioVolume: s.audioVolume,
             audioPath: s.audioPath,
+            decodeWorker: s.decodeWorker,
             bufferAhead: Math.round(s.bufferAhead * 100) / 100,
           },
           video: {

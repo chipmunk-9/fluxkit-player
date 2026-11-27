@@ -154,6 +154,8 @@ export interface PlayerStats {
   audioState: string;
   audioVolume: number;
   audioPath: 'mse' | 'webaudio' | 'none';
+  /** Software decode is running in a Worker. */
+  decodeWorker: boolean;
   /** Seconds of media buffered ahead of the playhead. */
   bufferAhead: number;
   /** Live latency estimate in seconds (buffer end - currentTime). */
@@ -277,6 +279,13 @@ export interface FluxKitOptions {
       avc?: () => Promise<unknown>;
       hevc?: () => Promise<unknown>;
     };
+    /**
+     * Run decode + YUV→RGBA in a module Worker. Pass a worker URL or a factory
+     * returning a Worker. The worker must call `installSoftWorker(self)`.
+     */
+    worker?: string | (() => Worker);
+    /** WASM module URLs passed to the worker (module workers cannot get functions). */
+    modules?: { avc?: string; hevc?: string };
     /** Decoded frames kept ahead of the presentation clock. Default 4. */
     maxDecodeAhead?: number;
     /** Drop late frames when decoding cannot keep up. Default true. */

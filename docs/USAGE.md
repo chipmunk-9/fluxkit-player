@@ -151,7 +151,35 @@ optimizeDeps: {
 }
 ```
 
-软解性能参考：720p 约 30fps，1080p 可能不足，4K 不建议。
+软解性能参考：720p 约 30fps，1080p 在主线程可能不足，4K 不建议。
+
+### 软解 Worker（推荐）
+
+把解码和 YUV→RGBA 放到 Worker，主线程只负责合成，1080p 会明显更稳：
+
+```js
+// soft-worker.js
+import { installSoftWorker } from 'fluxkit-player';
+installSoftWorker(self);
+```
+
+```ts
+const player = new FluxKit('#stage', {
+  decoder: 'software',
+  softDecode: {
+    worker: '/soft-worker.js', // 或 () => new Worker('/soft-worker.js', { type: 'module' })
+    modules: {
+      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
+      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+    },
+  },
+});
+```
+
+- Worker 使用 `OffscreenCanvas.transferToImageBitmap()` 输出帧；
+- 主线程 2D canvas 绘制，截图/录制继续可用；
+- `stats.decodeWorker === true` 表示已生效；
+- Worker 初始化失败会自动回退主线程。
 H.264 软解只支持 **Baseline**；High/Main 会回退原生或报
 `SOFT_PROFILE_UNSUPPORTED`。
 

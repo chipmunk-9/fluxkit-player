@@ -54,51 +54,51 @@ await player.load('https://example.com/live/room1.flv');
 
 ## 特性
 
-| | |
-|---|---|
-| **协议** | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4） |
-| **编码** | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV）、G.711 A-law/μ-law（FLV 摄像机） |
-| **硬解** | MSE 原生硬解 / WebCodecs `prefer-hardware` |
-| **软解回退** | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM |
-| **低延迟** | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧 |
-| **零依赖** | 运行时无第三方依赖，全部自研（软解模块按需加载） |
-| **容错** | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级；直播断线重连 |
-| **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD |
-| **内置控制条** | 播放/暂停、停止、进度、音量、截图、录制、全屏，一行配置开启 |
-| **类型** | 100% TypeScript，导出全部 demux/codec/软解工具 |
+|                |                                                                             |
+| -------------- | --------------------------------------------------------------------------- |
+| **协议**       | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4）                          |
+| **编码**       | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV）、G.711 A-law/μ-law（FLV 摄像机） |
+| **硬解**       | MSE 原生硬解 / WebCodecs `prefer-hardware`                                  |
+| **软解回退**   | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM                      |
+| **低延迟**     | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧                          |
+| **零依赖**     | 运行时无第三方依赖，全部自研（软解模块按需加载）                            |
+| **容错**       | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级；直播断线重连              |
+| **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD                       |
+| **内置控制条** | 播放/暂停、停止、进度、音量、截图、录制、全屏，一行配置开启                 |
+| **类型**       | 100% TypeScript，导出全部 demux/codec/软解工具                              |
 
 ## 协议与解码矩阵
 
 ### 容器 / 协议
 
-| 容器 / 协议 | 传输方式 | 状态 | 备注 |
-|---|---|:--:|---|
-| HTTP-FLV | `fetch` 流式 | ✅ | 最常见的低延迟直播方案 |
-| WS-FLV | WebSocket | ✅ | 纯二进制帧 |
-| MP4 | HTTP | ✅ | faststart / moov 前置；moov 在尾部时回退原生 |
-| HTTP-FMP4 | HTTP | ✅ | 流式解析 `moof` / `mdat`，首帧即播 |
-| HLS (TS) | HTTP | ✅ | VOD + 直播、主播放列表、字节范围 |
-| HLS (fMP4) | HTTP | ✅ | `EXT-X-MAP`、`EXT-X-MEDIA` 独立音轨 |
-| HLS AES-128 加密 | — | 🚧 | 计划中 |
-| MPEG-DASH | — | ❌ | 不在 v0.1 范围 |
+| 容器 / 协议      | 传输方式     | 状态 | 备注                                         |
+| ---------------- | ------------ | :--: | -------------------------------------------- |
+| HTTP-FLV         | `fetch` 流式 |  ✅  | 最常见的低延迟直播方案                       |
+| WS-FLV           | WebSocket    |  ✅  | 纯二进制帧                                   |
+| MP4              | HTTP         |  ✅  | faststart / moov 前置；moov 在尾部时回退原生 |
+| HTTP-FMP4        | HTTP         |  ✅  | 流式解析 `moof` / `mdat`，首帧即播           |
+| HLS (TS)         | HTTP         |  ✅  | VOD + 直播、主播放列表、字节范围             |
+| HLS (fMP4)       | HTTP         |  ✅  | `EXT-X-MAP`、`EXT-X-MEDIA` 独立音轨          |
+| HLS AES-128 加密 | —            |  🚧  | 计划中                                       |
+| MPEG-DASH        | —            |  ❌  | 不在 v0.1 范围                               |
 
 ### 解码路径
 
-| 编码 | MSE（硬解） | WebCodecs（硬解） | WASM 软解 | 原生 `<video>` |
-|---|:--:|:--:|:--:|---|
-| H.264 Baseline | ✅ | ✅ | ✅ h264bsd | ✅ |
-| H.264 Main / High | ✅ | ✅ | ❌（profile 限制） | ✅ |
-| H.265 / HEVC | 取决于平台 | 取决于平台 | ✅ libde265 | 取决于平台 |
+| 编码              | MSE（硬解） | WebCodecs（硬解） |     WASM 软解      | 原生 `<video>` |
+| ----------------- | :---------: | :---------------: | :----------------: | -------------- |
+| H.264 Baseline    |     ✅      |        ✅         |     ✅ h264bsd     | ✅             |
+| H.264 Main / High |     ✅      |        ✅         | ❌（profile 限制） | ✅             |
+| H.265 / HEVC      | 取决于平台  |    取决于平台     |    ✅ libde265     | 取决于平台     |
 
 `decoder: 'auto'` 会按 **MSE → WebCodecs → WASM 软解 → 原生** 的顺序协商，
 第一个能用的路径胜出。
 
 ### 音频
 
-| 编码 | 播放方式 |
-|---|---|
-| AAC | MSE（`mp4a`）或 WebCodecs `AudioDecoder` |
-| MP3 | WebCodecs `AudioDecoder` |
+| 编码                | 播放方式                                                        |
+| ------------------- | --------------------------------------------------------------- |
+| AAC                 | MSE（`mp4a`）或 WebCodecs `AudioDecoder`                        |
+| MP3                 | WebCodecs `AudioDecoder`                                        |
 | G.711 A-law / μ-law | JS 解码 + Web Audio；MSE 不支持时自动走旁路（FLV 与 fMP4 均可） |
 
 G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里没有对应
@@ -120,12 +120,12 @@ npm install @yume-chan/libde265 @yume-chan/h264bsd
 import { FluxKit } from 'fluxkit-player';
 
 const player = new FluxKit('#stage', {
-  decoder: 'auto',        // 'auto' | 'mse' | 'webcodecs' | 'software' | 'native'
+  decoder: 'auto', // 'auto' | 'mse' | 'webcodecs' | 'software' | 'native'
   autoplay: true,
-  muted: true,            // 浏览器自动播放策略要求静音
-  controls: true,         // 画面内控制条（播放/进度/截图/录制/全屏）
-  liveBufferTarget: 1.5,  // 直播目标缓冲（秒），超过会轻微加速追帧
-  segmentDuration: 500,   // MSE 分片时长（毫秒），越小延迟越低
+  muted: true, // 浏览器自动播放策略要求静音
+  controls: true, // 画面内控制条（播放/进度/截图/录制/全屏）
+  liveBufferTarget: 1.5, // 直播目标缓冲（秒），超过会轻微加速追帧
+  segmentDuration: 500, // MSE 分片时长（毫秒），越小延迟越低
 });
 
 player.on('stats', (s) => {
@@ -155,7 +155,7 @@ await player.load('https://example.com/live/room1.flv');
 await player.load('https://cdn.example.com/vod/movie.mp4');
 await player.load('https://cdn.example.com/live/index.m3u8');
 await player.load('https://cdn.example.com/live/stream.fmp4');
-await player.load('wss://cdn.example.com/live/stream.flv');   // WS-FLV
+await player.load('wss://cdn.example.com/live/stream.flv'); // WS-FLV
 ```
 
 ### 原生 `<video>` / `<canvas>`
@@ -233,35 +233,63 @@ new FluxKit(target, options?)
 
 `target`：CSS 选择器、容器 `HTMLElement`、`HTMLVideoElement` 或 `HTMLCanvasElement`。
 
-| 选项 | 类型 | 默认 | 说明 |
-|---|---|---|---|
-| `decoder` | `'auto' \| 'mse' \| 'webcodecs' \| 'software' \| 'native'` | `'auto'` | 解码路径 |
-| `protocol` | `Protocol \| 'auto'` | `'auto'` | 强制协议，默认按 URL / Content-Type 探测 |
-| `controls` | `boolean \| { autoHide?, screenshot?, record?, fullscreen?, downloadName? }` | `false` | 画面内控制条 |
-| `autoplay` | `boolean` | `true` | 首帧后自动播放 |
-| `muted` | `boolean` | `true` | 静音（自动播放策略） |
-| `loop` | `boolean` | `false` | 循环 |
-| `volume` | `number` | `1` | 音量 0–1 |
-| `logLevel` | `'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'` | `'warn'` | 日志级别 |
-| `logger` | `(level, msg, ...args) => void` | — | 自定义日志输出 |
-| `allowNativeFallback` | `boolean` | `true` | 解码失败时回退原生播放 |
-| `hardwareAcceleration` | `'prefer-hardware' \| 'prefer-software' \| 'no-preference'` | `'prefer-hardware'` | WebCodecs 偏好 |
-| `segmentDuration` | `number` | `500` | MSE 分片目标时长（ms） |
-| `liveBufferTarget` | `number` | `1.5` | 直播目标缓冲（秒） |
-| `catchUp` | `boolean` | `true` | 落后时自动 1.06× 追帧 |
-| `retry` | `{ maxRetries, delay, maxDelay }` | `3 / 1000 / 8000` | HTTP 连接 / 直播重连参数 |
-| `autoReconnect` | `boolean` | `true` | 直播中断自动重连（指数退避） |
-| `live` | `boolean` | 自动 | 强制直播/点播语义；默认按 Content-Length / HLS ENDLIST 判断 |
-| `timeout` | `number` | `10000` | 连接 / 握手超时（ms） |
-| `headers` | `Record<string,string>` | `{}` | HTTP 请求头 |
-| `hls.mode` | `'demux' \| 'native'` | `'demux'` | HLS 走自研管线或原生 |
-| `hls.maxBandwidth` | `number` | — | 主播放列表码率上限 |
-| `webcodecs.fit` | `'contain' \| 'cover' \| 'fill'` | `'contain'` | 画面适配 |
-| `webcodecs.audioBuffer` | `number` | `0.15` | 音频抖动缓冲（秒） |
-| `softDecode.enabled` | `boolean` | `true` | 是否启用 WASM 软解回退 |
-| `softDecode.loaders` | `{ avc?, hevc? }` | 内置动态导入 | 自定义 WASM 模块加载器 |
-| `softDecode.maxDecodeAhead` | `number` | `4` | 软解预解码帧数上限 |
-| `softDecode.dropLateFrames` | `boolean` | `true` | 落后时丢弃过期帧 |
+| 选项                        | 类型                                                                         | 默认                | 说明                                                        |
+| --------------------------- | ---------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| `decoder`                   | `'auto' \| 'mse' \| 'webcodecs' \| 'software' \| 'native'`                   | `'auto'`            | 解码路径                                                    |
+| `protocol`                  | `Protocol \| 'auto'`                                                         | `'auto'`            | 强制协议，默认按 URL / Content-Type 探测                    |
+| `controls`                  | `boolean \| { autoHide?, screenshot?, record?, fullscreen?, downloadName? }` | `false`             | 画面内控制条                                                |
+| `autoplay`                  | `boolean`                                                                    | `true`              | 首帧后自动播放                                              |
+| `muted`                     | `boolean`                                                                    | `true`              | 静音（自动播放策略）                                        |
+| `loop`                      | `boolean`                                                                    | `false`             | 循环                                                        |
+| `volume`                    | `number`                                                                     | `1`                 | 音量 0–1                                                    |
+| `logLevel`                  | `'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'`                         | `'warn'`            | 日志级别                                                    |
+| `logger`                    | `(level, msg, ...args) => void`                                              | —                   | 自定义日志输出                                              |
+| `allowNativeFallback`       | `boolean`                                                                    | `true`              | 解码失败时回退原生播放                                      |
+| `hardwareAcceleration`      | `'prefer-hardware' \| 'prefer-software' \| 'no-preference'`                  | `'prefer-hardware'` | WebCodecs 偏好                                              |
+| `segmentDuration`           | `number`                                                                     | `500`               | MSE 分片目标时长（ms）                                      |
+| `liveBufferTarget`          | `number`                                                                     | `1.5`               | 直播目标缓冲（秒）                                          |
+| `catchUp`                   | `boolean`                                                                    | `true`              | 落后时自动 1.06× 追帧                                       |
+| `retry`                     | `{ maxRetries, delay, maxDelay }`                                            | `3 / 1000 / 8000`   | HTTP 连接 / 直播重连参数                                    |
+| `autoReconnect`             | `boolean`                                                                    | `true`              | 直播中断自动重连（指数退避）                                |
+| `live`                      | `boolean`                                                                    | 自动                | 强制直播/点播语义；默认按 Content-Length / HLS ENDLIST 判断 |
+| `timeout`                   | `number`                                                                     | `10000`             | 连接 / 握手超时（ms）                                       |
+| `headers`                   | `Record<string,string>`                                                      | `{}`                | HTTP 请求头                                                 |
+| `hls.mode`                  | `'demux' \| 'native'`                                                        | `'demux'`           | HLS 走自研管线或原生                                        |
+| `hls.maxBandwidth`          | `number`                                                                     | —                   | 主播放列表码率上限                                          |
+| `webcodecs.fit`             | `'contain' \| 'cover' \| 'fill'`                                             | `'contain'`         | 画面适配                                                    |
+| `webcodecs.audioBuffer`     | `number`                                                                     | `0.15`              | 音频抖动缓冲（秒）                                          |
+| `softDecode.enabled`        | `boolean`                                                                    | `true`              | 是否启用 WASM 软解回退                                      |
+| `softDecode.loaders`        | `{ avc?, hevc? }`                                                            | 内置动态导入        | 自定义 WASM 模块加载器                                      |
+| `softDecode.worker`         | `string \| (() => Worker)`                                                   | —                   | 在 Worker 中解码（推荐，避免主线程卡顿）                    |
+| `softDecode.modules`        | `{ avc?, hevc? }`                                                            | —                   | Worker 内 WASM 模块 URL                                     |
+| `softDecode.maxDecodeAhead` | `number`                                                                     | `4`                 | 软解预解码帧数上限                                          |
+| `softDecode.dropLateFrames` | `boolean`                                                                    | `true`              | 落后时丢弃过期帧                                            |
+
+### Worker 软解（推荐）
+
+软解默认在主线程；1080p 建议放到 Worker：
+
+```js
+// soft-worker.js
+import { installSoftWorker } from 'fluxkit-player';
+installSoftWorker(self);
+```
+
+```ts
+const player = new FluxKit('#stage', {
+  decoder: 'software',
+  softDecode: {
+    worker: '/soft-worker.js', // 或 () => new Worker(...)
+    modules: {
+      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
+      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+    },
+  },
+});
+```
+
+Worker 内完成解码 + YUV→RGBA，主线程只接收 `ImageBitmap` 并用 2D canvas 绘制；
+截图/录制仍然可用。`stats.decodeWorker` 可确认是否生效。
 
 ### 内置控制条
 
@@ -282,9 +310,9 @@ new FluxKit('#stage', {
 截图和录制也可以直接用 API：
 
 ```ts
-const image = await player.snapshot();          // Blob (image/png)
-player.startRecording();                        // WebM
-const video = await player.stopRecording();    // Blob | null
+const image = await player.snapshot(); // Blob (image/png)
+player.startRecording(); // WebM
+const video = await player.stopRecording(); // Blob | null
 ```
 
 软解加载器示例（推荐显式传入，打包器才能静态分析）：
@@ -302,25 +330,25 @@ const player = new FluxKit('#stage', {
 
 ### 方法
 
-| 方法 | 说明 |
-|---|---|
-| `load(url, { startTime?, autoplay? })` | 加载并等待首个 track / 首帧就绪 |
-| `play()` / `pause()` | 播放 / 暂停（WebCodecs / 软解模式同样有效） |
-| `seek(ms)` | 跳转。缓存内直接 seek；HLS VOD 会从最近分片重启 |
-| `stop()` | 停止当前流，播放器可复用 |
-| `destroy()` | 销毁并移除自动创建的元素 |
-| `setVolume(v)` / `setMuted(b)` | 音量 / 静音 |
-| `setDecoderMode(mode)` | 下次 `load()` 生效 |
-| `setNativeFallback(enabled)` | 下次 `load()` 生效 |
-| `setSoftDecode(enabled)` | 下次 `load()` 生效 |
-| `seekToLive()` | 直播回到最新（MSE 缓冲或重新拉流） |
-| `setPlaybackRate(rate)` | 倍速（MSE / 原生路径） |
-| `togglePictureInPicture()` | 画中画（MSE / 原生路径） |
-| `snapshot(type?, quality?)` | 当前画面截图，返回 `Blob` |
-| `startRecording(options?)` | 开始录制（MediaRecorder / WebM） |
-| `stopRecording()` | 停止录制并返回 `Blob`（无录制则 `null`） |
-| `toggleFullscreen()` | 容器全屏 / 退出全屏 |
-| `on(type, fn)` / `once` / `off` | 事件订阅 |
+| 方法                                   | 说明                                            |
+| -------------------------------------- | ----------------------------------------------- |
+| `load(url, { startTime?, autoplay? })` | 加载并等待首个 track / 首帧就绪                 |
+| `play()` / `pause()`                   | 播放 / 暂停（WebCodecs / 软解模式同样有效）     |
+| `seek(ms)`                             | 跳转。缓存内直接 seek；HLS VOD 会从最近分片重启 |
+| `stop()`                               | 停止当前流，播放器可复用                        |
+| `destroy()`                            | 销毁并移除自动创建的元素                        |
+| `setVolume(v)` / `setMuted(b)`         | 音量 / 静音                                     |
+| `setDecoderMode(mode)`                 | 下次 `load()` 生效                              |
+| `setNativeFallback(enabled)`           | 下次 `load()` 生效                              |
+| `setSoftDecode(enabled)`               | 下次 `load()` 生效                              |
+| `seekToLive()`                         | 直播回到最新（MSE 缓冲或重新拉流）              |
+| `setPlaybackRate(rate)`                | 倍速（MSE / 原生路径）                          |
+| `togglePictureInPicture()`             | 画中画（MSE / 原生路径）                        |
+| `snapshot(type?, quality?)`            | 当前画面截图，返回 `Blob`                       |
+| `startRecording(options?)`             | 开始录制（MediaRecorder / WebM）                |
+| `stopRecording()`                      | 停止录制并返回 `Blob`（无录制则 `null`）        |
+| `toggleFullscreen()`                   | 容器全屏 / 退出全屏                             |
+| `on(type, fn)` / `once` / `off`        | 事件订阅                                        |
 
 只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
 `paused`、`volume`、`muted`、`isRecording`、`isStopped`、`isLoading`、
@@ -333,8 +361,8 @@ const player = new FluxKit('#stage', {
 player.on('ready', ({ tracks, protocol, decoder }) => {});
 player.on('metadata', ({ width, height, duration, live }) => {});
 player.on('stats', (stats) => {});
-player.on('loaded', ({ width, height }) => {});   // 首帧
-player.on('error', (err) => {});                  // FluxKitError
+player.on('loaded', ({ width, height }) => {}); // 首帧
+player.on('error', (err) => {}); // FluxKitError
 player.on('ended', () => {});
 player.on('seeked', ({ time }) => {});
 player.on('play', () => {});
@@ -356,19 +384,21 @@ interface PlayerStats {
   protocol: Protocol;
   decoder: 'mse' | 'webcodecs' | 'software' | 'native' | 'none';
   hardwareAcceleration: 'preferred' | 'software' | 'unknown';
-  videoCodec?: string;       // 'H.264' | 'HEVC'
+  videoCodec?: string; // 'H.264' | 'HEVC'
   audioCodec?: string;
-  width?: number; height?: number;
+  width?: number;
+  height?: number;
   fps: number;
   decodedVideoFrames: number;
   droppedVideoFrames: number;
   decodedAudioFrames: number;
-  audioPeak: number;         // 最近 1 秒峰值（0..1），用于判断音源是否静音
-  audioState: string;        // AudioContext: running / suspended / none
-  audioVolume: number;       // Web Audio 有效增益 0..1
-  audioPath: 'mse' | 'webaudio' | 'none';  // MSE 内解码 / Web Audio / 无
-  bufferAhead: number;       // 秒
-  latency: number;           // 直播延迟（≈ bufferAhead）
+  audioPeak: number; // 最近 1 秒峰值（0..1），用于判断音源是否静音
+  audioState: string; // AudioContext: running / suspended / none
+  audioVolume: number; // Web Audio 有效增益 0..1
+  audioPath: 'mse' | 'webaudio' | 'none'; // MSE 内解码 / Web Audio / 无
+  decodeWorker: boolean; // 软解是否运行在 Worker
+  bufferAhead: number; // 秒
+  latency: number; // 直播延迟（≈ bufferAhead）
   live: boolean;
 }
 ```
