@@ -152,7 +152,7 @@ optimizeDeps: {
 ```
 
 软解性能参考：720p 约 30fps；1080p 在本项目测试机（32 vCPU）主线程和 Worker
-均为 30fps，但 Worker 的主线程最大停顿从 91ms 降到 50ms；低核机器建议用 Worker。
+均为 30fps，但 Worker 的主线程最大停顿从约 90ms 降到 50ms；低核机器建议用 Worker。
 4K 不建议软解。直播软解落后超过 1s 会跳到下一个关键帧重同步，避免延迟无限增长。
 
 ### 软解 Worker（推荐）

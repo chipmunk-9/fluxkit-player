@@ -429,7 +429,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 
 - Chrome 在 Linux 上通常既没有 HEVC 的 MSE 也没有 WebCodecs 解码器，软件回退会接管；
   720p 在普通笔记本上约 30fps；1080p 在本项目测试机（32 vCPU）主线程约 30fps，
-  Worker 路径同样 30fps，但主线程最大停顿从 91ms 降到 50ms；低核机器建议开启
+  Worker 路径同样 30fps，但主线程最大停顿从约 90ms 降到 50ms；低核机器建议开启
   `softDecode.worker`（见下文「Worker 软解」）；4K 不建议。
 - 软解 H.264 仅覆盖 Baseline profile；High/Main 会抛 `SOFT_PROFILE_UNSUPPORTED`，
   然后尝试原生播放。

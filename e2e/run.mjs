@@ -22,7 +22,7 @@ const CHROME = process.env.CHROME_BIN || process.env.CHROME_PATH || 'google-chro
 const FIXTURE_DIR = '/tmp/fluxkit-fmp4-fixture';
 
 /** Build a small fMP4 HLS stream (video + separate audio rendition). */
-async function prepareFmp4Fixture() {
+async function prepareFmp4Fixture({ hevc1080 = false } = {}) {
   await mkdir(FIXTURE_DIR, { recursive: true });
   const appleBase = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4';
   const fetchRange = async (url, offset, length) => {
@@ -40,19 +40,36 @@ async function prepareFmp4Fixture() {
     await writeFile(join(FIXTURE_DIR, name), await fetchRange(`${appleBase}/v5/main.mp4`, offset, length));
   }
   // 720p / 1080p HEVC test clips (downloaded once, served locally to avoid CORS).
+  // The 1080p clip is only needed by the benchmark scenarios, so a network
+  // failure there must not break the rest of the suite.
   const clips = [
     ['bbb-hevc.mp4', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/720/Big_Buck_Bunny_720_10s_1MB.mp4'],
-    ['bbb-hevc-1080.mp4', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/1080/Big_Buck_Bunny_1080_10s_2MB.mp4'],
   ];
+  if (hevc1080) {
+    clips.push([
+      'bbb-hevc-1080.mp4',
+      'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/1080/Big_Buck_Bunny_1080_10s_2MB.mp4',
+    ]);
+  }
+  let has1080 = false;
   for (const [name, url] of clips) {
     const path = join(FIXTURE_DIR, name);
     try {
       await readFile(path);
     } catch {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-      await writeFile(path, new Uint8Array(await res.arrayBuffer()));
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+        await writeFile(path, new Uint8Array(await res.arrayBuffer()));
+      } catch (err) {
+        if (name === 'bbb-hevc-1080.mp4') {
+          console.warn(`skipping 1080p benchmarks: ${err.message}`);
+          continue;
+        }
+        throw err;
+      }
     }
+    if (name === 'bbb-hevc-1080.mp4') has1080 = true;
   }
 
   const audio = [
@@ -94,6 +111,7 @@ ${b}
 video.m3u8
 `,
   );
+  return { has1080 };
 }
 
 const scenarios = [
@@ -640,8 +658,12 @@ const only = process.argv.slice(2);
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
 
 if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
+  const wants1080 = selected.some((s) => s.name.includes('1080p'));
   try {
-    await prepareFmp4Fixture();
+    const prepared = await prepareFmp4Fixture({ hevc1080: wants1080 });
+    if (wants1080 && !prepared.has1080) {
+      selected = selected.filter((s) => !s.name.includes('1080p'));
+    }
   } catch (err) {
     console.warn(`skipping hls-fmp4: could not build the fixture (${err.message})`);
     selected = selected.filter((s) => s.name !== 'hls-fmp4' && !s.name.startsWith('hevc-'));

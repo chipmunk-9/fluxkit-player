@@ -1,14 +1,30 @@
 
  RUN  v5.1.2 /home/weichengmeng/project/kit
 
- ✓ test/hevc.test.ts > HEVC > parses a 1280x720 Main profile SPS 1ms
- ✓ test/hevc.test.ts > HEVC > builds an hvcC that round-trips 1ms
- ✓ test/hevc.test.ts > HEVC > produces a valid RFC 6381 codec string 0ms
- ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 2ms
- ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 1ms
+ ✓ test/hls.test.ts > HLS playlists > parses a master playlist and resolves relative URIs 3ms
+ ✓ test/hls.test.ts > HLS playlists > parses a VOD media playlist with keyframes 1ms
+ ✓ test/hls.test.ts > HLS playlists > parses live playlists with discontinuity and keys 0ms
+ ✓ test/hls.test.ts > HLS playlists > handles byte ranges 1ms
+ ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 1ms
+ ✓ test/pipeline.test.ts > Timeline > supports a non-zero start time 0ms
+ ✓ test/pipeline.test.ts > Timeline > forces monotonic DTS 0ms
+ ✓ test/pipeline.test.ts > Segmenter > cuts on video keyframes and computes durations 1ms
+ ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 1ms
+ ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 0ms
  ✓ test/codec.test.ts > H.264 helpers > splits Annex-B and rebuilds AVCC 1ms
- ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 1ms
- ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 1ms
+ ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 0ms
+ ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 0ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > builds ftyp + moov with a single avc1 track 4ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > builds an audio init segment with esds 0ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > writes moof + mdat with a correct data offset 1ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > encodes composition offsets for B-frames 0ms
+ ✓ test/hevc.test.ts > HEVC > parses a 1280x720 Main profile SPS 2ms
+ ✓ test/hevc.test.ts > HEVC > builds an hvcC that round-trips 2ms
+ ✓ test/hevc.test.ts > HEVC > produces a valid RFC 6381 codec string 0ms
+ ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 2ms
+ ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 1ms
+ ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 1ms
+ ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 3ms
  ✓ test/backlog.test.ts > planLiveResync > does nothing when the queue starts at the live edge 1ms
  ✓ test/backlog.test.ts > planLiveResync > does nothing for an empty queue 0ms
  ✓ test/backlog.test.ts > planLiveResync > keeps a keyframe just before now 0ms
@@ -16,36 +32,20 @@
  ✓ test/backlog.test.ts > planLiveResync > chooses the oldest keyframe at or after now 0ms
  ✓ test/backlog.test.ts > planLiveResync > waits for a keyframe when none is buffered 0ms
  ✓ test/backlog.test.ts > planLiveResync > honours a custom tolerance 0ms
- ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 5ms
- ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 1ms
- ✓ test/flv.test.ts > FLV demuxer > handles Enhanced-RTMP HEVC fourCC tags 0ms
  ✓ test/amf0.test.ts > AMF0 > round-trips primitives and objects 2ms
  ✓ test/amf0.test.ts > AMF0 > encodes multiple command values 0ms
  ✓ test/amf0.test.ts > AMF0 > encodes long strings with the 0x0c marker 0ms
- ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 1ms
- ✓ test/pipeline.test.ts > Timeline > supports a non-zero start time 0ms
- ✓ test/pipeline.test.ts > Timeline > forces monotonic DTS 0ms
- ✓ test/pipeline.test.ts > Segmenter > cuts on video keyframes and computes durations 1ms
- ✓ test/fmp4.test.ts > fMP4 muxer > builds ftyp + moov with a single avc1 track 2ms
- ✓ test/fmp4.test.ts > fMP4 muxer > builds an audio init segment with esds 0ms
- ✓ test/fmp4.test.ts > fMP4 muxer > writes moof + mdat with a correct data offset 1ms
- ✓ test/fmp4.test.ts > fMP4 muxer > encodes composition offsets for B-frames 0ms
- ✓ test/hls.test.ts > HLS playlists > parses a master playlist and resolves relative URIs 1ms
- ✓ test/hls.test.ts > HLS playlists > parses a VOD media playlist with keyframes 0ms
- ✓ test/hls.test.ts > HLS playlists > parses live playlists with discontinuity and keys 0ms
- ✓ test/hls.test.ts > HLS playlists > handles byte ranges 0ms
- ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 3ms
- ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 2ms
- ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 1ms
- ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 3ms
  ✓ test/g711.test.ts > G.711 > decodes A-law positive/negative zero 1ms
  ✓ test/g711.test.ts > G.711 > decodes A-law near full scale 0ms
  ✓ test/g711.test.ts > G.711 > decodes mu-law silence and full scale 0ms
  ✓ test/g711.test.ts > G.711 > returns normalized floats 0ms
+ ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 3ms
+ ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 0ms
+ ✓ test/flv.test.ts > FLV demuxer > handles Enhanced-RTMP HEVC fourCC tags 0ms
 
  Test Files  10 passed (10)
       Tests  41 passed (41)
-   Start at  14:38:37
-   Duration  121ms (import 42%, tests 25%, transform 20%, worker 11%, environment 1%)
+   Start at  14:40:16
+   Duration  125ms (import 46%, tests 23%, transform 20%, worker 11%, environment 1%)
 
 exit:0
