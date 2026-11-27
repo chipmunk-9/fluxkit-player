@@ -474,6 +474,8 @@ AES-128 加密暂不支持，会报 `HLS_ENCRYPTED`。
 - 给媒体源配 **有效 TLS 证书**，并设置正确的 CORS；
 - 低延迟直播优先 **HTTP-FLV / WS-FLV**，HLS 作为兼容兜底；
 - HLS 分片和播放列表失败会自动重试（3 次），直播 MSE 会裁剪 30s 之前的缓冲；
+- HLS 的 `EXT-X-DISCONTINUITY` / `EXT-X-DISCONTINUITY-SEQUENCE` 会重排时间线，
+  中途变化的 `EXT-X-MAP` 会重新加载，插播/广告切换不会造成时间戳回绕；
 - H.265 终端兼容性不可控时，服务端转 H.264：
   ```bash
   ffmpeg -rtsp_transport tcp -i rtsp://cam/stream \

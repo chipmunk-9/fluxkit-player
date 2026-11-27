@@ -26,7 +26,7 @@ software decoder** — and only then falls back to a plain `<video>`.
 | **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM            |
 | **Low latency**       | ~200–500 ms fragments, live catch-up, buffer trimming                   |
 | **Robustness**        | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail |
-| **HLS**               | master playlist, alternate audio (`EXT-X-MEDIA`), byte ranges, live     |
+| **HLS**               | master playlist, alternate audio, byte ranges, live, discontinuity      |
 | **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen   |
 
 ## Install
@@ -203,7 +203,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 41 unit tests, 18 real-Chrome E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 47 unit tests, 19 real-Chrome E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations
