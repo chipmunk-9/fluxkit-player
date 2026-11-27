@@ -43,6 +43,8 @@ export interface HlsSegment {
 export interface HlsMediaPlaylist {
   targetDuration: number;
   mediaSequence: number;
+  /** Monotonic count of discontinuities before this playlist window. */
+  discontinuitySequence: number;
   segments: HlsSegment[];
   endList: boolean;
   map?: string;
@@ -152,6 +154,7 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
   const playlist: HlsMediaPlaylist = {
     targetDuration: 4,
     mediaSequence: 0,
+    discontinuitySequence: 0,
     segments: [],
     endList: false,
     encrypted: false,
@@ -173,6 +176,10 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
     }
     if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
       playlist.mediaSequence = Number(line.slice('#EXT-X-MEDIA-SEQUENCE:'.length)) || 0;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-DISCONTINUITY-SEQUENCE:')) {
+      playlist.discontinuitySequence = Number(line.slice('#EXT-X-DISCONTINUITY-SEQUENCE:'.length)) || 0;
       continue;
     }
     if (line === '#EXT-X-ENDLIST') {

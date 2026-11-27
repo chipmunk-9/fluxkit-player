@@ -18,13 +18,19 @@ function track(id: number, kind: 'video' | 'audio', timescale: number): Track {
   return { kind: 'audio', id, codec: 'aac', timescale, sampleRate: 48000, channels: 2 };
 }
 
-function sample(trackId: number, kind: 'video' | 'audio', dts: number, keyframe = false): Sample {
+function sample(
+  trackId: number,
+  kind: 'video' | 'audio',
+  dts: number,
+  keyframe = false,
+  duration = 0,
+): Sample {
   return {
     trackId,
     kind,
     dts,
     pts: dts,
-    duration: 0,
+    duration,
     keyframe,
     data: Uint8Array.of(1, 2, 3),
   };
@@ -54,6 +60,71 @@ describe('Timeline', () => {
     timeline.setStart(5000);
     const first = timeline.normalize(sample(1, 'video', 12000));
     expect(first.dts).toBe(5000);
+  });
+
+  it('rebases forward timestamp jumps at a discontinuity', () => {
+    const tracks = new Map<number, Track>([[1, track(1, 'video', 90000)]]);
+    const timeline = new Timeline(tracks);
+    timeline.normalize(sample(1, 'video', 90000, true, 3000));
+    timeline.normalize(sample(1, 'video', 93000, false, 3000));
+
+    timeline.markDiscontinuity();
+    const after = timeline.normalize(sample(1, 'video', 90000, true, 3000));
+    expect(after.dts).toBe(6000); // previous 3000 + one frame
+    const next = timeline.normalize(sample(1, 'video', 93000, false, 3000));
+    expect(next.dts).toBe(9000);
+  });
+
+  it('rebases backward timestamp jumps at a discontinuity', () => {
+    const tracks = new Map<number, Track>([[1, track(1, 'video', 90000)]]);
+    const timeline = new Timeline(tracks);
+    timeline.normalize(sample(1, 'video', 120000, true, 3000));
+    timeline.normalize(sample(1, 'video', 123000, false, 3000));
+
+    timeline.markDiscontinuity();
+    const after = timeline.normalize(sample(1, 'video', 90000, true, 3000));
+    expect(after.dts).toBe(6000);
+  });
+
+  it('keeps the discontinuity offset for every later sample', () => {
+    const tracks = new Map<number, Track>([[1, track(1, 'video', 1000)]]);
+    const timeline = new Timeline(tracks);
+    timeline.normalize(sample(1, 'video', 1000, true, 40));
+    timeline.markDiscontinuity();
+    const first = timeline.normalize(sample(1, 'video', 5000, true, 40));
+    const second = timeline.normalize(sample(1, 'video', 5040, false, 40));
+    expect(first.dts).toBe(40);
+    expect(second.dts).toBe(80);
+  });
+
+  it('rebases each track independently', () => {
+    const tracks = new Map<number, Track>([
+      [1, track(1, 'video', 90000)],
+      [2, track(2, 'audio', 48000)],
+    ]);
+    const timeline = new Timeline(tracks);
+    timeline.normalize(sample(1, 'video', 90000, true, 3000));
+    timeline.normalize(sample(1, 'video', 93000, false, 3000));
+    timeline.normalize(sample(2, 'audio', 48000, true, 1024));
+    timeline.normalize(sample(2, 'audio', 49024, true, 1024));
+
+    timeline.markDiscontinuity();
+    const video = timeline.normalize(sample(1, 'video', 90000, true, 3000));
+    const audio = timeline.normalize(sample(2, 'audio', 48000, true, 1024));
+    expect(video.dts).toBe(6000);
+    expect(audio.dts).toBe(2048);
+  });
+
+  it('clears discontinuity offsets on setStart', () => {
+    const tracks = new Map<number, Track>([[1, track(1, 'video', 1000)]]);
+    const timeline = new Timeline(tracks);
+    timeline.normalize(sample(1, 'video', 1000, true, 40));
+    timeline.markDiscontinuity();
+    timeline.normalize(sample(1, 'video', 5000, true, 40));
+
+    timeline.setStart(0);
+    const reset = timeline.normalize(sample(1, 'video', 93000, true, 40));
+    expect(reset.dts).toBe(0);
   });
 
   it('forces monotonic DTS', () => {

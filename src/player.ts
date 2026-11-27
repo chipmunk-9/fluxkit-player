@@ -1077,6 +1077,7 @@ export class FluxKit {
       onSample: (sample) => this.onSample(sample),
       onEnd: () => this.onSourceEnd(),
       onError: (err) => this.onSourceError(err),
+      onDiscontinuity: () => this.timeline.markDiscontinuity(),
       getBufferAhead: () => this.bufferAhead,
       getCurrentTime: () => this.currentTime / 1000,
       onBytes: (bytes) => {

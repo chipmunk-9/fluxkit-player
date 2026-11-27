@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- HLS `EXT-X-DISCONTINUITY` / `EXT-X-DISCONTINUITY-SEQUENCE`: timestamps are
+  rebased at the discontinuity instead of jumping or collapsing; a changed
+  `EXT-X-MAP` init segment is loaded mid-playlist.
 - HLS segment and playlist reload retries (3 attempts) for flaky live streams.
 - Live MSE buffer trimming (30 s behind the playhead).
 - Live software decode resyncs at the next usable keyframe when more than 1 s

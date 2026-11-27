@@ -111,6 +111,31 @@ ${b}
 video.m3u8
 `,
   );
+  // A second copy of the init segment exercises the EXT-X-MAP change path.
+  await writeFile(join(FIXTURE_DIR, 'vinit2.m4s'), await readFile(join(FIXTURE_DIR, 'vinit.m4s')));
+
+  // Two copies of the same 12s video with a discontinuity and a timestamp
+  // reset in between: the timeline must rebase instead of collapsing.
+  await writeFile(
+    join(FIXTURE_DIR, 'discontinuity.m3u8'),
+    `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="vinit.m4s"
+#EXTINF:6,
+v0.m4s
+#EXTINF:6,
+v1.m4s
+#EXT-X-DISCONTINUITY
+#EXT-X-MAP:URI="vinit2.m4s"
+#EXTINF:6,
+v0.m4s
+#EXTINF:6,
+v1.m4s
+#EXT-X-ENDLIST
+`,
+  );
   return { has1080 };
 }
 
@@ -265,6 +290,27 @@ const scenarios = [
     url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
     decoder: 'mse',
     expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
+    name: 'hls-discontinuity',
+    url: `http://127.0.0.1:${PORT}/fixtures/discontinuity.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      p.setPlaybackRate(4);
+      const started = performance.now();
+      while (p.currentTime < 13_000 && performance.now() - started < 12_000) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      p.setPlaybackRate(1);
+      return {
+        ok: !window.__error && p.currentTime >= 13_000 && p.duration >= 23_000,
+        time: Math.round(p.currentTime * 100) / 100,
+        duration: Math.round(p.duration * 100) / 100,
+        error: window.__error,
+      };
+    })()`,
   },
   {
     name: 'ws-flv',
@@ -657,7 +703,11 @@ const server = await startServer();
 const only = process.argv.slice(2);
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
 
-if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
+if (
+  selected.some(
+    (s) => s.name === 'hls-fmp4' || s.name === 'hls-discontinuity' || s.name.startsWith('hevc-'),
+  )
+) {
   const wants1080 = selected.some((s) => s.name.includes('1080p'));
   try {
     const prepared = await prepareFmp4Fixture({ hevc1080: wants1080 });
@@ -666,7 +716,9 @@ if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
     }
   } catch (err) {
     console.warn(`skipping hls-fmp4: could not build the fixture (${err.message})`);
-    selected = selected.filter((s) => s.name !== 'hls-fmp4' && !s.name.startsWith('hevc-'));
+    selected = selected.filter(
+      (s) => s.name !== 'hls-fmp4' && s.name !== 'hls-discontinuity' && !s.name.startsWith('hevc-'),
+    );
   }
 }
 

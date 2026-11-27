@@ -56,6 +56,25 @@ b.ts
     expect(playlist.encrypted).toBe(true);
     expect(playlist.segments[0].key?.uri).toBe('https://cdn.example.com/live/key.bin');
     expect(playlist.segments[1].discontinuity).toBe(true);
+    expect(playlist.discontinuitySequence).toBe(0);
+  });
+
+  it('parses the discontinuity sequence across playlist reloads', () => {
+    const text = `#EXTM3U
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:100
+#EXT-X-DISCONTINUITY-SEQUENCE:7
+#EXTINF:4,
+a.ts
+#EXT-X-DISCONTINUITY
+#EXTINF:4,
+b.ts
+#EXT-X-ENDLIST
+`;
+    const playlist = parseMediaPlaylist(text, BASE);
+    expect(playlist.discontinuitySequence).toBe(7);
+    expect(playlist.segments[0].discontinuity).toBe(false);
+    expect(playlist.segments[1].discontinuity).toBe(true);
   });
 
   it('handles byte ranges', () => {

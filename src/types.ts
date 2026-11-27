@@ -77,6 +77,8 @@ export interface SourceContext {
   onError(err: Error): void;
   /** The source discovered that the stream is live or VOD. */
   onLive?(live: boolean): void;
+  /** Timestamps jump here (HLS `EXT-X-DISCONTINUITY`); rebase the timeline. */
+  onDiscontinuity?(): void;
   /** Seconds of media already buffered ahead of the playhead (used to pace HLS). */
   getBufferAhead?: () => number;
   getCurrentTime?: () => number;

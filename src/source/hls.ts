@@ -8,6 +8,7 @@ import {
   parseMediaPlaylist,
   parseMediaRenditions,
   selectVariant,
+  type HlsByteRange,
   type HlsMediaPlaylist,
   type HlsSegment,
   type HlsVariant,
@@ -24,6 +25,9 @@ interface HlsTrack {
   index: number;
   ended: boolean;
   isAudio: boolean;
+  currentMap?: string;
+  currentMapByterange?: HlsByteRange;
+  pendingDiscontinuity: boolean;
 }
 
 export class HlsSource implements MediaSourceLike {
@@ -174,7 +178,18 @@ export class HlsSource implements MediaSourceLike {
       }
     }
 
-    return { label, url, playlist, demuxer, index, ended: false, isAudio };
+    return {
+      label,
+      url,
+      playlist,
+      demuxer,
+      index,
+      ended: false,
+      isAudio,
+      currentMap: playlist.map,
+      currentMapByterange: playlist.mapByterange,
+      pendingDiscontinuity: false,
+    };
   }
 
   private async runLoop(track: HlsTrack): Promise<void> {
@@ -191,7 +206,13 @@ export class HlsSource implements MediaSourceLike {
         if (segment.key && segment.key.method !== 'NONE') {
           throw new FluxKitError('HLS_ENCRYPTED', 'AES-128 encrypted HLS is not supported yet');
         }
-        if (segment.discontinuity) track.demuxer.flush();
+        if (segment.discontinuity) {
+          // Finish the previous GOP, then tell the timeline that the next
+          // sample starts a new timestamp epoch.
+          track.demuxer.flush();
+          this.ctx.onDiscontinuity?.();
+        }
+        await this.refreshMap(track, segment);
 
         const data = await this.fetchSegment(segment);
         if (this.stopped) return;
@@ -209,6 +230,30 @@ export class HlsSource implements MediaSourceLike {
     } catch (err) {
       if (!this.stopped) this.ctx.onError(err instanceof Error ? err : new Error(String(err)));
     }
+  }
+
+  /** Fetch a new `EXT-X-MAP` init segment when it changes (fMP4 HLS). */
+  private async refreshMap(track: HlsTrack, segment: HlsSegment): Promise<void> {
+    const map = segment.map;
+    if (!map) return;
+    const range = segment.mapByterange;
+    const current = track.currentMapByterange;
+    if (
+      map === track.currentMap &&
+      (range?.offset ?? 0) === (current?.offset ?? 0) &&
+      (range?.length ?? 0) === (current?.length ?? 0)
+    ) {
+      return;
+    }
+
+    const headers = { ...this.options.headers };
+    if (range) headers.Range = `bytes=${range.offset}-${range.offset + range.length - 1}`;
+    const init = await fetchBytes(map, { headers, timeout: this.options.timeout });
+    if (this.stopped) return;
+    this.ctx.onBytes?.(init.byteLength);
+    track.demuxer.push(init);
+    track.currentMap = map;
+    track.currentMapByterange = range;
   }
 
   private async fetchSegment(segment: HlsSegment): Promise<Uint8Array> {
@@ -239,11 +284,23 @@ export class HlsSource implements MediaSourceLike {
         });
         const fresh = parseMediaPlaylist(text, track.url);
         const known = new Set(track.playlist.segments.map((s) => s.sequence));
+        const added = fresh.segments.filter((s) => !known.has(s.sequence));
+
+        // Some encoders only bump EXT-X-DISCONTINUITY-SEQUENCE across a
+        // discontinuity. Rebase at the first segment that becomes visible
+        // after the change so the timeline does not jump or stall.
+        if (fresh.discontinuitySequence !== track.playlist.discontinuitySequence) {
+          track.pendingDiscontinuity = true;
+        }
+        if (track.pendingDiscontinuity && added.length > 0) {
+          added[0].discontinuity = true;
+          track.pendingDiscontinuity = false;
+        }
+
         track.playlist.endList = fresh.endList;
         track.playlist.targetDuration = fresh.targetDuration || track.playlist.targetDuration;
-        for (const segment of fresh.segments) {
-          if (!known.has(segment.sequence)) track.playlist.segments.push(segment);
-        }
+        track.playlist.discontinuitySequence = fresh.discontinuitySequence;
+        track.playlist.segments.push(...added);
         this._live = this.tracks.some((t) => !t.playlist.endList);
         this.ctx.onLive?.(this._live);
         return;

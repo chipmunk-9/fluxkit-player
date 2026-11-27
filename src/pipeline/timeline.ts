@@ -5,6 +5,8 @@ export class Timeline {
   private baseMs: number | null = null;
   private startMs = 0;
   private readonly lastDts = new Map<number, number>();
+  private readonly offsets = new Map<number, number>();
+  private readonly pendingDiscontinuity = new Set<number>();
 
   constructor(private readonly tracks: Map<number, Track>) {}
 
@@ -12,6 +14,13 @@ export class Timeline {
     this.startMs = startMs;
     this.baseMs = null;
     this.lastDts.clear();
+    this.offsets.clear();
+    this.pendingDiscontinuity.clear();
+  }
+
+  /** Rebase every known track at its next sample (HLS discontinuity / ad break). */
+  markDiscontinuity(): void {
+    for (const id of this.tracks.keys()) this.pendingDiscontinuity.add(id);
   }
 
   normalize(sample: Sample): Sample {
@@ -22,8 +31,20 @@ export class Timeline {
     if (this.baseMs === null) this.baseMs = dtsMs - this.startMs;
 
     const scale = track.timescale / 1000;
-    let dts = Math.round((dtsMs - this.baseMs) * scale);
-    let pts = Math.round(((sample.pts * 1000) / track.timescale - this.baseMs) * scale);
+    const offset = this.offsets.get(track.id) ?? 0;
+    let dts = Math.round((dtsMs - this.baseMs) * scale) + offset;
+    let pts = Math.round(((sample.pts * 1000) / track.timescale - this.baseMs) * scale) + offset;
+
+    if (this.pendingDiscontinuity.delete(track.id)) {
+      const previous = this.lastDts.get(track.id);
+      if (previous !== undefined) {
+        const gap = sample.duration > 0 ? sample.duration : 1;
+        const shift = previous + gap - dts;
+        dts += shift;
+        pts += shift;
+        this.offsets.set(track.id, offset + shift);
+      }
+    }
 
     const previous = this.lastDts.get(track.id);
     if (previous !== undefined && dts <= previous) {
