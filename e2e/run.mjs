@@ -310,7 +310,28 @@ const scenarios = [
     decoder: 'software',
     soft: true,
     expect: { minTime: 0.4, minFrames: 3 },
-    probe: `(async () => { const b = await window.__player.snapshot(); return { ok: b.size > 0, shot: b.size }; })()`,
+    probe: `(async () => {
+      const b = await window.__player.snapshot();
+      const canvas = document.querySelector('#stage canvas');
+      const gl = canvas && canvas.getContext('webgl');
+      let avg = 0;
+      if (gl) {
+        const pixels = new Uint8Array(4 * 400);
+        gl.readPixels(
+          Math.max(0, (canvas.width >> 1) - 10),
+          Math.max(0, (canvas.height >> 1) - 10),
+          20,
+          20,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels,
+        );
+        let sum = 0;
+        for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+        avg = Math.round(sum / (pixels.length / 4) / 3);
+      }
+      return { ok: b.size > 0 && avg > 8, shot: b.size, avg };
+    })()`,
   },
   {
     name: 'h264-high-worker',

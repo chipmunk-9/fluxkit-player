@@ -15,7 +15,7 @@
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
 | 库构建 | ✅ | ESM 204.53 kB（gzip 54.31 kB）/ UMD 165.09 kB（gzip 49.10 kB）+ `.d.ts` |
 | 单元测试 | ✅ **69 / 69** | 13 个文件；逻辑模块行覆盖率 47.1% |
-| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 72 s；Firefox 158 59 s |
+| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 74 s；Firefox 158 60 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -119,7 +119,7 @@ dist/types/*.d.ts
 ## 5. 端到端测试（Chrome，28 / 28）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。Chrome 总墙钟时间 **72 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
+音频峰值」。Chrome 总墙钟时间 **74 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
@@ -160,6 +160,7 @@ dist/types/*.d.ts
 - 场景 1 与 28 的 16/13 丢帧发生在 MSE 首帧缓冲阶段，之后稳定；
 - 场景 5/6 使用同一段 H.264 High profile fMP4：libde265 不参与，
   OpenH264 WASM 在主线程/Worker 中均输出 960×540、65fps；
+  主线程截图 **36 KB**，画布中心抽样平均亮度 **117**（非黑屏）；
 - 场景 4 在软解/WebGL 渲染下调用 `player.snapshot()`，截图 **477 KB**；
 - 场景 7 的 HEVC Worker 截图 **559 KB**；
 - 场景 11 在 HEVC 软解上 `setPlaybackRate(2)`，2.01s 内媒体前进 4.02s；
@@ -217,7 +218,7 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 ### 5.4 Firefox 158 矩阵
 
-同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **59 s**，
+同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **60 s**，
 全部通过。与 Chrome 的关键差异：
 
 | 指标 | Chrome 154 | Firefox 158 |

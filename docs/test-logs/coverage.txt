@@ -9,8 +9,8 @@
 
  Test Files  13 passed (13)
       Tests  69 passed (69)
-   Start at  16:37:37
-   Duration  302ms (worker 43%, import 27%, tests 18%, transform 12%)
+   Start at  16:40:23
+   Duration  266ms (worker 49%, import 25%, tests 16%, transform 10%)
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------
