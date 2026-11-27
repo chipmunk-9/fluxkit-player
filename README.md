@@ -442,7 +442,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
 npm run test       # 34 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
-npm run test:e2e   # 13 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test:e2e   # 14 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```
