@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Live reconnect: exponential backoff on mid-stream drops, `reconnecting` /
+  `reconnected` events, `autoReconnect` and `live` options, finite
+  Content-Length → VOD detection.
 - Controls: Picture-in-Picture, playback rate, loading spinner, error toast,
   clickable LIVE badge (jump to the live edge).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,

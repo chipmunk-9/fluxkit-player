@@ -179,6 +179,13 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'reconnect',
+    url: `http://127.0.0.1:${PORT}/fixtures/flaky.flv`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    minReconnects: 1,
+  },
+  {
     name: 'error-json',
     url: `http://127.0.0.1:${PORT}/fixtures/error.json`,
     decoder: 'auto',
@@ -208,6 +215,27 @@ function startServer() {
     const server = createServer(async (req, res) => {
       try {
         const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        if (path === '/fixtures/flaky.flv') {
+          // Stream a slice of the FLV with no Content-Length, then abruptly
+          // close the socket: the player should reconnect.
+          const data = await readFile(FLV_FIXTURE);
+          res.writeHead(200, { 'content-type': 'video/x-flv', 'cache-control': 'no-store' });
+          let offset = 0;
+          const timer = setInterval(() => {
+            if (offset >= 700_000) {
+              clearInterval(timer);
+              res.destroy();
+              return;
+            }
+            const chunk = data.subarray(offset, offset + 12 * 1024);
+            offset += chunk.length;
+            if (!res.write(chunk)) {
+              // Backpressure is fine; keep the timer simple.
+            }
+          }, 30);
+          res.on('close', () => clearInterval(timer));
+          return;
+        }
         if (path === '/fixtures/error.json') {
           res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify({ success: false, message: '无效的流地址' }));
@@ -380,11 +408,14 @@ async function runScenario(scenario, index) {
           const audioOk =
             scenario.expectAudioPeak === undefined ||
             (snapshot.stats.audioPeak ?? 0) >= scenario.expectAudioPeak;
+          const reconnectsOk =
+            scenario.minReconnects === undefined || (snapshot.reconnects ?? 0) >= scenario.minReconnects;
           const ok =
             snapshot.currentTime >= scenario.expect.minTime &&
             snapshot.stats.frames >= scenario.expect.minFrames &&
             (snapshot.video.width > 0 || snapshot.canvas.width > 0) &&
-            audioOk;
+            audioOk &&
+            reconnectsOk;
           if (ok) break;
         }
       }
@@ -407,6 +438,7 @@ async function runScenario(scenario, index) {
         last.stats.frames >= scenario.expect.minFrames &&
         (scenario.expectAudioPeak === undefined ||
           (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak) &&
+        (scenario.minReconnects === undefined || (last.reconnects ?? 0) >= scenario.minReconnects) &&
         (!scenario.probe || !!probe?.ok);
     }
 
@@ -419,6 +451,7 @@ async function runScenario(scenario, index) {
         ? {
             currentTime: last.currentTime,
             decoder: last.decoder,
+            reconnects: last.reconnects,
             tracks: last.tracks,
             video: last.video,
             canvas: last.canvas,
@@ -498,12 +531,12 @@ if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
   }
 }
 
-if (selected.some((s) => s.name === 'ws-flv' || s.name === 'g711-tone')) {
+if (selected.some((s) => s.name === 'ws-flv' || s.name === 'g711-tone' || s.name === 'reconnect')) {
   try {
     await prepareFlvFixture();
   } catch (err) {
     console.warn(`skipping flv scenarios: could not build the fixture (${err.message})`);
-    selected = selected.filter((s) => s.name !== 'ws-flv' && s.name !== 'g711-tone');
+    selected = selected.filter((s) => s.name !== 'ws-flv' && s.name !== 'g711-tone' && s.name !== 'reconnect');
   }
 }
 

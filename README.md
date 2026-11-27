@@ -62,7 +62,7 @@ await player.load('https://example.com/live/room1.flv');
 | **软解回退** | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM |
 | **低延迟** | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧 |
 | **零依赖** | 运行时无第三方依赖，全部自研（软解模块按需加载） |
-| **容错** | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级 |
+| **容错** | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级；直播断线重连 |
 | **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD |
 | **内置控制条** | 播放/暂停、停止、进度、音量、截图、录制、全屏，一行配置开启 |
 | **类型** | 100% TypeScript，导出全部 demux/codec/软解工具 |
@@ -249,7 +249,9 @@ new FluxKit(target, options?)
 | `segmentDuration` | `number` | `500` | MSE 分片目标时长（ms） |
 | `liveBufferTarget` | `number` | `1.5` | 直播目标缓冲（秒） |
 | `catchUp` | `boolean` | `true` | 落后时自动 1.06× 追帧 |
-| `retry` | `{ maxRetries, delay, maxDelay }` | `3 / 1000 / 8000` | HTTP 连接重试 |
+| `retry` | `{ maxRetries, delay, maxDelay }` | `3 / 1000 / 8000` | HTTP 连接 / 直播重连参数 |
+| `autoReconnect` | `boolean` | `true` | 直播中断自动重连（指数退避） |
+| `live` | `boolean` | 自动 | 强制直播/点播语义；默认按 Content-Length / HLS ENDLIST 判断 |
 | `timeout` | `number` | `10000` | 连接 / 握手超时（ms） |
 | `headers` | `Record<string,string>` | `{}` | HTTP 请求头 |
 | `hls.mode` | `'demux' \| 'native'` | `'demux'` | HLS 走自研管线或原生 |

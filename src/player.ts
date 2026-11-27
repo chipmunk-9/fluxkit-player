@@ -160,6 +160,10 @@ export class FluxKit {
   private lastDuration = 0;
   private loading = false;
   private playbackRateValue = 1;
+  private hasStarted = false;
+  private reconnectAttempts = 0;
+  private reconnectTimer = 0;
+  private reconnectResetTimer = 0;
   private recorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
   private recordingDone: Deferred<Blob | null> | null = null;
@@ -325,6 +329,14 @@ export class FluxKit {
     if (this.destroyed) throw new FluxKitError('DESTROYED', 'this player has been destroyed');
 
     const loadId = ++this.loadId;
+    const sameUrl = url === this.url;
+    if (!sameUrl) {
+      this.cancelReconnect();
+      this.reconnectAttempts = 0;
+      this.hasStarted = false;
+    } else {
+      this.clearReconnectTimer();
+    }
     this.stopInternal();
     this.stopped = false;
     this.lastUrl = url;
@@ -615,6 +627,7 @@ export class FluxKit {
 
   /** Tear down the current stream but keep the player reusable. */
   stop(): void {
+    this.cancelReconnect();
     const duration = this.duration;
     this.lastDuration = Number.isFinite(duration) ? duration : 0;
     this.stopped = true;
@@ -628,6 +641,7 @@ export class FluxKit {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.cancelReconnect();
     this.stopInternal();
     this.controlsUI?.destroy();
     this.controlsUI = null;
@@ -650,7 +664,7 @@ export class FluxKit {
       case 'hls':
         return new HlsSource(this.url, this.options, ctx, startMs);
       default:
-        return new StreamSource(protocol, this.url, this.options, ctx);
+        return new StreamSource(protocol, this.url, this.options, ctx, this.options.live);
     }
   }
 
@@ -836,6 +850,8 @@ export class FluxKit {
     await renderer.attach(allTracks);
 
     this.setLoading(false);
+    this.hasStarted = true;
+    this.onReconnected();
     this.emitter.emit('ready', { tracks: allTracks, protocol: this.protocol, decoder: renderer.mode });
     const video = allTracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video) this.emitter.emit('metadata', { width: video.width, height: video.height, live: this.live });
@@ -897,10 +913,93 @@ export class FluxKit {
 
     if (this.tryNativeFallback(err)) return;
 
+    if (this.shouldReconnect(err)) {
+      this.logger.warn(`live stream interrupted: ${err.message}`);
+      this.scheduleReconnect();
+      return;
+    }
+
     this.setLoading(false);
     this.logger.error(err.message);
     this.emitter.emit('error', err);
     this.readyDeferred?.reject(err);
+  }
+
+  private shouldReconnect(err?: Error): boolean {
+    if (!this.options.autoReconnect) return false;
+    if (!this.live || !this.hasStarted || this.stopped || this.destroyed) return false;
+    if (this.reconnectAttempts >= this.options.retry.maxRetries) return false;
+
+    if (err instanceof FluxKitError) {
+      if (err.code === 'HTTP_STATUS') {
+        const status = (err.detail as { status?: number } | undefined)?.status ?? 0;
+        if (status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
+      }
+      if (
+        err.code.startsWith('MSE_') ||
+        err.code.startsWith('WEBCODECS_') ||
+        err.code === 'NO_DECODER' ||
+        err.code === 'MP4_MOOV_AT_END' ||
+        err.code === 'HLS_ENCRYPTED' ||
+        err.code === 'HLS_AUDIO_FAILED' ||
+        err.code === 'UNSUPPORTED_AUDIO' ||
+        err.code === 'SOFT_PROFILE_UNSUPPORTED'
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private scheduleReconnect(): void {
+    if (this.reconnectTimer || this.stopped || this.destroyed) return;
+
+    const max = this.options.retry.maxRetries;
+    if (this.reconnectAttempts >= max) {
+      this.setLoading(false);
+      this.emitter.emit(
+        'error',
+        new FluxKitError('RECONNECT_FAILED', 'live stream lost and reconnect attempts were exhausted'),
+      );
+      return;
+    }
+
+    const attempt = ++this.reconnectAttempts;
+    const delay = Math.min(this.options.retry.delay * 2 ** (attempt - 1), this.options.retry.maxDelay);
+    this.emitter.emit('reconnecting', { attempt, max, delay });
+    this.setLoading(true, this.url);
+
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = 0;
+      if (this.stopped || this.destroyed) return;
+      void this.load(this.url).catch(() => {
+        // onSourceError schedules the next attempt.
+      });
+    }, delay);
+  }
+
+  private onReconnected(): void {
+    if (this.reconnectAttempts === 0) return;
+    this.emitter.emit('reconnected', undefined);
+    window.clearTimeout(this.reconnectResetTimer);
+    this.reconnectResetTimer = window.setTimeout(() => {
+      this.reconnectAttempts = 0;
+    }, 5000);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = 0;
+    }
+  }
+
+  private cancelReconnect(): void {
+    this.clearReconnectTimer();
+    if (this.reconnectResetTimer) {
+      window.clearTimeout(this.reconnectResetTimer);
+      this.reconnectResetTimer = 0;
+    }
   }
 
   private tryNativeFallback(err: Error): boolean {
@@ -979,6 +1078,10 @@ export class FluxKit {
       onBytes: (bytes) => {
         this.bytes += bytes;
       },
+      onLive: (live) => {
+        this.live = live;
+        this.lastStats.live = live;
+      },
     };
   }
 
@@ -1011,6 +1114,8 @@ export class FluxKit {
     if (loadId !== this.loadId) return;
 
     this.setLoading(false);
+    this.hasStarted = true;
+    this.onReconnected();
     this.emitter.emit('ready', { tracks: [], protocol: this.protocol, decoder: 'native' });
     this.emitter.emit('metadata', {
       width: this.video.videoWidth,

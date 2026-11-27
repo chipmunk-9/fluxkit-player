@@ -18,16 +18,16 @@ software decoder** — and only then falls back to a plain `<video>`.
 
 ## Features
 
-| | |
-|---|---|
-| **Protocols** | HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS (TS / fMP4) |
-| **Codecs** | H.264, H.265, AAC, MP3 (FLV), G.711 A-law/μ-law (FLV) |
-| **Hardware decode** | MSE native / WebCodecs `prefer-hardware` |
-| **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM |
-| **Low latency** | ~200–500 ms fragments, live catch-up, buffer trimming |
-| **Robustness** | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail |
-| **HLS** | master playlist, alternate audio (`EXT-X-MEDIA`), byte ranges, live |
-| **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen |
+|                       |                                                                         |
+| --------------------- | ----------------------------------------------------------------------- |
+| **Protocols**         | HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS (TS / fMP4)                       |
+| **Codecs**            | H.264, H.265, AAC, MP3 (FLV), G.711 A-law/μ-law (FLV)                   |
+| **Hardware decode**   | MSE native / WebCodecs `prefer-hardware`                                |
+| **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM            |
+| **Low latency**       | ~200–500 ms fragments, live catch-up, buffer trimming                   |
+| **Robustness**        | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail |
+| **HLS**               | master playlist, alternate audio (`EXT-X-MEDIA`), byte ranges, live     |
+| **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen   |
 
 ## Install
 
@@ -110,28 +110,28 @@ screenshot, WebM recording and fullscreen. It auto-hides while playing, shows a
 spinner while loading and a toast on errors; keyboard: Space/K, arrows, M, F.
 
 ```ts
-const image = await player.snapshot();          // Blob
+const image = await player.snapshot(); // Blob
 player.startRecording();
-const video = await player.stopRecording();    // Blob | null
+const video = await player.stopRecording(); // Blob | null
 ```
 
 ## API summary
 
-| Method | |
-|---|---|
-| `load(url, { startTime? })` | Load and resolve when the first track is ready |
-| `play()` / `pause()` | Playback (also for canvas renderers) |
-| `seek(ms)` | Seek; HLS VOD restarts from the nearest segment |
-| `stop()` / `destroy()` | Stop (reusable) / destroy |
-| `setVolume(v)` / `setMuted(b)` | Audio (also Web Audio side channel) |
-| `setDecoderMode(mode)` | Applies on the next `load()` |
-| `seekToLive()` | Jump to the live edge |
-| `setPlaybackRate(rate)` | Playback rate (MSE / native) |
-| `togglePictureInPicture()` | Picture-in-Picture (MSE / native) |
-| `snapshot()` | Capture the current frame as a Blob |
-| `startRecording()` / `stopRecording()` | Record WebM (video + audio) |
-| `toggleFullscreen()` | Fullscreen the container |
-| `on/once/off` | Typed events |
+| Method                                 |                                                 |
+| -------------------------------------- | ----------------------------------------------- |
+| `load(url, { startTime? })`            | Load and resolve when the first track is ready  |
+| `play()` / `pause()`                   | Playback (also for canvas renderers)            |
+| `seek(ms)`                             | Seek; HLS VOD restarts from the nearest segment |
+| `stop()` / `destroy()`                 | Stop (reusable) / destroy                       |
+| `setVolume(v)` / `setMuted(b)`         | Audio (also Web Audio side channel)             |
+| `setDecoderMode(mode)`                 | Applies on the next `load()`                    |
+| `seekToLive()`                         | Jump to the live edge                           |
+| `setPlaybackRate(rate)`                | Playback rate (MSE / native)                    |
+| `togglePictureInPicture()`             | Picture-in-Picture (MSE / native)               |
+| `snapshot()`                           | Capture the current frame as a Blob             |
+| `startRecording()` / `stopRecording()` | Record WebM (video + audio)                     |
+| `toggleFullscreen()`                   | Fullscreen the container                        |
+| `on/once/off`                          | Typed events                                    |
 
 Options: `decoder`, `protocol`, `autoplay`, `muted`, `loop`, `volume`,
 `logLevel`, `allowNativeFallback`, `hardwareAcceleration`, `segmentDuration`,
@@ -144,6 +144,16 @@ Events: `ready`, `loaded`, `metadata`, `stats`, `error`, `ended`, `seeked`,
 Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
 `currentProtocol`, `decoderMode`, `stats`, `videoElement`, `canvasElement`,
 `mediaTracks`.
+
+## Live reconnect
+
+Live streams (HTTP-FLV / WS-FLV / HLS live) reconnect automatically after a
+mid-stream drop with exponential backoff (`retry.maxRetries`, `retry.delay`,
+`retry.maxDelay`). Disable with `autoReconnect: false`; force VOD semantics with
+`live: false` (e.g. an FLV file over WebSocket). Events: `reconnecting`,
+`reconnected`; after the retry budget the player emits `RECONNECT_FAILED`.
+
+A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 ## Documentation
 

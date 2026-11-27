@@ -98,6 +98,8 @@ player.on('ready', ({ protocol, decoder: mode, tracks }) => {
   appendLog('info', `ready: ${protocol} / ${mode} / ${tracks.length} track(s)`);
 });
 player.on('stats', renderStats);
+player.on('reconnecting', ({ attempt, max }) => appendLog('warn', `reconnecting ${attempt}/${max}`));
+player.on('reconnected', () => appendLog('info', 'reconnected'));
 player.on('metadata', ({ width, height, live }) => {
   appendLog('info', `metadata: ${width}×${height}${live ? ' (live)' : ''}`);
 });

@@ -114,6 +114,7 @@ export class HlsSource implements MediaSourceLike {
     }
 
     this._live = this.tracks.some((t) => !t.playlist.endList);
+    this.ctx.onLive?.(this._live);
     this.mediaDuration = Math.max(
       0,
       ...this.tracks.map((t) => t.playlist.segments.reduce((sum, s) => sum + s.duration, 0)),
@@ -244,6 +245,7 @@ export class HlsSource implements MediaSourceLike {
           if (!known.has(segment.sequence)) track.playlist.segments.push(segment);
         }
         this._live = this.tracks.some((t) => !t.playlist.endList);
+        this.ctx.onLive?.(this._live);
         return;
       } catch {
         if (attempt < 2) await sleep(300 * (attempt + 1));

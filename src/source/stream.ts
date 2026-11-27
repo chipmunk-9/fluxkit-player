@@ -12,7 +12,8 @@ export class StreamSource implements MediaSourceLike {
   private readonly demuxer: Demuxer;
   private readonly http = new HttpStream();
   private ws: WsStream | null = null;
-  private readonly _live: boolean;
+  private _live: boolean;
+  private readonly liveOverride?: boolean;
 
   constructor(
     protocol: Protocol,
@@ -22,6 +23,7 @@ export class StreamSource implements MediaSourceLike {
     live?: boolean,
   ) {
     this.protocol = protocol;
+    this.liveOverride = live;
     this._live = live ?? (protocol === 'flv' || protocol === 'ws-flv');
     const sink = {
       onTracks: (tracks: Parameters<SourceContext['onTracks']>[0]) => ctx.onTracks(tracks),
@@ -70,7 +72,19 @@ export class StreamSource implements MediaSourceLike {
           this.ctx.onEnd();
         },
         onError: (err) => this.ctx.onError(err),
-        onResponse: (meta) => this.sniff(meta.contentType),
+        onResponse: (meta) => {
+          this.sniff(meta.contentType);
+          // A finite Content-Length means a file, not an endless live stream.
+          if (
+            this.liveOverride === undefined &&
+            meta.contentLength !== null &&
+            meta.contentLength > 0 &&
+            this._live
+          ) {
+            this._live = false;
+            this.ctx.onLive?.(false);
+          }
+        },
       },
       {
         headers: this.options.headers,

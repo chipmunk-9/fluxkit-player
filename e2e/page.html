@@ -47,10 +47,16 @@
 
       window.__player = player;
       window.__logs = [];
+      window.__reconnects = 0;
       window.__error = null;
       window.__player = player;
 
       player.on('log', (l) => window.__logs.push(`${l.level}: ${l.message}`));
+      player.on('reconnecting', ({ attempt, max }) => {
+        window.__reconnects += 1;
+        window.__logs.push(`reconnecting ${attempt}/${max}`);
+      });
+      player.on('reconnected', () => window.__logs.push('reconnected'));
       player.on('error', (e) => {
         window.__error = { code: e.code ?? 'ERROR', message: e.message };
       });
@@ -67,6 +73,7 @@
           paused: player.paused,
           duration: Number.isFinite(player.duration) ? player.duration : 'inf',
           decoder: player.decoderMode,
+          reconnects: window.__reconnects,
           tracks: player.mediaTracks.map((t) => ({ kind: t.kind, codec: t.codec })),
           stats: {
             protocol: s.protocol,

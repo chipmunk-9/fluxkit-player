@@ -327,6 +327,27 @@ player.on('stats', (s) => {
 
 ---
 
+### 直播断线重连
+
+默认开启（`autoReconnect: true`）：
+
+- HTTP-FLV / WS-FLV / HLS 直播中途断开后，按 `retry` 参数指数退避重连；
+- 事件：`reconnecting({ attempt, max, delay })`、`reconnected()`；
+- 内置控制条会提示「连接中断，正在重连 (1/3)…」；
+- 重连成功后稳定 5s 会重置尝试次数；超过次数抛 `RECONNECT_FAILED`；
+- `stop()` / `destroy()` / 手动加载新地址会取消重连。
+
+直播/点播判断：
+
+- HTTP 响应带有限 `Content-Length` → 视为点播（FLV 文件不会循环重连）；
+- HLS 有 `ENDLIST` → 点播；
+- 也可以强制：
+
+```ts
+new FluxKit('#stage', { live: false }); // 例如 WS 传输的 FLV 文件
+new FluxKit('#stage', { autoReconnect: false });
+```
+
 ## 11. 音频
 
 - 默认 `muted: true`，满足浏览器自动播放；

@@ -319,6 +319,10 @@ export class ControlBar {
         this.spinner.dataset.show = String(loading);
       }),
       this.player.on('error', (err) => this.showToast(err instanceof Error ? err.message : String(err))),
+      this.player.on('reconnecting', ({ attempt, max }) =>
+        this.showToast(`连接中断，正在重连 (${attempt}/${max})…`),
+      ),
+      this.player.on('reconnected', () => this.showToast('已重新连接')),
       this.player.on('ready', () => {
         this.updateRateVisibility();
         this.updatePipButton();

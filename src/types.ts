@@ -75,6 +75,8 @@ export interface SourceContext {
   onSample(sample: Sample): void;
   onEnd(): void;
   onError(err: Error): void;
+  /** The source discovered that the stream is live or VOD. */
+  onLive?(live: boolean): void;
   /** Seconds of media already buffered ahead of the playhead (used to pace HLS). */
   getBufferAhead?: () => number;
   getCurrentTime?: () => number;
@@ -181,6 +183,10 @@ export interface PlayerEvents {
   loaded: { width: number; height: number };
   metadata: { width: number; height: number; duration?: number; live: boolean };
   stats: PlayerStats;
+  /** A live stream dropped and a reconnect is scheduled. */
+  reconnecting: { attempt: number; max: number; delay: number };
+  /** The stream is back after a reconnect. */
+  reconnected: void;
   error: FluxKitError | Error;
   ended: void;
   seeked: { time: number };
@@ -221,6 +227,10 @@ export interface FluxKitOptions {
         /** Prefix for downloaded files. Default 'fluxkit'. */
         downloadName?: string;
       };
+  /** Automatically reconnect live streams after a mid-stream drop. Default true. */
+  autoReconnect?: boolean;
+  /** Force live/VOD semantics. Default: auto (HTTP Content-Length / HLS ENDLIST). */
+  live?: boolean;
   /** Autoplay after the first frames arrive. */
   autoplay?: boolean;
   /** Start muted (required for most autoplay policies). */

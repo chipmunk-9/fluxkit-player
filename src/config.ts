@@ -1,8 +1,13 @@
 import type { FluxKitOptions, LogLevel } from './types';
 
 export interface ResolvedOptions extends Required<
-  Omit<FluxKitOptions, 'logger' | 'hls' | 'webcodecs' | 'headers' | 'retry' | 'softDecode' | 'controls'>
+  Omit<
+    FluxKitOptions,
+    'logger' | 'hls' | 'webcodecs' | 'headers' | 'retry' | 'softDecode' | 'controls' | 'live'
+  >
 > {
+  /** undefined = auto-detect from Content-Length / HLS ENDLIST. */
+  live?: boolean;
   controls: {
     enabled: boolean;
     autoHide: number;
@@ -49,6 +54,8 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
   return {
     decoder: options.decoder ?? DEFAULTS.decoder,
     protocol: options.protocol ?? 'auto',
+    autoReconnect: options.autoReconnect ?? true,
+    live: options.live,
     autoplay: options.autoplay ?? DEFAULTS.autoplay,
     muted: options.muted ?? DEFAULTS.muted,
     loop: options.loop ?? DEFAULTS.loop,
