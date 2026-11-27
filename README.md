@@ -119,6 +119,7 @@ const player = new FluxKit('#stage', {
   decoder: 'auto',        // 'auto' | 'mse' | 'webcodecs' | 'software' | 'native'
   autoplay: true,
   muted: true,            // 浏览器自动播放策略要求静音
+  controls: true,         // 画面内控制条（播放/进度/截图/录制/全屏）
   liveBufferTarget: 1.5,  // 直播目标缓冲（秒），超过会轻微加速追帧
   segmentDuration: 500,   // MSE 分片时长（毫秒），越小延迟越低
 });

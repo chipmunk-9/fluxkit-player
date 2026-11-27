@@ -114,6 +114,7 @@ const scenarios = [
     decoder: 'software',
     soft: true,
     expect: { minTime: 0.4, minFrames: 3 },
+    probe: `(async () => { const b = await window.__player.snapshot(); return { ok: b.size > 0, shot: b.size }; })()`,
   },
   {
     name: 'hevc-auto',

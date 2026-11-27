@@ -15,5 +15,5 @@ rendering chunks...
 computing gzip size...
 dist/fluxkit.umd.cjs  124.33 kB │ gzip: 38.00 kB │ map: 424.42 kB
 
-✓ built in 132ms
+✓ built in 119ms
 exit:0
