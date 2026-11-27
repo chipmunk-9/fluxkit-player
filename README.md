@@ -60,7 +60,7 @@ await player.load('https://example.com/live/room1.flv');
 | **协议**       | HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS（TS / fMP4）                          |
 | **编码**       | H.264 (AVC)、H.265 (HEVC)、AAC、MP3（FLV）、G.711 A-law/μ-law（FLV 摄像机） |
 | **硬解**       | MSE 原生硬解 / WebCodecs `prefer-hardware`                                  |
-| **软解回退**   | H.265 走 libde265 WASM；H.264 Baseline 走 h264bsd WASM                      |
+| **软解回退**   | H.265 走 libde265；H.264 Baseline 走 h264bsd；Main/High 走 OpenH264         |
 | **低延迟**     | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧                          |
 | **零依赖**     | 运行时无第三方依赖，全部自研（软解模块按需加载）                            |
 | **容错**       | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级；直播断线重连              |
@@ -85,11 +85,11 @@ await player.load('https://example.com/live/room1.flv');
 
 ### 解码路径
 
-| 编码              | MSE（硬解） | WebCodecs（硬解） |     WASM 软解      | 原生 `<video>` |
-| ----------------- | :---------: | :---------------: | :----------------: | -------------- |
-| H.264 Baseline    |     ✅      |        ✅         |     ✅ h264bsd     | ✅             |
-| H.264 Main / High |     ✅      |        ✅         | ❌（profile 限制） | ✅             |
-| H.265 / HEVC      | 取决于平台  |    取决于平台     |    ✅ libde265     | 取决于平台     |
+| 编码              | MSE（硬解） | WebCodecs（硬解） |  WASM 软解  | 原生 `<video>` |
+| ----------------- | :---------: | :---------------: | :---------: | -------------- |
+| H.264 Baseline    |     ✅      |        ✅         | ✅ h264bsd  | ✅             |
+| H.264 Main / High |     ✅      |        ✅         | ✅ OpenH264 | ✅             |
+| H.265 / HEVC      | 取决于平台  |    取决于平台     | ✅ libde265 | 取决于平台     |
 
 `decoder: 'auto'` 会按 **MSE → WebCodecs → WASM 软解 → 原生** 的顺序协商，
 第一个能用的路径胜出。
@@ -112,7 +112,7 @@ G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里�
 npm install fluxkit-player
 
 # 需要软解时再装（可选）：
-npm install @yume-chan/libde265 @yume-chan/h264bsd
+npm install @yume-chan/libde265 @yume-chan/h264bsd @enaium/openh264-kmp
 ```
 
 ### ESM
@@ -263,9 +263,9 @@ new FluxKit(target, options?)
 | `webcodecs.fit`             | `'contain' \| 'cover' \| 'fill'`                                             | `'contain'`         | 画面适配                                                    |
 | `webcodecs.audioBuffer`     | `number`                                                                     | `0.15`              | 音频抖动缓冲（秒）                                          |
 | `softDecode.enabled`        | `boolean`                                                                    | `true`              | 是否启用 WASM 软解回退                                      |
-| `softDecode.loaders`        | `{ avc?, hevc? }`                                                            | 内置动态导入        | 自定义 WASM 模块加载器                                      |
+| `softDecode.loaders`        | `{ avc?, openh264?, hevc? }`                                                 | 内置动态导入        | 自定义 WASM 模块加载器                                      |
 | `softDecode.worker`         | `string \| (() => Worker)`                                                   | —                   | 在 Worker 中解码（推荐，避免主线程卡顿）                    |
-| `softDecode.modules`        | `{ avc?, hevc? }`                                                            | —                   | Worker 内 WASM 模块 URL                                     |
+| `softDecode.modules`        | `{ avc?, openh264?, hevc? }`                                                 | —                   | Worker 内 WASM 模块 URL                                     |
 | `softDecode.maxDecodeAhead` | `number`                                                                     | `4`                 | 软解预解码帧数上限                                          |
 | `softDecode.dropLateFrames` | `boolean`                                                                    | `true`              | 落后时丢弃过期帧                                            |
 
@@ -287,6 +287,7 @@ const player = new FluxKit('#stage', {
     modules: {
       hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
       avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+      openh264: 'https://cdn.jsdelivr.net/npm/@enaium/openh264-kmp@1.0.1-fixed.2.7.0/openh264_kmp_glue.js',
     },
   },
 });
@@ -327,6 +328,7 @@ const player = new FluxKit('#stage', {
     loaders: {
       hevc: () => import('@yume-chan/libde265'),
       avc: () => import('@yume-chan/h264bsd'),
+      openh264: () => import('@enaium/openh264-kmp'),
     },
   },
 });
@@ -426,7 +428,7 @@ FluxKit 按以下顺序协商：
    - 视频画到 `<canvas>`，音频走 Web Audio，FluxKit 自己维护播放时钟。
 3. **WASM 软解**（`softDecode.enabled`）：
    - H.265：`@yume-chan/libde265`（libde265 的 WASM 构建，支持 Main profile）；
-   - H.264：`@yume-chan/h264bsd`（仅 Baseline profile）；
+   - H.264 Baseline：`@yume-chan/h264bsd`；H.264 Main/High：`@enaium/openh264-kmp`（OpenH264）；
    - 两个模块都按需加载，约 165–300 KB；解码在 CPU 上完成，
      YUV 平面通过 WebGL 着色器转 RGB（无 WebGL 时退化为 2D 转换）。
 4. **原生 `<video src>`**：仅 MP4 / HLS，且 `allowNativeFallback` 为 true。
@@ -442,8 +444,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
   720p 在普通笔记本上约 30fps；1080p 在本项目测试机（32 vCPU）主线程约 30fps，
   Worker 路径同样 30fps，但主线程最大停顿从约 90ms 降到 50ms；低核机器建议开启
   `softDecode.worker`（见下文「Worker 软解」）；4K 不建议。
-- 软解 H.264 仅覆盖 Baseline profile；High/Main 会抛 `SOFT_PROFILE_UNSUPPORTED`，
-  然后尝试原生播放。
+- 软解 H.264 Baseline 使用 h264bsd，Main/High 使用 OpenH264；High 10-bit 等
+  扩展 profile 仍可能不支持。
 - 软解默认在主线程；1080p 直播建议用 `softDecode.worker` 放到 Worker，
   或降低分辨率 / 服务端转码；
 - 直播软解落后超过 1s 会跳到下一个关键帧重同步，避免延迟无限增长（整 GOP 丢弃）。
@@ -457,7 +459,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - **G.711** 固定按 8 kHz 解码；部分摄像机 FLV 头里的采样率字段不可信，所以不采用它。
 - 默认 `muted: true` 是为了自动播放；demo 右下角有「取消静音」按钮，取消后
   G.711 / AAC 的 Web Audio 输出才会出声。
-- **软解性能**受设备 CPU 限制，且 H.264 软解只支持 Baseline。
+- **软解性能**受设备 CPU 限制；H.264 Main/High 的 OpenH264 WASM 约 367 KB。
 - **HLS ABR** 只在 MSE 路径生效；WebCodecs / 软解 / 原生路径保留当前 variant。
 - **HLS 音轨切换** 会从当前时间重启 HLS source（短暂重新缓冲），视频/字幕不重新下载；
 - **seek** 的画布路径只支持 HLS VOD；MP4/FLV 点播超出缓冲范围仍会报 `SEEK_UNSUPPORTED`；
@@ -514,7 +516,7 @@ src/
   remux/               fMP4 muxer
   codec/               H.264 / H.265 / AAC 解析与配置记录
   render/              mse / webcodecs / software / audio
-  soft/                libde265 / h264bsd 适配器
+  soft/                libde265 / h264bsd / OpenH264 适配器
   protocol/            amf0（FLV metadata）
   pipeline/            timeline / segmenter
   io/                  http / websocket

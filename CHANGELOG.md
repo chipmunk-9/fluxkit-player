@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - HLS alternate audio tracks: `audioTracks`, `selectAudioTrack()`,
   `audiochange`; WebVTT subtitles: `subtitleTracks`, `selectSubtitleTrack()`,
   DOM overlay with `X-TIMESTAMP-MAP` support, `subtitlechange`.
+- H.264 Main/High software decoding via the optional OpenH264 WASM backend
+  (`@enaium/openh264-kmp`), including Worker decoding; Baseline still uses
+  h264bsd.
 - HLS ABR: automatic variant switching by buffer/throughput, manual
   `player.setQuality(bandwidth | 'auto')`, `qualitychange` event and
   `stats.variantBandwidth`; in-place switching at segment boundaries with MSE

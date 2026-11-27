@@ -318,6 +318,7 @@ export interface FluxKitOptions {
     /** Custom module loaders for the bundled WASM backends. */
     loaders?: {
       avc?: () => Promise<unknown>;
+      openh264?: () => Promise<unknown>;
       hevc?: () => Promise<unknown>;
     };
     /**
@@ -326,7 +327,7 @@ export interface FluxKitOptions {
      */
     worker?: string | (() => Worker);
     /** WASM module URLs passed to the worker (module workers cannot get functions). */
-    modules?: { avc?: string; hevc?: string };
+    modules?: { avc?: string; openh264?: string; hevc?: string };
     /** Decoded frames kept ahead of the presentation clock. Default 4. */
     maxDecodeAhead?: number;
     /** Drop late frames when decoding cannot keep up. Default true. */

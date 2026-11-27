@@ -13,6 +13,7 @@
 import type { VideoTrack } from '../types';
 import { Libde265Decoder } from './libde265';
 import { H264BsdDecoder } from './h264bsd';
+import { OpenH264Decoder } from './openh264';
 import type { SoftFrame, SoftVideoDecoder } from './types';
 import type {
   SoftWorkerFrames,
@@ -107,21 +108,25 @@ export function installSoftWorker(scope: SoftWorkerScope): void {
   const handle = async (message: SoftWorkerRequest): Promise<void> => {
     if (message.type === 'init') {
       const track = message.track as VideoTrack;
+      const profile = track.codec === 'avc' ? (track.codecPrivate[1] ?? 0) : 0;
+      const baseline = track.codec === 'avc' && (profile === 66 || profile === 88);
       const instance: SoftVideoDecoder =
-        track.codec === 'hevc' ? new Libde265Decoder() : new H264BsdDecoder();
+        track.codec === 'hevc'
+          ? new Libde265Decoder()
+          : baseline
+            ? new H264BsdDecoder()
+            : new OpenH264Decoder();
       await instance.configure(track);
       const modules = message.modules;
-      const loader =
-        track.codec === 'hevc'
-          ? modules?.hevc
-            ? () => import(/* @vite-ignore */ modules.hevc!)
-            : undefined
-          : modules?.avc
-            ? () => import(/* @vite-ignore */ modules.avc!)
-            : undefined;
+      const moduleUrl = track.codec === 'hevc' ? modules?.hevc : baseline ? modules?.avc : modules?.openh264;
+      const loader = moduleUrl ? () => import(/* @vite-ignore */ moduleUrl) : undefined;
       await instance.init(
         loader ??
-          (track.codec === 'hevc' ? () => import('@yume-chan/libde265') : () => import('@yume-chan/h264bsd')),
+          (track.codec === 'hevc'
+            ? () => import('@yume-chan/libde265')
+            : baseline
+              ? () => import('@yume-chan/h264bsd')
+              : () => import('@enaium/openh264-kmp')),
       );
       decoder = instance;
       post({ type: 'ready', name: instance.name });
@@ -140,11 +145,11 @@ export function installSoftWorker(scope: SoftWorkerScope): void {
 
     if (!decoder) throw new Error('soft worker is not initialized');
     if (message.type === 'decode') {
-      sendFrames(message.id, decoder.decode(message.data, message.ptsUs, message.keyframe));
+      sendFrames(message.id, await decoder.decode(message.data, message.ptsUs, message.keyframe));
       return;
     }
     if (message.type === 'flush') {
-      sendFrames(message.id, decoder.flush());
+      sendFrames(message.id, await decoder.flush());
     }
   };
 

@@ -215,7 +215,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - HLS AES-128 requires WebCrypto (HTTPS or localhost).
 - MP4 requires faststart for the MSE path (native fallback otherwise).
-- Software H.264 is Baseline-only.
+- Software H.264 uses h264bsd for Baseline and OpenH264 for Main/High.
 - Dolby `ac-3` / `ec-3` is not supported.
 - G.711 is decoded at 8 kHz.
 

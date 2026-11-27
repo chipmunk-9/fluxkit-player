@@ -5,7 +5,7 @@ export interface SoftWorkerInit {
   type: 'init';
   track: Track;
   /** URLs for the optional WASM modules (module workers cannot receive functions). */
-  modules?: { avc?: string; hevc?: string };
+  modules?: { avc?: string; openh264?: string; hevc?: string };
 }
 
 export interface SoftWorkerDecode {

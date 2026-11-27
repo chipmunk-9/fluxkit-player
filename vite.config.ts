@@ -18,7 +18,7 @@ export default defineConfig(({ command }) => ({
       fileName: (format) => (format === 'umd' ? 'fluxkit.umd.cjs' : 'fluxkit.js'),
     },
     rollupOptions: {
-      external: ['@yume-chan/libde265', '@yume-chan/h264bsd'],
+      external: ['@yume-chan/libde265', '@yume-chan/h264bsd', '@enaium/openh264-kmp'],
       output: { exports: 'named' },
     },
   },

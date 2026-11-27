@@ -336,21 +336,31 @@ export class SoftwareRenderer implements Renderer {
     this.timer = setTimeout(this.decodeStep, 0);
   }
 
-  private decodeStep = (): void => {
+  private decodeStep = async (): Promise<void> => {
     this.timer = null;
-    this.decoding = false;
-    if (this.destroyed || this.paused || !this.decoder) return;
-    if (this.present.length >= this.options.maxDecodeAhead) return;
+    if (this.destroyed || this.paused || !this.decoder) {
+      this.decoding = false;
+      return;
+    }
+    if (this.present.length >= this.options.maxDecodeAhead) {
+      this.decoding = false;
+      return;
+    }
 
     const next = this.backlog.shift();
-    if (!next) return;
+    if (!next) {
+      this.decoding = false;
+      return;
+    }
 
     let frames: SoftFrame[] = [];
     try {
-      frames = this.decoder.decode(next.annexB, next.ptsUs, next.keyframe);
+      frames = await this.decoder.decode(next.annexB, next.ptsUs, next.keyframe);
     } catch (err) {
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
     }
+    this.decoding = false;
+    if (this.destroyed) return;
 
     for (const frame of frames) {
       if (frame.ptsUs < this.dropBeforeUs) {
@@ -777,15 +787,19 @@ export class SoftwareRenderer implements Renderer {
     }
     if (!this.decoder) return;
     this.ended = true;
-    try {
-      for (const frame of this.decoder.flush()) {
-        this.decoded++;
-        this.present.push({ ptsUs: frame.ptsUs, frame });
-      }
-    } catch {
-      // ignore
-    }
-    this.startRaf();
+    const decoder = this.decoder;
+    void Promise.resolve(decoder.flush())
+      .then((frames) => {
+        if (this.destroyed) return;
+        for (const frame of frames) {
+          this.decoded++;
+          this.present.push({ ptsUs: frame.ptsUs, frame });
+        }
+        this.startRaf();
+      })
+      .catch(() => {
+        // ignore
+      });
   }
 
   reset(): void {

@@ -32,9 +32,13 @@ export interface ResolvedOptions extends Required<
     enabled: boolean;
     maxDecodeAhead: number;
     dropLateFrames: boolean;
-    loaders?: { avc?: () => Promise<unknown>; hevc?: () => Promise<unknown> };
+    loaders?: {
+      avc?: () => Promise<unknown>;
+      openh264?: () => Promise<unknown>;
+      hevc?: () => Promise<unknown>;
+    };
     worker?: string | (() => Worker);
-    modules?: { avc?: string; hevc?: string };
+    modules?: { avc?: string; openh264?: string; hevc?: string };
   };
 }
 

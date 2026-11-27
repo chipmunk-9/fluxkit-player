@@ -14,7 +14,7 @@ npm install fluxkit-player
 需要 **WASM 软解**（H.265 在无平台解码器的浏览器上）时再装：
 
 ```bash
-npm install @yume-chan/libde265 @yume-chan/h264bsd
+npm install @yume-chan/libde265 @yume-chan/h264bsd @enaium/openh264-kmp
 ```
 
 > 软解是可选依赖；不装也能正常播 H.264（MSE/WebCodecs）。
@@ -182,7 +182,7 @@ const player = new FluxKit('#stage', {
 - 主线程 2D canvas 绘制，截图/录制继续可用；
 - `stats.decodeWorker === true` 表示已生效；
 - Worker 初始化失败会自动回退主线程。
-H.264 软解只支持 **Baseline**；High/Main 会回退原生或报
+H.264 Baseline 用 h264bsd，Main/High 用 OpenH264；更冷门的扩展 profile 可能回退原生或报
 `SOFT_PROFILE_UNSUPPORTED`。
 
 ---

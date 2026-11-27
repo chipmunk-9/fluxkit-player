@@ -45,6 +45,7 @@
             loaders: {
               hevc: () => import('/vendor/libde265/libde265.mjs'),
               avc: () => import('/vendor/h264bsd/h264bsd.mjs'),
+              openh264: () => import('/openh264/openh264_kmp_glue.js'),
             },
           }
         : undefined;
@@ -59,6 +60,7 @@
               modules: {
                 hevc: '/vendor/libde265/libde265.mjs',
                 avc: '/vendor/h264bsd/h264bsd.mjs',
+                openh264: '/openh264/openh264_kmp_glue.js',
               },
             }
           : softDecode,

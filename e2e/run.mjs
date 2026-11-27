@@ -305,6 +305,23 @@ const scenarios = [
     probe: `(async () => { const b = await window.__player.snapshot(); return { ok: b.size > 0, shot: b.size }; })()`,
   },
   {
+    name: 'h264-high-software',
+    url: `http://127.0.0.1:${PORT}/fixtures/video-only.mp4`,
+    decoder: 'software',
+    soft: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    probe: `(async () => { const b = await window.__player.snapshot(); return { ok: b.size > 0, shot: b.size }; })()`,
+  },
+  {
+    name: 'h264-high-worker',
+    url: `http://127.0.0.1:${PORT}/fixtures/video-only.mp4`,
+    decoder: 'software',
+    soft: true,
+    worker: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    expectWorker: true,
+  },
+  {
     name: 'hevc-software-worker',
     url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
     decoder: 'software',
@@ -832,15 +849,22 @@ function startServer() {
         }
         const isFixture = path.startsWith('/fixtures/');
         const isVendor = path.startsWith('/vendor/');
+        const isOpenH264 = path.startsWith('/openh264/');
         let file;
         if (isFixture) file = normalize(join(FIXTURE_DIR, path.slice('/fixtures/'.length)));
         else if (isVendor) file = normalize(join(root, 'node_modules/@yume-chan', path.slice('/vendor/'.length)));
+        else if (isOpenH264)
+          file = normalize(
+            join(root, 'node_modules/@enaium/openh264-kmp', path.slice('/openh264/'.length)),
+          );
         else file = normalize(join(root, path));
         const allowed = isFixture
           ? file.startsWith(FIXTURE_DIR)
           : isVendor
             ? file.startsWith(normalize(join(root, 'node_modules/@yume-chan')))
-            : file.startsWith(root);
+            : isOpenH264
+              ? file.startsWith(normalize(join(root, 'node_modules/@enaium/openh264-kmp')))
+              : file.startsWith(root);
         if (!allowed) {
           res.writeHead(403).end();
           return;
@@ -1256,6 +1280,8 @@ if (
       s.name === 'hls-abr' ||
       s.name === 'hls-tracks' ||
       s.name === 'canvas-seek' ||
+      s.name === 'h264-high-software' ||
+      s.name === 'h264-high-worker' ||
       s.name === 'llhls-parts' ||
       s.name === 'hls-aes128' ||
       s.name === 'hls-aes256' ||
@@ -1277,6 +1303,8 @@ if (
         s.name !== 'hls-abr' &&
         s.name !== 'hls-tracks' &&
         s.name !== 'canvas-seek' &&
+        s.name !== 'h264-high-software' &&
+        s.name !== 'h264-high-worker' &&
         s.name !== 'llhls-parts' &&
         s.name !== 'hls-aes128' &&
         s.name !== 'hls-aes256' &&
