@@ -9,6 +9,7 @@
  */
 import { createServer } from 'node:http';
 import { createCipheriv, createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
@@ -718,12 +719,211 @@ class Cdp {
   }
 
   async evaluate(expression) {
-    const result = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
     return result.result?.value;
   }
 }
 
-async function runScenario(scenario, index) {
+const GECKO_PORT = Number(process.env.GECKO_PORT || 4445 + (process.pid % 1000));
+const SNAP_GECKODRIVER = '/snap/firefox/current/usr/lib/firefox/geckodriver';
+const SNAP_FIREFOX = '/snap/firefox/current/usr/lib/firefox/firefox';
+const GECKODRIVER = process.env.GECKODRIVER || (existsSync(SNAP_GECKODRIVER) ? SNAP_GECKODRIVER : 'geckodriver');
+const FIREFOX_BIN =
+  process.env.FIREFOX_BIN || (existsSync(SNAP_FIREFOX) ? SNAP_FIREFOX : undefined);
+
+async function startGeckodriver() {
+  const child = spawn(GECKODRIVER, [`--port=${GECKO_PORT}`], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    detached: true,
+  });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString();
+  });
+  for (let i = 0; i < 100; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${GECKO_PORT}/status`);
+      if (res.ok) return child;
+    } catch {
+      // not up yet
+    }
+    await sleep(100);
+  }
+  if (stderr && process.env.DEBUG_FIREFOX) console.error(stderr.slice(-2000));
+  throw new Error('geckodriver did not start (set GECKODRIVER to its path)');
+}
+
+function stopGeckodriver(child) {
+  if (!child) return;
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    // Snapped geckodriver builds can deny signals from the host; use a
+    // standalone release binary (GECKODRIVER=...) if that matters.
+  }
+}
+
+class FirefoxDriver {
+  constructor(sessionId) {
+    this.sessionId = sessionId;
+  }
+
+  async command(method, path, body) {
+    const res = await fetch(`http://127.0.0.1:${GECKO_PORT}/session/${this.sessionId}${path}`, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.value?.message || `WebDriver ${method} ${path} failed (${res.status})`);
+    }
+    return data.value;
+  }
+
+  async navigate(url) {
+    await this.command('POST', '/url', { url });
+  }
+
+  async evaluate(expression) {
+    const wrapped = `const done = arguments[arguments.length - 1];
+Promise.resolve((0, eval)(arguments[0])).then(
+  (value) => done(value),
+  (err) => done({ __evalError: String(err && err.stack ? err.stack : err) }),
+);`;
+    const value = await this.command('POST', '/execute/async', {
+      script: wrapped,
+      args: [expression],
+    });
+    if (value && value.__evalError) throw new Error(value.__evalError);
+    return value;
+  }
+
+  async close() {
+    try {
+      await this.command('DELETE', '');
+    } catch {
+      // session already gone
+    }
+  }
+}
+
+async function startFirefoxDriver() {
+  const prefs = {
+    'media.autoplay.default': 0,
+    'media.autoplay.blocking_policy': 0,
+    'media.autoplay.block-webaudio': false,
+    'media.autoplay.allow-extension-background-pages': true,
+    'network.http.http2.enabled': true,
+  };
+  const res = await fetch(`http://127.0.0.1:${GECKO_PORT}/session`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      capabilities: {
+        alwaysMatch: {
+          browserName: 'firefox',
+          acceptInsecureCerts: true,
+          'moz:firefoxOptions': {
+            ...(FIREFOX_BIN ? { binary: FIREFOX_BIN } : {}),
+            args: ['-headless', '--width=800', '--height=600'],
+            prefs,
+          },
+        },
+      },
+    }),
+  });
+  const data = await res.json();
+  const sessionId = data.value?.sessionId;
+  if (!res.ok || !sessionId) {
+    throw new Error(data.value?.message || 'could not create a Firefox WebDriver session');
+  }
+  const driver = new FirefoxDriver(sessionId);
+  await driver
+    .command('POST', '/timeouts', { script: 60_000, pageLoad: 60_000, implicit: 0 })
+    .catch(() => undefined);
+  return driver;
+}
+
+function scenarioUrl(scenario) {
+  return `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}${scenario.worker ? '&worker=1' : ''}${scenario.umd ? '&umd=1' : ''}`;
+}
+
+async function runWithEvaluator(scenario, evaluate) {
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < 30_000) {
+    const snapshot = await evaluate('window.__snapshot ? window.__snapshot() : null');
+    if (snapshot) {
+      last = snapshot;
+      if (scenario.expectError) {
+        if (snapshot.error) break;
+      } else {
+        if (snapshot.error) break;
+        const audioOk =
+          scenario.expectAudioPeak === undefined ||
+          (snapshot.stats.audioPeak ?? 0) >= scenario.expectAudioPeak;
+        const reconnectsOk =
+          scenario.minReconnects === undefined || (snapshot.reconnects ?? 0) >= scenario.minReconnects;
+        const ok =
+          snapshot.currentTime >= scenario.expect.minTime &&
+          snapshot.stats.frames >= scenario.expect.minFrames &&
+          (snapshot.video.width > 0 || snapshot.canvas.width > 0) &&
+          audioOk &&
+          reconnectsOk &&
+          (!scenario.expectWorker || snapshot.stats.decodeWorker === true);
+        if (ok) break;
+      }
+    }
+    await sleep(400);
+  }
+
+  let probe = null;
+  if (scenario.probe) probe = await evaluate(scenario.probe);
+
+  let ok;
+  if (scenario.expectError) {
+    ok = !!last?.error && String(last.error.message).includes(scenario.expectError);
+  } else {
+    ok =
+      !!last &&
+      !last.error &&
+      last.currentTime >= scenario.expect.minTime &&
+      last.stats.frames >= scenario.expect.minFrames &&
+      (scenario.expectAudioPeak === undefined ||
+        (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak) &&
+      (scenario.minReconnects === undefined || (last.reconnects ?? 0) >= scenario.minReconnects) &&
+      (!scenario.expectWorker || last.stats.decodeWorker === true) &&
+      (!scenario.probe || !!probe?.ok);
+  }
+
+  return {
+    name: scenario.name,
+    ok,
+    elapsedMs: Date.now() - started,
+    probe,
+    snapshot: last
+      ? {
+          currentTime: last.currentTime,
+          duration: last.duration,
+          decoder: last.decoder,
+          reconnects: last.reconnects,
+          tracks: last.tracks,
+          video: last.video,
+          canvas: last.canvas,
+          stats: last.stats,
+          error: last.error,
+        }
+      : null,
+    logs: last?.logs,
+  };
+}
+
+async function runChromeScenario(scenario, index) {
   const userDataDir = `/tmp/fluxkit-e2e-${process.pid}-${index}`;
   const chrome = spawn(
     CHROME,
@@ -738,7 +938,7 @@ async function runScenario(scenario, index) {
       '--autoplay-policy=no-user-gesture-required',
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${CDP_PORT}`,
-      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}${scenario.worker ? '&worker=1' : ''}${scenario.umd ? '&umd=1' : ''}`,
+      scenarioUrl(scenario),
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -756,81 +956,17 @@ async function runScenario(scenario, index) {
     });
     const cdp = new Cdp(ws);
     await cdp.send('Runtime.enable');
-
-    const started = Date.now();
-    let last = null;
-    while (Date.now() - started < 30_000) {
-      const snapshot = await cdp.evaluate('window.__snapshot ? window.__snapshot() : null');
-      if (snapshot) {
-        last = snapshot;
-        if (scenario.expectError) {
-          if (snapshot.error) break;
-        } else {
-          if (snapshot.error) break;
-          const audioOk =
-            scenario.expectAudioPeak === undefined ||
-            (snapshot.stats.audioPeak ?? 0) >= scenario.expectAudioPeak;
-          const reconnectsOk =
-            scenario.minReconnects === undefined || (snapshot.reconnects ?? 0) >= scenario.minReconnects;
-          const ok =
-            snapshot.currentTime >= scenario.expect.minTime &&
-            snapshot.stats.frames >= scenario.expect.minFrames &&
-            (snapshot.video.width > 0 || snapshot.canvas.width > 0) &&
-            audioOk &&
-            reconnectsOk &&
-            (!scenario.expectWorker || snapshot.stats.decodeWorker === true);
-          if (ok) break;
-        }
-      }
-      await sleep(400);
-    }
-
-    let probe = null;
-    if (scenario.probe) {
-      probe = await cdp.evaluate(scenario.probe);
-    }
-
-    let ok;
-    if (scenario.expectError) {
-      ok = !!last?.error && String(last.error.message).includes(scenario.expectError);
-    } else {
-      ok =
-        !!last &&
-        !last.error &&
-        last.currentTime >= scenario.expect.minTime &&
-        last.stats.frames >= scenario.expect.minFrames &&
-        (scenario.expectAudioPeak === undefined ||
-          (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak) &&
-        (scenario.minReconnects === undefined || (last.reconnects ?? 0) >= scenario.minReconnects) &&
-        (!scenario.expectWorker || last.stats.decodeWorker === true) &&
-        (!scenario.probe || !!probe?.ok);
-    }
-
-    return {
-      name: scenario.name,
-      ok,
-      elapsedMs: Date.now() - started,
-      probe,
-      snapshot: last
-        ? {
-            currentTime: last.currentTime,
-            duration: last.duration,
-            decoder: last.decoder,
-            reconnects: last.reconnects,
-            tracks: last.tracks,
-            video: last.video,
-            canvas: last.canvas,
-            stats: last.stats,
-            error: last.error,
-          }
-        : null,
-      logs: last?.logs,
-    };
+    return await runWithEvaluator(scenario, (expression) => cdp.evaluate(expression));
   } finally {
     chrome.kill('SIGKILL');
     if (chromeErr && process.env.DEBUG_CHROME) console.error(chromeErr.slice(-2000));
     await sleep(300);
   }
+}
+
+async function runFirefoxScenario(driver, scenario) {
+  await driver.navigate(scenarioUrl(scenario));
+  return runWithEvaluator(scenario, (expression) => driver.evaluate(expression));
 }
 
 const FLV_FIXTURE = '/tmp/fluxkit-ws-flv.flv';
@@ -884,8 +1020,12 @@ async function prepareToneFixture() {
 }
 
 const server = await startServer();
-const only = process.argv.slice(2);
+const args = process.argv.slice(2);
+const browserArg = args.find((arg) => arg.startsWith('--browser='));
+const BROWSER = browserArg ? browserArg.slice('--browser='.length) : 'chrome';
+const only = args.filter((arg) => !arg.startsWith('--'));
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
+if (BROWSER === 'firefox') selected = selected.filter((s) => s.firefox !== false);
 
 if (
   selected.some(
@@ -935,14 +1075,39 @@ if (selected.some((s) => s.name === 'g711-tone')) {
 }
 
 let failed = 0;
-for (let i = 0; i < selected.length; i++) {
-  const scenario = selected[i];
-  process.stdout.write(`\n=== ${scenario.name} (${scenario.decoder}) ===\n`);
-  const result = await runScenario(scenario, i);
-  console.log(JSON.stringify(result, null, 2));
-  if (!result.ok) failed++;
+let geckodriver = null;
+let firefoxDriver = null;
+if (BROWSER === 'firefox') {
+  geckodriver = await startGeckodriver();
+  try {
+    firefoxDriver = await startFirefoxDriver();
+    console.log(`Firefox ${firefoxDriver.sessionId}`);
+  } catch (err) {
+    stopGeckodriver(geckodriver);
+    throw err;
+  }
+}
+
+try {
+  for (let i = 0; i < selected.length; i++) {
+    const scenario = selected[i];
+    process.stdout.write(`\n=== ${scenario.name} (${scenario.decoder}) ===\n`);
+    const result =
+      BROWSER === 'firefox'
+        ? await runFirefoxScenario(firefoxDriver, scenario)
+        : await runChromeScenario(scenario, i);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ok) failed++;
+  }
+} finally {
+  if (firefoxDriver) await firefoxDriver.close();
+  stopGeckodriver(geckodriver);
 }
 
 server.close();
-console.log(failed === 0 ? '\nE2E: all scenarios passed' : `\nE2E: ${failed} scenario(s) failed`);
+console.log(
+  failed === 0
+    ? `\nE2E (${BROWSER}): all scenarios passed`
+    : `\nE2E (${BROWSER}): ${failed} scenario(s) failed`,
+);
 process.exit(failed === 0 ? 0 : 1);

@@ -29,6 +29,13 @@ E2E uses `google-chrome` by default. Override it with `CHROME_BIN`:
 CHROME_BIN=/usr/bin/chromium npm run test:e2e
 ```
 
+Firefox uses geckodriver (set `GECKODRIVER` when it is not on `PATH`):
+
+```bash
+npm run test:e2e:firefox
+GECKODRIVER=/snap/bin/geckodriver npm run test:e2e:firefox
+```
+
 ## Style
 
 - TypeScript strict mode; `noUnusedLocals` is enabled.
