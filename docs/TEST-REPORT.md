@@ -13,7 +13,7 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 132.31 kB（gzip 35.73 kB）/ UMD 104.38 kB（gzip 32.12 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 134.03 kB（gzip 36.14 kB）/ UMD 105.79 kB（gzip 32.44 kB）+ `.d.ts` |
 | 单元测试 | ✅ **34 / 34** | 9 个文件，163 ms |
 | 端到端测试 | ✅ **12 / 12** | 无头 Chrome 154，真实网络 / MSE / WebCodecs / WASM |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |

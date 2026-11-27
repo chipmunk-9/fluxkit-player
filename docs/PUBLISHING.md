@@ -86,3 +86,41 @@ npm unpublish fluxkit-player@0.1.0
 ```
 
 更推荐发布一个修复版本（`npm version patch && npm publish`），不要依赖 unpublish。
+
+## 常见问题
+
+### `npm login` 登不上 / 一直转圈
+
+本机 `~/.npmrc` 里可能是 `registry=https://registry.npmmirror.com`（只读镜像）。
+登录和发布都要显式指定官方 registry：
+
+```bash
+npm login --registry=https://registry.npmjs.org
+npm whoami --registry=https://registry.npmjs.org
+```
+
+### E403: Two-factor authentication or granular access token with bypass 2fa enabled is required
+
+npm 现在要求发布时提供 2FA 或一个带 **Bypass 2FA** 的 Granular Token，
+即使 `npm profile get` 显示 `tfa: false` 也可能触发。两种解法：
+
+1. **开 2FA**（验证器 App），然后：
+
+   ```bash
+   npm publish --otp=123456
+   ```
+
+2. **Granular Access Token**（推荐 CI/自动化）：
+
+   - npmjs.com → Access Tokens → Generate New Token → **Granular Access Token**
+   - Permissions：**Read and write**
+   - Packages：**All packages**（或只选 `fluxkit-player`）
+   - ✅ **Bypass two-factor authentication for automation**
+
+   ```bash
+   npm config set //registry.npmjs.org/:_authToken=npm_你的token
+   npm publish
+   ```
+
+> npm 已预告 Bypass 2FA token 将在 **2027 年 1 月**停用；
+> 长期方案是 2FA + OTP，或 GitHub Actions 的 Trusted Publishing（OIDC）。
