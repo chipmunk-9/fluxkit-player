@@ -60,6 +60,7 @@ await player.load('https://example.com/live/room1.flv');
 | **零依赖** | 运行时无第三方依赖，全部自研（软解模块按需加载） |
 | **容错** | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级 |
 | **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播与 VOD |
+| **内置控制条** | 播放/暂停、停止、进度、音量、截图、录制、全屏，一行配置开启 |
 | **类型** | 100% TypeScript，导出全部 demux/codec/软解工具 |
 
 ## 协议与解码矩阵
@@ -231,6 +232,7 @@ new FluxKit(target, options?)
 |---|---|---|---|
 | `decoder` | `'auto' \| 'mse' \| 'webcodecs' \| 'software' \| 'native'` | `'auto'` | 解码路径 |
 | `protocol` | `Protocol \| 'auto'` | `'auto'` | 强制协议，默认按 URL / Content-Type 探测 |
+| `controls` | `boolean \| { autoHide?, screenshot?, record?, fullscreen?, downloadName? }` | `false` | 画面内控制条 |
 | `autoplay` | `boolean` | `true` | 首帧后自动播放 |
 | `muted` | `boolean` | `true` | 静音（自动播放策略） |
 | `loop` | `boolean` | `false` | 循环 |
@@ -253,6 +255,28 @@ new FluxKit(target, options?)
 | `softDecode.loaders` | `{ avc?, hevc? }` | 内置动态导入 | 自定义 WASM 模块加载器 |
 | `softDecode.maxDecodeAhead` | `number` | `4` | 软解预解码帧数上限 |
 | `softDecode.dropLateFrames` | `boolean` | `true` | 落后时丢弃过期帧 |
+
+### 内置控制条
+
+```ts
+new FluxKit('#stage', {
+  controls: true,
+  // 或细粒度关闭：
+  // controls: { screenshot: false, record: false, autoHide: 3000 },
+});
+```
+
+控制条覆盖在画面上，包含：播放/暂停、停止、进度条、音量/静音、截图、录制、全屏。
+直播流自动显示 **LIVE** 并禁用进度拖动；播放中约 2.5s 自动隐藏，移动鼠标/触摸重新出现。
+键盘：`Space` / `K` 播放暂停，`←` / `→` 后退/前进 5s，`M` 静音，`F` 全屏。
+
+截图和录制也可以直接用 API：
+
+```ts
+const image = await player.snapshot();          // Blob (image/png)
+player.startRecording();                        // WebM
+const video = await player.stopRecording();    // Blob | null
+```
 
 软解加载器示例（推荐显式传入，打包器才能静态分析）：
 
@@ -280,11 +304,15 @@ const player = new FluxKit('#stage', {
 | `setDecoderMode(mode)` | 下次 `load()` 生效 |
 | `setNativeFallback(enabled)` | 下次 `load()` 生效 |
 | `setSoftDecode(enabled)` | 下次 `load()` 生效 |
+| `snapshot(type?, quality?)` | 当前画面截图，返回 `Blob` |
+| `startRecording(options?)` | 开始录制（MediaRecorder / WebM） |
+| `stopRecording()` | 停止录制并返回 `Blob`（无录制则 `null`） |
+| `toggleFullscreen()` | 容器全屏 / 退出全屏 |
 | `on(type, fn)` / `once` / `off` | 事件订阅 |
 
 只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
-`paused`、`volume`、`isLive`、`currentProtocol`、`decoderMode`、`stats`、
-`videoElement`、`canvasElement`、`mediaTracks`。
+`paused`、`volume`、`muted`、`isRecording`、`isLive`、`currentProtocol`、
+`decoderMode`、`stats`、`videoElement`、`canvasElement`、`mediaTracks`。
 
 ### 事件
 
@@ -401,7 +429,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
 npm run test       # 34 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
-npm run test:e2e   # 12 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test:e2e   # 13 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

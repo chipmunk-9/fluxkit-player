@@ -245,6 +245,55 @@ onBeforeUnmount(() => player?.destroy());
 
 ## 10. 播放控制与事件
 
+### 内置控制条
+
+```ts
+const player = new FluxKit('#stage', { controls: true });
+```
+
+画面内会出现控制条：
+
+- 播放 / 暂停、停止
+- 进度条（VOD 可拖动；直播显示 **LIVE** 并禁用拖动）
+- 音量 / 静音
+- **截图**（下载 PNG）
+- **录制**（下载 WebM，按钮上显示 REC 计时）
+- 全屏
+
+细粒度配置：
+
+```ts
+new FluxKit('#stage', {
+  controls: {
+    autoHide: 3000,      // 自动隐藏毫秒
+    screenshot: true,
+    record: true,
+    fullscreen: true,
+    downloadName: 'my-player',
+  },
+});
+```
+
+快捷键（容器获得焦点时）：`Space`/`K` 播放暂停，`←`/`→` ±5s，`M` 静音，`F` 全屏。
+
+> 录制使用 `MediaRecorder`，输出 WebM。音频在 **增益之后** 采集：
+> 静音状态下录到的音频是静音；需要声音请先取消静音。
+> MSE 内解码的 AAC 由 `<video>.captureStream()` 采集；
+> G.711 等 Web Audio 旁路音频会单独合并进录制流。
+
+也可以不用内置 UI，直接调：
+
+```ts
+const image = await player.snapshot();          // Blob
+player.startRecording();
+const video = await player.stopRecording();    // Blob | null
+await player.toggleFullscreen();
+```
+
+### 自定义控制
+
+下面的事件/方法与内置控制条使用的是同一套 API。
+
 ```ts
 await player.load(url, { startTime: 0 }); // startTime: 毫秒
 await player.play();

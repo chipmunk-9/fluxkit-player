@@ -27,6 +27,7 @@ software decoder** — and only then falls back to a plain `<video>`.
 | **Low latency** | ~200–500 ms fragments, live catch-up, buffer trimming |
 | **Robustness** | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail |
 | **HLS** | master playlist, alternate audio (`EXT-X-MEDIA`), byte ranges, live |
+| **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen |
 
 ## Install
 
@@ -97,6 +98,22 @@ const player = new FluxKit('#stage', {
 });
 ```
 
+## Built-in controls
+
+```ts
+const player = new FluxKit('#stage', { controls: true });
+```
+
+An overlay bar adds play/pause, stop, a VOD progress bar (LIVE badge for live),
+volume/mute, screenshot, WebM recording and fullscreen. It auto-hides while
+playing; keyboard: Space/K, arrows, M, F.
+
+```ts
+const image = await player.snapshot();          // Blob
+player.startRecording();
+const video = await player.stopRecording();    // Blob | null
+```
+
 ## API summary
 
 | Method | |
@@ -107,6 +124,9 @@ const player = new FluxKit('#stage', {
 | `stop()` / `destroy()` | Stop (reusable) / destroy |
 | `setVolume(v)` / `setMuted(b)` | Audio (also Web Audio side channel) |
 | `setDecoderMode(mode)` | Applies on the next `load()` |
+| `snapshot()` | Capture the current frame as a Blob |
+| `startRecording()` / `stopRecording()` | Record WebM (video + audio) |
+| `toggleFullscreen()` | Fullscreen the container |
 | `on/once/off` | Typed events |
 
 Options: `decoder`, `protocol`, `autoplay`, `muted`, `loop`, `volume`,
@@ -125,7 +145,7 @@ Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 12 real-Chrome E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 13 real-Chrome E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations

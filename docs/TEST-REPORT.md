@@ -1,8 +1,8 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-27
-- **被测代码**：`76ca109`（`feat: audio diagnostics (peak/state/path) and 1kHz G.711 tone e2e`）
-- **结论**：**通过**。静态检查、构建、34 个单元测试、12 个真实浏览器端到端场景全部通过；
+- **被测代码**：`9e2172a`（`feat: built-in overlay controls (play/pause/stop/progress/screenshot/recording/fullscreen)`）
+- **结论**：**通过**。静态检查、构建、34 个单元测试、13 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
 
@@ -13,10 +13,11 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 134.03 kB（gzip 36.14 kB）/ UMD 105.79 kB（gzip 32.44 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 155.07 kB（gzip 41.74 kB）/ UMD 124.34 kB（gzip 37.51 kB）+ `.d.ts` |
 | 单元测试 | ✅ **34 / 34** | 9 个文件，163 ms |
-| 端到端测试 | ✅ **12 / 12** | 无头 Chrome 154，真实网络 / MSE / WebCodecs / WASM |
+| 端到端测试 | ✅ **13 / 13** | 无头 Chrome 154，真实网络 / MSE / WebCodecs / WASM |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
+| 内置控制条 | ✅ | 控制条存在；截图 760 KB、1.2s 录制 245 KB |
 | 4K 摄像机 + G.711 | ✅ | 3840×2160 MSE 25fps；音源本身静音（峰值 0.7%） |
 | 错误路径 | ✅ | 4xx 不重试，透传服务端 JSON 原因 |
 | 已知缺口 | ⚠️ | 见第 8 节（HEVC 硬解、Safari/Firefox、AES-128 等） |
@@ -95,10 +96,10 @@ dist/types/*.d.ts
 
 ---
 
-## 5. 端到端测试（12 / 12）
+## 5. 端到端测试（13 / 13）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。总墙钟时间 **24 s**（含公网拉流与本地 fixture）。
+音频峰值」。总墙钟时间 **26 s**（含公网拉流与本地 fixture）。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
@@ -112,8 +113,9 @@ dist/types/*.d.ts
 | 8 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
 | 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 0 | 无音轨 | 1.2 s | ✅ |
 | 10 | `g711-tone` | HTTP-FLV | MSE | 640×360 | 27 | 27 | 0 | **G.711 峰值 49.2%** | 1.2 s | ✅ |
-| 11 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
-| 12 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 13 | MSE AAC | 2.4 s | ✅ |
+| 11 | `controls` | MP4 | MSE | 960×540 | 28 | 28 | 0 | MSE AAC | 2.8 s | ✅ |
+| 12 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
+| 13 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 21 | MSE AAC | 2.4 s | ✅ |
 
 \* fps/帧数取自测试停止瞬间的 1 秒统计窗口，只用于证明解码在推进，不是基准分。
 
@@ -125,7 +127,9 @@ dist/types/*.d.ts
 - 场景 9 使用 Apple 测试流拼出的单文件 fMP4（init + 2 fragment）；
 - 场景 7 验证 `EXT-X-MEDIA` 独立音轨合并播放；
 - 场景 10 的 fixture 由公开 FLV 改造：把音频 tag 替换为 8 kHz / 1 kHz A-law 正弦音，
-  断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`。
+  断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`；
+- 场景 11 通过 CDP 调用 `player.snapshot()` 与 `startRecording()/stopRecording()`：
+  控制条存在，截图 **760 KB**，1.2s 录制 **245 KB**（MediaRecorder/WebM）。
 
 ### 5.1 音频链路
 
@@ -159,6 +163,7 @@ dist/types/*.d.ts
 | AAC | ✅ | MSE 与 WebCodecs 场景 |
 | G.711 A-law / μ-law | ✅ 自动化 + 单元 | `g711-tone`（峰值 49.2%）、`g711.test.ts` |
 | 音频诊断（peak/state/path） | ✅ 自动化 | `g711-tone` 的 `audio*` 指标 |
+| 内置控制条 / 截图 / 录制 | ✅ | `controls`（截图 + 1.2s WebM 录制） |
 | 404 / 服务端错误透传 | ✅ | `error-json` |
 | 静音 / 音量（含 WebAudio 旁路） | ✅ 手工 | demo 「取消静音」 |
 | Seek | ⚠️ 未自动化 | HLS VOD 重启逻辑未纳入 E2E |
@@ -214,6 +219,7 @@ dist/types/*.d.ts
 | 8 | H.264 High profile 软解 | h264bsd 仅 Baseline | 换 OpenH264/FFmpeg WASM 后端 |
 | 9 | HLS AES-128、Dolby ac-3/ec-3 | 明确不支持 | 按需实现 |
 | 10 | MSE quota / 长时间 VOD trim | 未压测 | 大文件长时间播放 |
+| 11 | 录制音频 | MediaRecorder 输出 WebM；静音时录到静音 | 需要声音时先取消静音 |
 
 ---
 
@@ -226,7 +232,7 @@ npm ci
 npm run typecheck          # 静态类型
 npm test                   # 34 个单元测试
 npm run build              # ESM + UMD + d.ts
-npm run test:e2e           # 12 个真实 Chrome 场景
+npm run test:e2e           # 13 个真实 Chrome 场景
 ```
 
 `test:e2e` 需要 `google-chrome` 与公网（会下载公开 HLS/FLV/MP4 流和一段 720p HEVC 样本），
@@ -238,6 +244,7 @@ npm run test:e2e           # 12 个真实 Chrome 场景
 
 - 核心链路（解封装 → 时间线 → 分片 → MSE/WebCodecs/软解）全部通过真实流验证；
 - G.711 音频链路通过 1 kHz 测试音验证（峰值 49.2%），并新增 peak/state/path 诊断；
+- 内置控制条、截图、WebM 录制通过真实浏览器 API 验证；
 - H.265 在无平台解码器的环境能自动落到 libde265 软解并稳定播放；
 - HTTP-FLV / WS-FLV / MP4 / HTTP-FMP4 / HLS(TS/fMP4) 六类输入均有自动化覆盖；
 - G.711、4xx 错误透传、静音同步等近期改动验证通过；

@@ -25,7 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Robustness: Content-Type sniffing and protocol correction, 4xx fast-fail with
   server error messages, throughput/reconnect retry policy, monotonic timeline.
 - Typed event API, stats (fps/bitrate/buffer/latency/frames), `mediaTracks`.
-- 34 unit tests and 12 real-Chrome end-to-end scenarios.
+- Built-in overlay controls (`controls: true`): play/pause, stop, progress,
+  volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
+- Public `snapshot()`, `startRecording()`, `stopRecording()`,
+  `toggleFullscreen()`, `isRecording`, `muted`.
+- 34 unit tests and 13 real-Chrome end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 
