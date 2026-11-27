@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-27
-- **被测代码**：`bbc5ad8`（live 断线重连、HLS 重试、控制条/工具链）
+- **被测代码**：`8a455c6`（live 断线重连、FLV VOD 时长、HLS 重试、控制条/工具链）
 - **结论**：**通过**。静态检查、构建、34 个单元测试、14 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -15,7 +15,7 @@
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
 | 库构建 | ✅ | ESM 164.75 kB（gzip 44.16 kB）/ UMD 132.88 kB（gzip 39.80 kB）+ `.d.ts` |
 | 单元测试 | ✅ **34 / 34** | 9 个文件；逻辑模块行覆盖率 48.4% |
-| 端到端测试 | ✅ **14 / 14** | 无头 Chrome 154，31 s |
+| 端到端测试 | ✅ **14 / 14** | 无头 Chrome 154，约 30 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -102,7 +102,7 @@ dist/types/*.d.ts
 ## 5. 端到端测试（14 / 14）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。总墙钟时间 **31 s**（含公网拉流、本地 fixture 和一次断线重连）。
+音频峰值」。总墙钟时间 **约 30 s**（含公网拉流、本地 fixture 和一次断线重连）。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
@@ -137,7 +137,9 @@ dist/types/*.d.ts
   `setPlaybackRate(1.5)`：控制条存在，截图 **758 KB**，1.2s 录制 **248 KB**，
   倍速读回 1.5；
 - 场景 12 用本地 flaky FLV server 在第 700 KB 处强制断连（无 Content-Length），
-  客户端按 1 s 指数退避重连，`reconnects = 1`，恢复播放。
+  客户端按 1 s 指数退避重连，`reconnects = 1`，恢复播放；
+- HTTP-FLV VOD 的 `duration` 现在来自 `onMetaData`（测试 fixture 为 90.12s），
+  有限 `Content-Length` 会被判定为点播，不会循环重连。
 
 ### 5.1 覆盖率（单元测试）
 
