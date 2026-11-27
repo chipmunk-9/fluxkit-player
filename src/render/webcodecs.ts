@@ -88,6 +88,15 @@ export class WebCodecsRenderer implements Renderer {
     return this.canvas;
   }
 
+  captureStream(): MediaStream | null {
+    const canvas = this.canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream };
+    return typeof canvas.captureStream === 'function' ? canvas.captureStream(30) : null;
+  }
+
+  captureAudioStream(): MediaStream | null {
+    return this.audio.captureStream();
+  }
+
   async attach(tracks: Track[]): Promise<void> {
     const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video && !this.videoDecoder) await this.configureVideo(video);

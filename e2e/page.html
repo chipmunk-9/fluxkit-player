@@ -24,6 +24,7 @@
       const url = params.get('url');
       const decoder = params.get('decoder') ?? 'auto';
       const withSoft = params.get('soft') === '1';
+      const withControls = params.get('controls') === '1';
 
       const softDecode = withSoft
         ? {
@@ -36,6 +37,7 @@
 
       const player = new FluxKit('#stage', {
         decoder,
+        controls: withControls,
         softDecode,
         autoplay: true,
         muted: true,
@@ -43,6 +45,7 @@
         segmentDuration: 300,
       });
 
+      window.__player = player;
       window.__logs = [];
       window.__error = null;
       window.__player = player;

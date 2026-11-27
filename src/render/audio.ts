@@ -28,6 +28,7 @@ export class AudioOutput {
   private manualLaw: G711Law | null = null;
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
+  private destination: MediaStreamAudioDestinationNode | null = null;
   private anchorMedia = 0;
   private anchorCtx = 0;
   private anchored = false;
@@ -62,6 +63,17 @@ export class AudioOutput {
 
   get volumeLevel(): number {
     return this.gain?.gain.value ?? this.volume;
+  }
+
+  /** Audio-only MediaStream for MediaRecorder (post-gain). */
+  captureStream(): MediaStream | null {
+    const ctx = this.ensureAudioContext();
+    if (!ctx || !this.gain) return null;
+    if (!this.destination) {
+      this.destination = ctx.createMediaStreamDestination();
+      this.gain.connect(this.destination);
+    }
+    return this.destination.stream;
   }
 
   configure(track: AudioTrack): void {
@@ -292,5 +304,6 @@ export class AudioOutput {
       this.ctx = null;
     }
     this.gain = null;
+    this.destination = null;
   }
 }

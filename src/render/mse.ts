@@ -297,6 +297,20 @@ export class MseRenderer implements Renderer {
   }
 
   /** Seconds buffered ahead of the playhead. */
+  captureStream(): MediaStream | null {
+    const video = this.video as HTMLVideoElement & {
+      captureStream?: () => MediaStream;
+      mozCaptureStream?: () => MediaStream;
+    };
+    if (typeof video.captureStream === 'function') return video.captureStream();
+    if (typeof video.mozCaptureStream === 'function') return video.mozCaptureStream();
+    return null;
+  }
+
+  captureAudioStream(): MediaStream | null {
+    return this.fallbackAudio?.captureStream() ?? null;
+  }
+
   get bufferAhead(): number {
     try {
       const b = this.video.buffered;

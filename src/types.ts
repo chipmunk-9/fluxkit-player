@@ -120,6 +120,10 @@ export interface Renderer {
   resumeAudio?(): Promise<void> | void;
   setVolume?(volume: number): void;
   setPaused?(paused: boolean): void;
+  /** Video stream for MediaRecorder (canvas or <video>). */
+  captureStream?(): MediaStream | null;
+  /** Separate Web Audio stream (G.711 side channel / WebCodecs). */
+  captureAudioStream?(): MediaStream | null;
   readonly stats: RendererStats;
 }
 
@@ -200,6 +204,19 @@ export interface FluxKitOptions {
   decoder?: DecoderMode;
   /** Force a protocol instead of sniffing the URL. */
   protocol?: Protocol | 'auto';
+  /**
+   * Built-in overlay control bar (play/pause, stop, progress, volume,
+   * screenshot, recording, fullscreen). Default false.
+   */
+  controls?: boolean | {
+    /** Auto-hide delay in ms. Default 2500. */
+    autoHide?: number;
+    screenshot?: boolean;
+    record?: boolean;
+    fullscreen?: boolean;
+    /** Prefix for downloaded files. Default 'fluxkit'. */
+    downloadName?: string;
+  };
   /** Autoplay after the first frames arrive. */
   autoplay?: boolean;
   /** Start muted (required for most autoplay policies). */

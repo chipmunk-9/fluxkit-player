@@ -316,3 +316,8 @@ select:focus {
 .logs pre .warn {
   color: #ffcc66;
 }
+
+.controls .hint {
+  color: var(--muted);
+  font-size: 12px;
+}

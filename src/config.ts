@@ -1,6 +1,14 @@
 import type { FluxKitOptions, LogLevel } from './types';
 
-export interface ResolvedOptions extends Required<Omit<FluxKitOptions, 'logger' | 'hls' | 'webcodecs' | 'headers' | 'retry' | 'softDecode'>> {
+export interface ResolvedOptions extends Required<Omit<FluxKitOptions, 'logger' | 'hls' | 'webcodecs' | 'headers' | 'retry' | 'softDecode' | 'controls'>> {
+  controls: {
+    enabled: boolean;
+    autoHide: number;
+    screenshot: boolean;
+    record: boolean;
+    fullscreen: boolean;
+    downloadName: string;
+  };
   logger?: FluxKitOptions['logger'];
   headers: Record<string, string>;
   retry: { maxRetries: number; delay: number; maxDelay: number };
@@ -61,6 +69,14 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
     webcodecs: {
       fit: options.webcodecs?.fit ?? 'contain',
       audioBuffer: options.webcodecs?.audioBuffer ?? 0.15,
+    },
+    controls: {
+      enabled: typeof options.controls === 'object' ? true : !!options.controls,
+      autoHide: (typeof options.controls === 'object' ? options.controls.autoHide : undefined) ?? 2500,
+      screenshot: (typeof options.controls === 'object' ? options.controls.screenshot : undefined) ?? true,
+      record: (typeof options.controls === 'object' ? options.controls.record : undefined) ?? true,
+      fullscreen: (typeof options.controls === 'object' ? options.controls.fullscreen : undefined) ?? true,
+      downloadName: (typeof options.controls === 'object' ? options.controls.downloadName : undefined) ?? 'fluxkit',
     },
     softDecode: {
       enabled: options.softDecode?.enabled ?? true,

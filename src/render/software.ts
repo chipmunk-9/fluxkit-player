@@ -138,6 +138,15 @@ export class SoftwareRenderer implements Renderer {
     return this.decoder?.name ?? 'none';
   }
 
+  captureStream(): MediaStream | null {
+    const canvas = this.canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream };
+    return typeof canvas.captureStream === 'function' ? canvas.captureStream(30) : null;
+  }
+
+  captureAudioStream(): MediaStream | null {
+    return this.audio.captureStream();
+  }
+
   async attach(tracks: Track[]): Promise<void> {
     const video = tracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video && !this.decoder) {
@@ -284,7 +293,7 @@ export class SoftwareRenderer implements Renderer {
         antialias: false,
         depth: false,
         stencil: false,
-        preserveDrawingBuffer: false,
+        preserveDrawingBuffer: true,
         desynchronized: true,
       }) as WebGLRenderingContext | null;
       if (!gl) {

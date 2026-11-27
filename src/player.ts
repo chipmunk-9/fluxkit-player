@@ -33,6 +33,7 @@ import type { MediaSourceLike } from './types';
 import { MseRenderer } from './render/mse';
 import { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
 import { SoftwareRenderer } from './render/software';
+import { ControlBar } from './ui/controls';
 import { mimeTypeFor } from './remux/fmp4';
 
 export const VERSION = '0.1.0';
@@ -154,6 +155,10 @@ export class FluxKit {
   private audioOnlyTimer = 0;
   private wcPaused = false;
   private sourcePaused = false;
+  private controlsUI: ControlBar | null = null;
+  private recorder: MediaRecorder | null = null;
+  private recordedChunks: Blob[] = [];
+  private recordingDone: Deferred<Blob | null> | null = null;
 
   constructor(target: HTMLElement | string, options: FluxKitOptions = {}) {
     this.options = resolveOptions(options);
@@ -177,6 +182,10 @@ export class FluxKit {
     });
 
     this.bindVideoEvents();
+
+    if (this.options.controls.enabled) {
+      this.controlsUI = new ControlBar(this, this.stage.container, this.options.controls);
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -254,6 +263,14 @@ export class FluxKit {
 
   get volume(): number {
     return this.video.volume;
+  }
+
+  get muted(): boolean {
+    return this.video.muted;
+  }
+
+  get isRecording(): boolean {
+    return this.recorder !== null;
   }
 
   setVolume(volume: number): void {
@@ -368,6 +385,128 @@ export class FluxKit {
     }
   }
 
+  /** Capture the current frame as an image Blob. */
+  async snapshot(type = 'image/png', quality = 0.95): Promise<Blob> {
+    const renderer = this.renderer;
+    if (renderer && (renderer.mode === 'webcodecs' || renderer.mode === 'software')) {
+      if (this.canvas.width < 2 || this.canvas.height < 2) {
+        throw new FluxKitError('SNAPSHOT_NOT_READY', 'no frame has been rendered yet');
+      }
+      return canvasToBlob(this.canvas, type, quality);
+    }
+
+    const video = this.video;
+    if (!video.videoWidth || !video.videoHeight) {
+      throw new FluxKitError('SNAPSHOT_NOT_READY', 'no frame has been rendered yet');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new FluxKitError('SNAPSHOT_FAILED', '2d canvas is not available');
+    try {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    } catch (err) {
+      throw new FluxKitError('SNAPSHOT_BLOCKED', 'the video is tainted by a cross-origin source', err);
+    }
+    return canvasToBlob(canvas, type, quality);
+  }
+
+  /** Start recording the current stream to WebM (video + audio when available). */
+  startRecording(options: { mimeType?: string; videoBitsPerSecond?: number } = {}): void {
+    if (this.recorder) return;
+    if (typeof MediaRecorder === 'undefined') {
+      throw new FluxKitError('RECORD_UNSUPPORTED', 'MediaRecorder is not available');
+    }
+    const stream = this.buildRecordingStream();
+    if (!stream) throw new FluxKitError('RECORD_UNSUPPORTED', 'no capturable video/audio stream');
+
+    const mimeType = options.mimeType ?? pickRecordingMime();
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        ...(options.videoBitsPerSecond ? { videoBitsPerSecond: options.videoBitsPerSecond } : {}),
+      });
+    } catch (err) {
+      throw new FluxKitError('RECORD_UNSUPPORTED', 'MediaRecorder rejected the stream', err);
+    }
+
+    this.recordedChunks = [];
+    const done = deferred<Blob | null>();
+    this.recordingDone = done;
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) this.recordedChunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(this.recordedChunks, { type: recorder.mimeType || mimeType || 'video/webm' });
+      this.recordedChunks = [];
+      this.recorder = null;
+      done.resolve(blob);
+    };
+    recorder.onerror = () => {
+      this.recorder = null;
+      done.resolve(null);
+    };
+    recorder.start(1000);
+    this.recorder = recorder;
+  }
+
+  async stopRecording(): Promise<Blob | null> {
+    const recorder = this.recorder;
+    if (!recorder) return null;
+    const done = this.recordingDone;
+    try {
+      recorder.stop();
+    } catch {
+      this.recorder = null;
+      return null;
+    }
+    return done ? done.promise : null;
+  }
+
+  private buildRecordingStream(): MediaStream | null {
+    const renderer = this.renderer;
+    const streams: MediaStream[] = [];
+
+    const videoStream = renderer?.captureStream?.();
+    if (videoStream) streams.push(videoStream);
+    else if (this.nativeMode) {
+      const video = this.video as HTMLVideoElement & {
+        captureStream?: () => MediaStream;
+        mozCaptureStream?: () => MediaStream;
+      };
+      const captured = video.captureStream?.() ?? video.mozCaptureStream?.();
+      if (captured) streams.push(captured);
+    }
+
+    const audioStream = renderer?.captureAudioStream?.();
+    if (audioStream) streams.push(audioStream);
+
+    const tracks: MediaStreamTrack[] = [];
+    let hasAudio = false;
+    for (const stream of streams) {
+      for (const track of stream.getTracks()) {
+        if (track.kind === 'audio') {
+          if (hasAudio) continue;
+          hasAudio = true;
+        }
+        tracks.push(track);
+      }
+    }
+    return tracks.length > 0 ? new MediaStream(tracks) : null;
+  }
+
+  async toggleFullscreen(): Promise<void> {
+    const element = this.stage.container;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await element.requestFullscreen?.();
+    } catch (err) {
+      this.emitter.emit('error', new FluxKitError('FULLSCREEN_FAILED', 'fullscreen request failed', err));
+    }
+  }
+
   async seek(ms: number): Promise<void> {
     if (!Number.isFinite(ms) || ms < 0) return;
 
@@ -409,6 +548,8 @@ export class FluxKit {
     if (this.destroyed) return;
     this.destroyed = true;
     this.stopInternal();
+    this.controlsUI?.destroy();
+    this.controlsUI = null;
     this.emitter.removeAll();
     for (const el of this.stage.created) el.remove();
   }
@@ -983,6 +1124,14 @@ export class FluxKit {
   }
 
   private stopPipeline(): void {
+    if (this.recorder) {
+      try {
+        this.recorder.stop();
+      } catch {
+        // ignore
+      }
+      this.recorder = null;
+    }
     this.sourcePaused = false;
     this.source?.stop();
     this.source = null;
@@ -1008,6 +1157,34 @@ export class FluxKit {
     this.stopPipeline();
     this.segmenter.flush();
   }
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    try {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new FluxKitError('SNAPSHOT_FAILED', 'canvas.toBlob returned null'))),
+        type,
+        quality,
+      );
+    } catch (err) {
+      reject(new FluxKitError('SNAPSHOT_FAILED', 'could not export the canvas', err));
+    }
+  });
+}
+
+function pickRecordingMime(): string {
+  const candidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+  ];
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return 'video/webm';
+  }
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? '';
 }
 
 export default FluxKit;

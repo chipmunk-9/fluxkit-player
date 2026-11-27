@@ -154,6 +154,27 @@ const scenarios = [
     expectAudioPeak: 0.1,
   },
   {
+    name: 'controls',
+    url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    decoder: 'mse',
+    controls: true,
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      const hasBar = !!document.querySelector('.fk-controls');
+      const shot = await p.snapshot();
+      p.startRecording();
+      await new Promise((r) => setTimeout(r, 1200));
+      const rec = await p.stopRecording();
+      return {
+        ok: hasBar && shot.size > 0 && !!rec && rec.size > 0,
+        hasBar,
+        shot: shot.size,
+        rec: rec ? rec.size : 0,
+      };
+    })()`,
+  },
+  {
     name: 'error-json',
     url: `http://127.0.0.1:${PORT}/fixtures/error.json`,
     decoder: 'auto',
@@ -323,7 +344,7 @@ async function runScenario(scenario, index) {
       '--autoplay-policy=no-user-gesture-required',
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${CDP_PORT}`,
-      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}`,
+      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}`,
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -366,6 +387,11 @@ async function runScenario(scenario, index) {
       await sleep(400);
     }
 
+    let probe = null;
+    if (scenario.probe) {
+      probe = await cdp.evaluate(scenario.probe);
+    }
+
     let ok;
     if (scenario.expectError) {
       ok = !!last?.error && String(last.error.message).includes(scenario.expectError);
@@ -376,13 +402,15 @@ async function runScenario(scenario, index) {
         last.currentTime >= scenario.expect.minTime &&
         last.stats.frames >= scenario.expect.minFrames &&
         (scenario.expectAudioPeak === undefined ||
-          (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak);
+          (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak) &&
+        (!scenario.probe || !!probe?.ok);
     }
 
     return {
       name: scenario.name,
       ok,
       elapsedMs: Date.now() - started,
+      probe,
       snapshot: last
         ? {
             currentTime: last.currentTime,
