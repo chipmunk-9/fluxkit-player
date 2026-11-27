@@ -147,6 +147,13 @@ const scenarios = [
     expect: { minTime: 1.0, minFrames: 3 },
   },
   {
+    name: 'g711-tone',
+    url: `http://127.0.0.1:${PORT}/fixtures/g711-tone.flv`,
+    decoder: 'mse',
+    expect: { minTime: 1.0, minFrames: 3 },
+    expectAudioPeak: 0.1,
+  },
+  {
     name: 'error-json',
     url: `http://127.0.0.1:${PORT}/fixtures/error.json`,
     decoder: 'auto',
@@ -345,10 +352,14 @@ async function runScenario(scenario, index) {
           if (snapshot.error) break;
         } else {
           if (snapshot.error) break;
+          const audioOk =
+            scenario.expectAudioPeak === undefined ||
+            (snapshot.stats.audioPeak ?? 0) >= scenario.expectAudioPeak;
           const ok =
             snapshot.currentTime >= scenario.expect.minTime &&
             snapshot.stats.frames >= scenario.expect.minFrames &&
-            (snapshot.video.width > 0 || snapshot.canvas.width > 0);
+            (snapshot.video.width > 0 || snapshot.canvas.width > 0) &&
+            audioOk;
           if (ok) break;
         }
       }
@@ -363,7 +374,9 @@ async function runScenario(scenario, index) {
         !!last &&
         !last.error &&
         last.currentTime >= scenario.expect.minTime &&
-        last.stats.frames >= scenario.expect.minFrames;
+        last.stats.frames >= scenario.expect.minFrames &&
+        (scenario.expectAudioPeak === undefined ||
+          (last.stats.audioPeak ?? 0) >= scenario.expectAudioPeak);
     }
 
     return {
@@ -404,6 +417,42 @@ async function prepareFlvFixture() {
   }
 }
 
+/** G.711 A-law encoder (same table family as the runtime decoder). */
+function alawEncode(sample) {
+  let pcm = sample;
+  let sign = (pcm >> 8) & 0x80;
+  if (sign) pcm = -pcm;
+  if (pcm > 32635) pcm = 32635;
+  let exponent = 7;
+  for (let mask = 0x4000; (pcm & mask) === 0 && exponent > 0; exponent--, mask >>= 1);
+  const mantissa = (pcm >> (exponent + 3)) & 0x0f;
+  return (sign | (exponent << 4) | mantissa) ^ 0x55;
+}
+
+/** Turn the AAC audio of the FLV fixture into a 1 kHz G.711 A-law tone. */
+async function prepareToneFixture() {
+  await prepareFlvFixture();
+  const data = new Uint8Array(await readFile(FLV_FIXTURE));
+  let offset = 13;
+  while (offset + 15 <= data.length) {
+    const type = data[offset];
+    const size = (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
+    const timestamp =
+      ((data[offset + 4] << 16) | (data[offset + 5] << 8) | data[offset + 6] | (data[offset + 7] << 24)) >>> 0;
+    if (offset + 11 + size + 4 > data.length) break;
+    if (type === 8 && size >= 1) {
+      data[offset + 11] = 0x72; // G.711 A-law, 8 kHz, 16-bit, mono
+      const start = Math.round(timestamp * 8);
+      for (let i = 0; i < size - 1; i++) {
+        const t = (start + i) / 8000;
+        data[offset + 12 + i] = alawEncode(Math.round(Math.sin(2 * Math.PI * 1000 * t) * 16000));
+      }
+    }
+    offset += 11 + size + 4;
+  }
+  await writeFile(join(FIXTURE_DIR, 'g711-tone.flv'), data);
+}
+
 const server = await startServer();
 const only = process.argv.slice(2);
 let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
@@ -417,12 +466,21 @@ if (selected.some((s) => s.name === 'hls-fmp4' || s.name.startsWith('hevc-'))) {
   }
 }
 
-if (selected.some((s) => s.name === 'ws-flv')) {
+if (selected.some((s) => s.name === 'ws-flv' || s.name === 'g711-tone')) {
   try {
     await prepareFlvFixture();
   } catch (err) {
-    console.warn(`skipping ws-flv: could not build the fixture (${err.message})`);
-    selected = selected.filter((s) => s.name !== 'ws-flv');
+    console.warn(`skipping flv scenarios: could not build the fixture (${err.message})`);
+    selected = selected.filter((s) => s.name !== 'ws-flv' && s.name !== 'g711-tone');
+  }
+}
+
+if (selected.some((s) => s.name === 'g711-tone')) {
+  try {
+    await prepareToneFixture();
+  } catch (err) {
+    console.warn(`skipping g711-tone: could not build the fixture (${err.message})`);
+    selected = selected.filter((s) => s.name !== 'g711-tone');
   }
 }
 

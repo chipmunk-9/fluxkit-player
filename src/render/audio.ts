@@ -37,12 +37,31 @@ export class AudioOutput {
 
   decodedFrames = 0;
 
+  private peakValue = 0;
+  private peakAt = 0;
+
   constructor(private readonly options: AudioOutputOptions) {
     this.volume = options.volume;
   }
 
   get configured(): boolean {
     return this.decoder !== null || this.manualLaw !== null;
+  }
+
+  /** Peak absolute sample over the last second, 0..1. */
+  get peak(): number {
+    if (this.peakValue === 0) return 0;
+    // Hold the last peak for a few seconds: VOD audio can be decoded in a
+    // burst and then be quiet while the video keeps playing.
+    return performance.now() - this.peakAt > 3000 ? 0 : this.peakValue;
+  }
+
+  get state(): string {
+    return this.ctx?.state ?? 'none';
+  }
+
+  get volumeLevel(): number {
+    return this.gain?.gain.value ?? this.volume;
   }
 
   configure(track: AudioTrack): void {
@@ -106,15 +125,34 @@ export class AudioOutput {
   }
 
   private writeManual(samples: Sample[], law: G711Law): void {
-    const ctx = this.ensureAudioContext();
     const track = this.track;
-    if (!ctx || !track) return;
-    if (ctx.state !== 'running') return;
+    if (!track) return;
+    this.ensureAudioContext();
     for (const sample of samples) {
       if (sample.data.length === 0) continue;
       const plane = decodeG711Float(sample.data, law);
+      // Measure even while suspended: this makes "source is silent" visible.
+      this.updatePeak([plane]);
       this.schedule([plane], track.sampleRate, sample.pts / track.timescale);
       this.decodedFrames++;
+    }
+  }
+
+  private updatePeak(planes: Float32Array[]): void {
+    let instant = 0;
+    for (const plane of planes) {
+      // Full scan: a stride can alias with pure tones (e.g. 1 kHz @ 8 kHz).
+      for (let i = 0; i < plane.length; i++) {
+        const value = Math.abs(plane[i]);
+        if (value > instant) instant = value;
+      }
+    }
+    const now = performance.now();
+    if (now - this.peakAt > 1000) {
+      this.peakValue = instant;
+      this.peakAt = now;
+    } else if (instant > this.peakValue) {
+      this.peakValue = instant;
     }
   }
 
@@ -141,16 +179,6 @@ export class AudioOutput {
   }
 
   private onData(data: any): void {
-    const ctx = this.ensureAudioContext();
-    if (!ctx || !this.gain || ctx.state !== 'running') {
-      try {
-        data.close();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-
     try {
       const channels = data.numberOfChannels as number;
       const frames = data.numberOfFrames as number;
@@ -164,6 +192,11 @@ export class AudioOutput {
         }
         planes.push(plane);
       }
+      this.updatePeak(planes);
+
+      const ctx = this.ensureAudioContext();
+      if (!ctx || !this.gain || ctx.state !== 'running') return;
+
       this.schedule(planes, data.sampleRate as number, data.timestamp / 1e6);
       this.decodedFrames++;
     } finally {
@@ -177,7 +210,7 @@ export class AudioOutput {
 
   private schedule(planes: Float32Array[], sampleRate: number, pts: number): void {
     const ctx = this.ensureAudioContext();
-    if (!ctx || !this.gain) return;
+    if (!ctx || !this.gain || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
     let startAt: number;

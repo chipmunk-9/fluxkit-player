@@ -61,6 +61,7 @@ export {
   parseAdts,
 } from './codec/aac';
 export { parseAvcC, parseHvcC } from './codec/config';
+export { decodeG711, decodeG711Float, type G711Law } from './codec/g711';
 
 export { HttpStream, fetchText, fetchBytes } from './io/http';
 export { WsTransport, WsStream } from './io/websocket';

@@ -125,7 +125,7 @@ Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 11 real-Chrome E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 12 real-Chrome E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations

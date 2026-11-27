@@ -31,6 +31,7 @@ export class MseRenderer implements Renderer {
   private readonly trackList = new Map<number, Track>();
   private readonly fallbackTracks = new Set<number>();
   private fallbackAudio: AudioOutput | null = null;
+  private hasMseAudio = false;
   private endPending = false;
   private destroyed = false;
 
@@ -45,6 +46,10 @@ export class MseRenderer implements Renderer {
       decodedVideoFrames: quality?.totalVideoFrames ?? 0,
       droppedVideoFrames: quality?.droppedVideoFrames ?? 0,
       decodedAudioFrames: this.fallbackAudio?.decodedFrames ?? 0,
+      audioPeak: this.fallbackAudio?.peak ?? 0,
+      audioState: this.fallbackAudio?.state ?? 'none',
+      audioVolume: this.fallbackAudio?.volumeLevel ?? (this.video.muted ? 0 : this.video.volume),
+      audioPath: this.fallbackAudio ? 'webaudio' : this.hasMseAudio ? 'mse' : 'none',
     };
   }
 
@@ -128,6 +133,7 @@ export class MseRenderer implements Renderer {
         `MediaSource does not support ${mime}. Try decoder: 'webcodecs'.`,
       );
     }
+    if (track.kind === 'audio') this.hasMseAudio = true;
     const sb = ms.addSourceBuffer(mime);
     sb.mode = 'segments';
     this.buffers.set(track.id, sb);

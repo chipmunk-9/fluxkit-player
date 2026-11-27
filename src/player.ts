@@ -47,6 +47,10 @@ const EMPTY_STATS: PlayerStats = {
   decodedVideoFrames: 0,
   droppedVideoFrames: 0,
   decodedAudioFrames: 0,
+  audioPeak: 0,
+  audioState: 'none',
+  audioVolume: 1,
+  audioPath: 'none',
   bufferAhead: 0,
   latency: 0,
   live: false,
@@ -836,6 +840,10 @@ export class FluxKit {
       decodedVideoFrames: 0,
       droppedVideoFrames: 0,
       decodedAudioFrames: 0,
+      audioPeak: 0,
+      audioState: 'none',
+      audioVolume: 0,
+      audioPath: 'none',
     };
 
     const dt = Math.max(0.001, (now - this.lastFpsAt) / 1000);
@@ -871,6 +879,10 @@ export class FluxKit {
       decodedVideoFrames: rendererStats.decodedVideoFrames,
       droppedVideoFrames: rendererStats.droppedVideoFrames,
       decodedAudioFrames: rendererStats.decodedAudioFrames,
+      audioPeak: rendererStats.audioPeak,
+      audioState: rendererStats.audioState,
+      audioVolume: rendererStats.audioVolume,
+      audioPath: rendererStats.audioPath,
       bufferAhead,
       latency: this.live ? bufferAhead : 0,
       live: this.live,

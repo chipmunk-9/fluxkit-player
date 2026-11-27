@@ -75,6 +75,11 @@
             kbps: s.kbps,
             frames: s.decodedVideoFrames,
             dropped: s.droppedVideoFrames,
+            audioFrames: s.decodedAudioFrames,
+            audioPeak: s.audioPeak,
+            audioState: s.audioState,
+            audioVolume: s.audioVolume,
+            audioPath: s.audioPath,
             bufferAhead: Math.round(s.bufferAhead * 100) / 100,
           },
           video: {

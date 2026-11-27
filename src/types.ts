@@ -98,6 +98,14 @@ export interface RendererStats {
   decodedVideoFrames: number;
   droppedVideoFrames: number;
   decodedAudioFrames: number;
+  /** Peak absolute sample of the last ~1s, 0..1 (Web Audio paths only). */
+  audioPeak: number;
+  /** AudioContext state: 'running' | 'suspended' | 'closed' | 'none'. */
+  audioState: string;
+  /** Effective Web Audio gain, 0..1. */
+  audioVolume: number;
+  /** Where audio is decoded: MSE SourceBuffer, Web Audio, or none. */
+  audioPath: 'mse' | 'webaudio' | 'none';
 }
 
 export interface Renderer {
@@ -135,6 +143,11 @@ export interface PlayerStats {
   decodedVideoFrames: number;
   droppedVideoFrames: number;
   decodedAudioFrames: number;
+  /** Peak audio sample in the last second (0..1). 0 = silence. */
+  audioPeak: number;
+  audioState: string;
+  audioVolume: number;
+  audioPath: 'mse' | 'webaudio' | 'none';
   /** Seconds of media buffered ahead of the playhead. */
   bufferAhead: number;
   /** Live latency estimate in seconds (buffer end - currentTime). */

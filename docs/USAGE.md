@@ -290,6 +290,36 @@ button.onclick = async () => {
 };
 ```
 
+### 没声音时先看 `stats`（重要）
+
+```ts
+player.on('stats', (s) => {
+  console.log({
+    codec: s.audioCodec,      // 'AAC' / 'G.711 A-law'
+    frames: s.decodedAudioFrames,
+    peak: s.audioPeak,        // 最近 1 秒最大幅度 0..1
+    state: s.audioState,      // 'running' / 'suspended' / 'none'
+    gain: s.audioVolume,      // 0..1
+    path: s.audioPath,        // 'mse' / 'webaudio' / 'none'
+  });
+});
+```
+
+判断顺序：
+
+| 现象 | 结论 |
+|---|---|
+| `audioPeak < 0.01` | **音源本身是静音**（摄像机麦克风没开/无输入），播放器没问题 |
+| `audioState === 'suspended'` | 浏览器还没允许音频，需要在**用户点击回调**里 `setMuted(false)` / `play()` |
+| `audioVolume === 0` | 被静音了（`muted: true` 或音量为 0） |
+| `audioPath === 'mse'` | AAC 由 MSE 解码，`audioFrames` / `audioPeak` 为 0 是正常的 |
+
+> `audioPeak` 只统计 **Web Audio 解码**的音频（G.711，以及 WebCodecs/软解路径的 AAC）；
+> MSE 内解码的 AAC 无法取到 PCM 峰值。
+
+FluxKit 的测试里有 1 kHz G.711 测试音场景（`g711-tone`），
+峰值约 **49%**，证明解码和调度链路正常。
+
 ---
 
 ## 12. 常见问题

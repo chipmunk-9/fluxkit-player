@@ -78,6 +78,20 @@ function renderStats(stats: PlayerStats): void {
   $('#s-bytes').textContent = formatBytes(stats.bytesReceived);
   $('#s-dropped').textContent = String(stats.droppedVideoFrames);
   $('#s-aframes').textContent = String(stats.decodedAudioFrames);
+  const peak = stats.audioPeak * 100;
+  $('#s-apeak').textContent =
+    stats.decodedAudioFrames > 0 ? `${peak.toFixed(1)}%${peak < 1 ? '（静音源？）' : ''}` : '—';
+  $('#s-astate').textContent =
+    stats.audioPath === 'mse'
+      ? 'MSE 内解码'
+      : `${stats.audioState} · ${Math.round(stats.audioVolume * 100)}%`;
+  $('#s-astate').title = stats.audioState === 'suspended' ? '需要用户手势才能播放音频' : '';
+  $('#s-apath').textContent =
+    stats.audioPath === 'mse'
+      ? 'MSE（浏览器解码）'
+      : stats.audioPath === 'webaudio'
+        ? 'Web Audio'
+        : '—';
 }
 
 player.on('log', ({ level, message }) => appendLog(level, message));

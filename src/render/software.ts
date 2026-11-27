@@ -110,6 +110,10 @@ export class SoftwareRenderer implements Renderer {
       decodedVideoFrames: this.decoded,
       droppedVideoFrames: this.dropped,
       decodedAudioFrames: this.audio.decodedFrames,
+      audioPeak: this.audio.peak,
+      audioState: this.audio.state,
+      audioVolume: this.audio.volumeLevel,
+      audioPath: this.audio.configured ? 'webaudio' : 'none',
     };
   }
 

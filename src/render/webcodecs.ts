@@ -64,6 +64,10 @@ export class WebCodecsRenderer implements Renderer {
       decodedVideoFrames: this.decodedVideo,
       droppedVideoFrames: this.droppedVideo,
       decodedAudioFrames: this.audio.decodedFrames,
+      audioPeak: this.audio.peak,
+      audioState: this.audio.state,
+      audioVolume: this.audio.volumeLevel,
+      audioPath: this.audio.configured ? 'webaudio' : 'none',
     };
   }
 
