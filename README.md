@@ -16,7 +16,7 @@
 
 - 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
-- Chrome 154 / Firefox 158 真实浏览器矩阵，各 22 个 E2E 场景
+- Chrome 154 / Firefox 158 真实浏览器矩阵，各 23 个 E2E 场景
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
 ---
@@ -348,6 +348,8 @@ const player = new FluxKit('#stage', {
 | `seekToLive()`                         | 直播回到最新（MSE 缓冲或重新拉流）              |
 | `setPlaybackRate(rate)`                | 倍速（MSE / 原生路径）                          |
 | `setQuality(bandwidth \| 'auto')`      | HLS 手动选码率 / 恢复自动 ABR                   |
+| `selectAudioTrack(id)`                 | 切换 HLS 独立音轨（当前时间重启 source）        |
+| `selectSubtitleTrack(id \| null)`      | 开启/关闭 HLS WebVTT 字幕                       |
 | `togglePictureInPicture()`             | 画中画（MSE / 原生路径）                        |
 | `snapshot(type?, quality?)`            | 当前画面截图，返回 `Blob`                       |
 | `startRecording(options?)`             | 开始录制（MediaRecorder / WebM）                |
@@ -355,7 +357,7 @@ const player = new FluxKit('#stage', {
 | `toggleFullscreen()`                   | 容器全屏 / 退出全屏                             |
 | `on(type, fn)` / `once` / `off`        | 事件订阅                                        |
 
-只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
+只读属性：`audioTracks`、`subtitleTracks`、`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
 `paused`、`volume`、`muted`、`isRecording`、`isStopped`、`isLoading`、
 `playbackRate`、`isLive`、`currentProtocol`、`decoderMode`、`stats`、
 `videoElement`、`canvasElement`、`mediaTracks`。
@@ -368,6 +370,8 @@ player.on('metadata', ({ width, height, duration, live }) => {});
 player.on('stats', (stats) => {});
 player.on('loaded', ({ width, height }) => {}); // 首帧
 player.on('qualitychange', ({ bandwidth }) => {}); // HLS ABR / 手动切码率
+player.on('audiochange', ({ id }) => {}); // 独立音轨切换
+player.on('subtitlechange', ({ id }) => {}); // 字幕开关
 player.on('error', (err) => {}); // FluxKitError
 player.on('ended', () => {});
 player.on('seeked', ({ time }) => {});
@@ -455,6 +459,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
   G.711 / AAC 的 Web Audio 输出才会出声。
 - **软解性能**受设备 CPU 限制，且 H.264 软解只支持 Baseline。
 - **HLS ABR** 只在 MSE 路径生效；WebCodecs / 软解 / 原生路径保留当前 variant。
+- **HLS 音轨切换** 会从当前时间重启 HLS source（短暂重新缓冲），视频/字幕不重新下载；
+- **字幕** 目前只支持 HLS WebVTT（含 `X-TIMESTAMP-MAP`），不支持 SRT/IMSC、样式自定义和字幕搜索。
 - **软解不参与 A/V 漂移校正**：以音频时钟为准，音频不可用时使用系统时钟。
 - 仅支持 fMP4 的 MSE 封装；不生成 MPEG-TS。
 
@@ -482,9 +488,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test               # 64 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e           # 22 个 Chrome 场景
-npm run test:e2e:firefox   # 22 个 Firefox 场景（geckodriver / WebDriver）
+npm run test               # 67 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
+npm run test:e2e           # 23 个 Chrome 场景
+npm run test:e2e:firefox   # 23 个 Firefox 场景（geckodriver / WebDriver）
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

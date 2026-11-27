@@ -13,22 +13,22 @@ software decoder** — and only then falls back to a plain `<video>`.
 
 - Package: **`fluxkit-player`** · Class / global: `FluxKit`
 - ESM + UMD + full TypeScript types
-- Tested in Chrome 154 and Firefox 158 (22 E2E scenarios each)
+- Tested in Chrome 154 and Firefox 158 (23 E2E scenarios each)
 
 ---
 
 ## Features
 
-|                       |                                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| **Protocols**         | HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS (TS / fMP4)                                        |
-| **Codecs**            | H.264, H.265, AAC, MP3 (FLV), G.711 A-law/μ-law (FLV)                                    |
-| **Hardware decode**   | MSE native / WebCodecs `prefer-hardware`                                                 |
-| **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM                             |
-| **Low latency**       | ~200–500 ms fragments, live catch-up, buffer trimming                                    |
-| **Robustness**        | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail                  |
-| **HLS**               | master playlist, alternate audio, byte ranges, live, discontinuity, LL-HLS, AES-128, ABR |
-| **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen                    |
+|                       |                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| **Protocols**         | HTTP-FLV, WS-FLV, MP4, HTTP-FMP4, HLS (TS / fMP4)                                                   |
+| **Codecs**            | H.264, H.265, AAC, MP3 (FLV), G.711 A-law/μ-law (FLV)                                               |
+| **Hardware decode**   | MSE native / WebCodecs `prefer-hardware`                                                            |
+| **Software fallback** | H.265 via `libde265` WASM, Baseline H.264 via `h264bsd` WASM                                        |
+| **Low latency**       | ~200–500 ms fragments, live catch-up, buffer trimming                                               |
+| **Robustness**        | MSE → WebCodecs → WASM → native, Content-Type correction, 4xx fast-fail                             |
+| **HLS**               | master playlist, alternate audio, byte ranges, live, discontinuity, LL-HLS, AES-128, ABR, subtitles |
+| **Built-in controls** | play/pause, stop, progress, volume, screenshot, recording, fullscreen                               |
 
 ## Install
 
@@ -173,6 +173,8 @@ player.on('reconnected', () => console.log('live edge restored'));
 | `seekToLive()`                         | Jump to the live edge                           |
 | `setPlaybackRate(rate)`                | Playback rate (MSE / native)                    |
 | `setQuality(bandwidth \| 'auto')`      | Select an HLS variant / resume ABR              |
+| `selectAudioTrack(id)`                 | Switch HLS alternate audio                      |
+| `selectSubtitleTrack(id \| null)`      | Enable/disable HLS WebVTT subtitles             |
 | `togglePictureInPicture()`             | Picture-in-Picture (MSE / native)               |
 | `snapshot()`                           | Capture the current frame as a Blob             |
 | `startRecording()` / `stopRecording()` | Record WebM (video + audio)                     |
@@ -186,10 +188,10 @@ Options: `decoder`, `protocol`, `autoplay`, `muted`, `loop`, `volume`,
 `hls.abr`, `hls.abrLowBuffer`, `hls.abrHighBuffer`.
 
 Events: `ready`, `loaded`, `loading`, `metadata`, `stats`, `error`, `ended`,
-`seeked`, `play`, `pause`, `reconnecting`, `reconnected`, `qualitychange`, `log`.
+`seeked`, `play`, `pause`, `reconnecting`, `reconnected`, `qualitychange`, `audiochange`, `subtitlechange`, `log`.
 
 Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
-`isStopped`, `isLoading`, `playbackRate`, `variantBandwidth`, `currentProtocol`, `decoderMode`,
+`isStopped`, `isLoading`, `playbackRate`, `variantBandwidth`, `audioTracks`, `subtitleTracks`, `currentProtocol`, `decoderMode`,
 `stats`, `videoElement`, `canvasElement`, `mediaTracks`.
 
 ## Live reconnect
@@ -206,7 +208,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 64 unit tests, 22 Chrome + 22 Firefox E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 67 unit tests, 23 Chrome + 23 Firefox E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations

@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- HLS alternate audio tracks: `audioTracks`, `selectAudioTrack()`,
+  `audiochange`; WebVTT subtitles: `subtitleTracks`, `selectSubtitleTrack()`,
+  DOM overlay with `X-TIMESTAMP-MAP` support, `subtitlechange`.
 - HLS ABR: automatic variant switching by buffer/throughput, manual
   `player.setQuality(bandwidth | 'auto')`, `qualitychange` event and
   `stats.variantBandwidth`; in-place switching at segment boundaries with MSE
@@ -76,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 64 unit tests and 22 Chrome + 22 Firefox end-to-end scenarios.
+- 67 unit tests and 23 Chrome + 23 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 
