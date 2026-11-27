@@ -125,6 +125,20 @@ seg20.ts
     expect(segment.parts[1].gap).toBe(true);
   });
 
+  it('handles part byte-range offsets and URI-less gap parts', () => {
+    const text = `#EXTM3U
+#EXT-X-TARGETDURATION:2
+#EXT-X-PART:DURATION=0.5,URI="all.ts",BYTERANGE="100@0"
+#EXT-X-PART:DURATION=0.5,URI="all.ts",BYTERANGE="200"
+#EXT-X-PART:DURATION=0.5,GAP=YES
+`;
+    const playlist = parseMediaPlaylist(text, BASE);
+    const parts = playlist.segments[0].parts;
+    expect(parts).toHaveLength(3);
+    expect(parts[1].byterange).toEqual({ offset: 100, length: 200 });
+    expect(parts[2]).toMatchObject({ uri: '', gap: true, duration: 0.5 });
+  });
+
   it('handles byte ranges', () => {
     const text = `#EXTM3U
 #EXT-X-TARGETDURATION:4

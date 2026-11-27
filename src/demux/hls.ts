@@ -219,13 +219,28 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
     }
     if (line.startsWith('#EXT-X-PART:')) {
       const attrs = parseAttributes(line.slice('#EXT-X-PART:'.length));
+      const gap = attrs.GAP === 'YES';
       if (attrs.URI) {
+        const uri = resolveUrl(attrs.URI, baseUrl);
+        let range: HlsByteRange | undefined;
+        if (attrs.BYTERANGE) {
+          range = parseByteRange(attrs.BYTERANGE, lastRangeEndByUri.get(uri) ?? 0);
+          lastRangeEndByUri.set(uri, range.offset + range.length);
+        }
         parts.push({
-          uri: resolveUrl(attrs.URI, baseUrl),
+          uri,
           duration: Number(attrs.DURATION) || 0,
           independent: attrs.INDEPENDENT === 'YES',
-          gap: attrs.GAP === 'YES',
-          byterange: attrs.BYTERANGE ? parseByteRange(attrs.BYTERANGE, 0) : undefined,
+          gap,
+          byterange: range,
+        });
+      } else if (gap) {
+        // A gap part has no URI but still occupies an index for _HLS_part.
+        parts.push({
+          uri: '',
+          duration: Number(attrs.DURATION) || 0,
+          independent: false,
+          gap: true,
         });
       }
       continue;
