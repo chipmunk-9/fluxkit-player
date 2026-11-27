@@ -13,6 +13,7 @@ export default defineConfig({
         'src/remux/**/*.ts',
         'src/pipeline/**/*.ts',
         'src/protocol/**/*.ts',
+        'src/render/backlog.ts',
         'src/soft/**/*.ts',
         'src/utils/**/*.ts',
       ],

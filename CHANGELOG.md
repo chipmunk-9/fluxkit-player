@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `stop()` followed by `play()` reloads the last URL.
 - HLS segment and playlist reload retries (3 attempts) for flaky live streams.
 - Live MSE buffer trimming (30 s behind the playhead).
+- Live software decode resyncs at the next usable keyframe when more than 1 s
+  behind, and drops stale frames before presentation, so latency stays bounded
+  instead of growing without limit.
 - Recording falls back to MP4 mime types on browsers without WebM.
 
 ### Changed

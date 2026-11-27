@@ -39,14 +39,20 @@ async function prepareFmp4Fixture() {
   for (const [name, offset, length] of video) {
     await writeFile(join(FIXTURE_DIR, name), await fetchRange(`${appleBase}/v5/main.mp4`, offset, length));
   }
-  // 720p HEVC test clip (downloaded once, served locally to avoid CORS).
-  const hevcPath = join(FIXTURE_DIR, 'bbb-hevc.mp4');
-  try {
-    await readFile(hevcPath);
-  } catch {
-    const res = await fetch('https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/720/Big_Buck_Bunny_720_10s_1MB.mp4');
-    if (!res.ok) throw new Error(`HTTP ${res.status} for the HEVC fixture`);
-    await writeFile(hevcPath, new Uint8Array(await res.arrayBuffer()));
+  // 720p / 1080p HEVC test clips (downloaded once, served locally to avoid CORS).
+  const clips = [
+    ['bbb-hevc.mp4', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/720/Big_Buck_Bunny_720_10s_1MB.mp4'],
+    ['bbb-hevc-1080.mp4', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h265/1080/Big_Buck_Bunny_1080_10s_2MB.mp4'],
+  ];
+  for (const [name, url] of clips) {
+    const path = join(FIXTURE_DIR, name);
+    try {
+      await readFile(path);
+    } catch {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+      await writeFile(path, new Uint8Array(await res.arrayBuffer()));
+    }
   }
 
   const audio = [
@@ -150,6 +156,78 @@ const scenarios = [
     umd: true,
     expect: { minTime: 0.4, minFrames: 3 },
     expectWorker: true,
+  },
+  {
+    name: 'hevc-1080p-main',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc-1080.mp4`,
+    decoder: 'software',
+    soft: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      const t0 = performance.now();
+      const f0 = p.stats.decodedVideoFrames;
+      const d0 = p.stats.droppedVideoFrames;
+      let maxGap = 0;
+      let last = performance.now();
+      let maxBacklog = 0;
+      const timer = setInterval(() => {
+        const now = performance.now();
+        maxGap = Math.max(maxGap, now - last);
+        last = now;
+        maxBacklog = Math.max(maxBacklog, p.stats.bufferAhead);
+      }, 50);
+      await new Promise((r) => setTimeout(r, 4000));
+      clearInterval(timer);
+      const s = p.stats;
+      const span = (performance.now() - t0) / 1000;
+      const fps = (s.decodedVideoFrames - f0) / span;
+      return {
+        ok: s.width === 1920 && fps >= 2,
+        fps: Math.round(fps * 10) / 10,
+        frames: s.decodedVideoFrames,
+        dropped: s.droppedVideoFrames - d0,
+        maxGap: Math.round(maxGap),
+        maxBacklog: Math.round(maxBacklog * 10) / 10,
+      };
+    })()`,
+  },
+  {
+    name: 'hevc-1080p-worker',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc-1080.mp4`,
+    decoder: 'software',
+    soft: true,
+    worker: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    expectWorker: true,
+    probe: `(async () => {
+      const p = window.__player;
+      const t0 = performance.now();
+      const f0 = p.stats.decodedVideoFrames;
+      const d0 = p.stats.droppedVideoFrames;
+      let maxGap = 0;
+      let last = performance.now();
+      let maxBacklog = 0;
+      const timer = setInterval(() => {
+        const now = performance.now();
+        maxGap = Math.max(maxGap, now - last);
+        last = now;
+        maxBacklog = Math.max(maxBacklog, p.stats.bufferAhead);
+      }, 50);
+      await new Promise((r) => setTimeout(r, 4000));
+      clearInterval(timer);
+      const s = p.stats;
+      const span = (performance.now() - t0) / 1000;
+      const fps = (s.decodedVideoFrames - f0) / span;
+      return {
+        ok: s.width === 1920 && s.decodeWorker === true && fps >= 5,
+        fps: Math.round(fps * 10) / 10,
+        frames: s.decodedVideoFrames,
+        dropped: s.droppedVideoFrames - d0,
+        maxGap: Math.round(maxGap),
+        maxBacklog: Math.round(maxBacklog * 10) / 10,
+      };
+    })()`,
   },
   {
     name: 'hevc-auto',

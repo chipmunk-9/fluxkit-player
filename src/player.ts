@@ -803,6 +803,7 @@ export class FluxKit {
           const software = new SoftwareRenderer(
             {
               fit: this.options.webcodecs.fit,
+              live: this.live,
               volume: this.options.volume,
               maxDecodeAhead: this.options.softDecode.maxDecodeAhead,
               dropLateFrames: this.options.softDecode.dropLateFrames,

@@ -12,9 +12,14 @@ import { AudioOutput } from './audio';
 import { createSoftwareDecoder, type SoftFrame, type SoftVideoDecoder } from '../soft';
 import type { SoftLoaders } from '../soft';
 import type { SoftWorkerResponse } from '../soft/worker-protocol';
+import { planLiveResync } from './backlog';
+
+/** A live software decoder this far behind the clock is resynced at a keyframe. */
+const LIVE_RESYNC_LAG_SECONDS = 1;
 
 export interface SoftwareOptions {
   fit: 'contain' | 'cover' | 'fill';
+  live: boolean;
   volume: number;
   maxDecodeAhead: number;
   dropLateFrames: boolean;
@@ -115,6 +120,10 @@ export class SoftwareRenderer implements Renderer {
   private workerId = 0;
   private workerFlushPending = false;
   private workerFlushId = 0;
+
+  private lastDecodedPtsUs = -1;
+  private dropBeforeUs = 0;
+  private awaitingKeyframe = false;
 
   constructor(
     private readonly options: SoftwareOptions,
@@ -248,8 +257,14 @@ export class SoftwareRenderer implements Renderer {
       else this.workerInFlight = Math.max(0, this.workerInFlight - 1);
 
       for (const frame of message.frames) {
+        if (frame.ptsUs < this.dropBeforeUs) {
+          frame.bitmap.close();
+          this.dropped++;
+          continue;
+        }
         this.decoded++;
         this.present.push({ ptsUs: frame.ptsUs, bitmap: frame.bitmap });
+        if (frame.ptsUs > this.lastDecodedPtsUs) this.lastDecodedPtsUs = frame.ptsUs;
       }
       if (this.present.length > 1) this.present.sort((a, b) => a.ptsUs - b.ptsUs);
       if (!this.anchored && this.present.length > 0) {
@@ -293,12 +308,17 @@ export class SoftwareRenderer implements Renderer {
     if (track.kind === 'video') {
       if (!this.decoder && !this.worker) return;
       for (const sample of samples) {
+        if (this.awaitingKeyframe) {
+          if (!sample.keyframe) continue;
+          this.awaitingKeyframe = false;
+        }
         this.backlog.push({
           annexB: avccToAnnexB(sample.data),
           ptsUs: Math.round((sample.pts * 1e6) / track.timescale),
           keyframe: sample.keyframe,
         });
       }
+      this.maybeResync();
       if (this.worker) this.pumpWorker();
       else this.scheduleDecode();
       return;
@@ -332,8 +352,13 @@ export class SoftwareRenderer implements Renderer {
     }
 
     for (const frame of frames) {
+      if (frame.ptsUs < this.dropBeforeUs) {
+        this.dropped++;
+        continue;
+      }
       this.decoded++;
       this.present.push({ ptsUs: frame.ptsUs, frame });
+      if (frame.ptsUs > this.lastDecodedPtsUs) this.lastDecodedPtsUs = frame.ptsUs;
     }
     // libde265 can hand frames back in decode order; the presenter needs
     // presentation order.
@@ -347,6 +372,33 @@ export class SoftwareRenderer implements Renderer {
     if (this.present.length < this.options.maxDecodeAhead) this.scheduleDecode();
     this.startRaf();
   };
+
+  /**
+   * Resync a live stream that has fallen behind. Only whole GOPs are dropped:
+   * the software decoder cannot resume in the middle of an inter-frame chain.
+   */
+  private maybeResync(): void {
+    if (!this.options.live || !this.anchored || this.destroyed || this.lastDecodedPtsUs < 0) return;
+    const now = this.mediaTime();
+    if (now - this.lastDecodedPtsUs / 1e6 <= LIVE_RESYNC_LAG_SECONDS) return;
+
+    const plan = planLiveResync(this.backlog, now);
+    if (plan.cut === 0 && !plan.awaitingKeyframe) return;
+
+    if (plan.cut > 0) this.backlog.splice(0, plan.cut);
+    this.awaitingKeyframe = plan.awaitingKeyframe;
+    this.dropBeforeUs = Math.round((now - 0.2) * 1e6);
+
+    const kept: PresentItem[] = [];
+    for (const item of this.present) {
+      if (item.ptsUs >= this.dropBeforeUs) kept.push(item);
+      else {
+        item.bitmap?.close();
+        this.dropped++;
+      }
+    }
+    this.present = kept;
+  }
 
   private mediaTime(): number {
     const audioClock = this.audio.clock;
@@ -367,12 +419,13 @@ export class SoftwareRenderer implements Renderer {
       return;
     }
 
+    if (this.options.live) this.maybeResync();
     const now = this.mediaTime();
     let picked: PresentItem | null = null;
     while (this.present.length > 0 && this.present[0].ptsUs / 1e6 <= now + 0.005) {
-      if (picked && this.options.dropLateFrames) {
-        if (picked.bitmap) picked.bitmap.close();
-        this.dropped++;
+      if (picked) {
+        picked.bitmap?.close();
+        if (this.options.dropLateFrames) this.dropped++;
       }
       picked = this.present.shift()!;
     }
@@ -729,6 +782,9 @@ export class SoftwareRenderer implements Renderer {
     this.present = [];
     this.anchored = false;
     this.ended = false;
+    this.lastDecodedPtsUs = -1;
+    this.dropBeforeUs = 0;
+    this.awaitingKeyframe = false;
     this.audio.reset();
   }
 
