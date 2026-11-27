@@ -47,7 +47,7 @@ jobs:
         uses: browser-actions/setup-firefox@v1
       - if: matrix.browser == 'firefox'
         run: |
-          curl -sL https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz | tar -xz
+          curl -sL https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz | tar -xz
           chmod +x geckodriver
           echo "$PWD" >> "$GITHUB_PATH"
       - run: npm run build

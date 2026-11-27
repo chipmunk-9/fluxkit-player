@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Cross-browser E2E: Chrome (CDP) and Firefox 158 (geckodriver / WebDriver),
+  21 scenarios each, including MSE/WebCodecs, WASM software decode, LL-HLS,
+  AES-128, controls, reconnect and 1080p benchmarks.
 - Worker software decode uses fixed-point YUV→RGBA lookup tables and reuses the
   `ImageData` buffer (~1.4× faster conversion, no per-frame 8 MB allocation).
 - Standardized tooling: ESLint + Prettier, coverage, CI and release workflows,
@@ -69,7 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 55 unit tests and 21 real-Chrome end-to-end scenarios.
+- 55 unit tests and 21 Chrome + 21 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 

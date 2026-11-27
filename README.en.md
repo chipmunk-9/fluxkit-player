@@ -13,6 +13,7 @@ software decoder** — and only then falls back to a plain `<video>`.
 
 - Package: **`fluxkit-player`** · Class / global: `FluxKit`
 - ESM + UMD + full TypeScript types
+- Tested in Chrome 154 and Firefox 158 (21 E2E scenarios each)
 
 ---
 
@@ -203,7 +204,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 55 unit tests, 21 real-Chrome E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 55 unit tests, 21 Chrome + 21 Firefox E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations

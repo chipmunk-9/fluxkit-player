@@ -16,6 +16,7 @@
 
 - 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
+- Chrome 154 / Firefox 158 真实浏览器矩阵，各 21 个 E2E 场景
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
 ---
@@ -474,8 +475,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 55 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e   # 21 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test               # 55 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
+npm run test:e2e           # 21 个 Chrome 场景
+npm run test:e2e:firefox   # 21 个 Firefox 场景（geckodriver / WebDriver）
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

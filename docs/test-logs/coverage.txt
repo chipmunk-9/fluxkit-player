@@ -9,8 +9,8 @@
 
  Test Files  11 passed (11)
       Tests  55 passed (55)
-   Start at  15:24:37
-   Duration  356ms (worker 50%, import 22%, tests 15%, transform 13%)
+   Start at  15:34:27
+   Duration  331ms (worker 51%, import 24%, tests 15%, transform 9%)
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------
