@@ -38,6 +38,25 @@ import { mimeTypeFor } from './remux/fmp4';
 
 export const VERSION = '0.1.0';
 
+function sameBytes(a?: Uint8Array, b?: Uint8Array): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameTrackConfig(a: Track, b: Track): boolean {
+  if (a.kind !== b.kind || a.codec !== b.codec || a.timescale !== b.timescale) return false;
+  if (!sameBytes(a.codecPrivate, b.codecPrivate)) return false;
+  if (a.kind === 'video' && b.kind === 'video') {
+    return a.width === b.width && a.height === b.height;
+  }
+  if (a.kind === 'audio' && b.kind === 'audio') {
+    return a.sampleRate === b.sampleRate && a.channels === b.channels;
+  }
+  return false;
+}
+
 const EMPTY_STATS: PlayerStats = {
   bytesReceived: 0,
   kbps: 0,
@@ -55,6 +74,7 @@ const EMPTY_STATS: PlayerStats = {
   decodeWorker: false,
   bufferAhead: 0,
   latency: 0,
+  variantBandwidth: 0,
   live: false,
   droppedAudioFrames: 0,
 };
@@ -564,6 +584,21 @@ export class FluxKit {
     if (this.nativeMode || this.renderer?.mode === 'mse') this.video.playbackRate = value;
   }
 
+  /**
+   * Select an HLS variant by bandwidth (bits/second), or 'auto' to resume ABR.
+   * The switch happens on a segment boundary for HLS; other protocols are a no-op.
+   */
+  setQuality(bandwidth: number | 'auto'): void {
+    if (!this.source?.setQuality) {
+      this.emitter.emit(
+        'error',
+        new FluxKitError('QUALITY_UNSUPPORTED', 'quality selection is only available for HLS'),
+      );
+      return;
+    }
+    this.source.setQuality(bandwidth);
+  }
+
   async togglePictureInPicture(): Promise<void> {
     const video = this.video as HTMLVideoElement & {
       requestPictureInPicture?: () => Promise<PictureInPictureWindow>;
@@ -676,11 +711,7 @@ export class FluxKit {
       if (!previous) {
         this.tracks.set(track.id, track);
         changed = true;
-      } else if (
-        previous.kind === 'video' &&
-        track.kind === 'video' &&
-        (previous.width !== track.width || previous.height !== track.height || previous.codec !== track.codec)
-      ) {
+      } else if (!sameTrackConfig(previous, track)) {
         this.tracks.set(track.id, track);
         changed = true;
       }
@@ -1078,6 +1109,11 @@ export class FluxKit {
       onEnd: () => this.onSourceEnd(),
       onError: (err) => this.onSourceError(err),
       onDiscontinuity: () => this.timeline.markDiscontinuity(),
+      getRendererMode: () => this.renderer?.mode ?? 'none',
+      onVariantChange: (bandwidth) => {
+        this.logger.info(`HLS variant: ${Math.round(bandwidth / 1000)} kbps`);
+        this.emitter.emit('qualitychange', { bandwidth });
+      },
       getBufferAhead: () => this.bufferAhead,
       getCurrentTime: () => this.currentTime / 1000,
       onBytes: (bytes) => {
@@ -1225,6 +1261,7 @@ export class FluxKit {
       decodeWorker: this.renderer instanceof SoftwareRenderer ? this.renderer.usingWorker : false,
       bufferAhead,
       latency: this.live ? bufferAhead : 0,
+      variantBandwidth: this.source?.variantBandwidth ?? 0,
       live: this.live,
       droppedAudioFrames: 0,
     };

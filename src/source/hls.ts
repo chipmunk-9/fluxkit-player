@@ -1,5 +1,5 @@
 /** HLS source: playlist parsing, segment loading, TS/fMP4 demuxing. */
-import type { Demuxer, MediaSourceLike, SourceContext, Track } from '../types';
+import type { Demuxer, DemuxerSink, MediaSourceLike, SourceContext, Track } from '../types';
 import { FluxKitError } from '../types';
 import type { ResolvedOptions } from '../config';
 import { fetchBytes, fetchText } from '../io/http';
@@ -19,6 +19,7 @@ import { TsDemuxer } from '../demux/ts';
 import { Mp4Demuxer } from '../demux/mp4';
 import { sleep } from '../utils/async';
 import { decryptAes128, importAes128Key, ivForSegment } from '../crypto/hls-aes';
+import { chooseAbrVariant } from './abr';
 
 interface HlsTrack {
   label: string;
@@ -33,6 +34,8 @@ interface HlsTrack {
   currentMap?: string;
   currentMapByterange?: HlsByteRange;
   pendingDiscontinuity: boolean;
+  variant?: HlsVariant;
+  isFmp4: boolean;
 }
 
 export class HlsSource implements MediaSourceLike {
@@ -43,6 +46,11 @@ export class HlsSource implements MediaSourceLike {
   private _live = false;
   private mediaDuration = 0;
   private audioOnly = false;
+  private variants: HlsVariant[] = [];
+  private manualBandwidth: number | null = null;
+  private switchTarget: HlsVariant | null = null;
+  private lastSwitchAt = 0;
+  private throughputBps = 0;
   private readonly keyCache = new Map<string, Promise<CryptoKey>>();
 
   constructor(
@@ -60,6 +68,10 @@ export class HlsSource implements MediaSourceLike {
     return this._live;
   }
 
+  get variantBandwidth(): number {
+    return this.tracks.find((t) => !t.isAudio)?.variant?.bandwidth ?? 0;
+  }
+
   async start(): Promise<void> {
     const masterText = await fetchText(this.url, {
       headers: this.options.headers,
@@ -72,6 +84,7 @@ export class HlsSource implements MediaSourceLike {
 
     if (masterText.includes('#EXT-X-STREAM-INF')) {
       const variants = parseMasterPlaylist(masterText, this.url);
+      this.variants = variants;
       variant = selectVariant(variants, this.options.hls.maxBandwidth);
       if (!variant) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
       mainUrl = variant.uri;
@@ -99,8 +112,9 @@ export class HlsSource implements MediaSourceLike {
       !/avc1|hvc1|hev1/i.test(variant.codecs ?? '');
     this.audioOnly = isAudioOnlyVariant;
 
-    const main = await this.createTrack(mainUrl, 'main', false);
+    const main = await this.createTrack(mainUrl, 'main', false, variant ?? undefined);
     this.tracks.push(main);
+    this.lastSwitchAt = performance.now();
 
     // Separate audio rendition (common for fMP4 HLS). Prefer the variant's
     // group, but fall back to another AAC group when it is Dolby/unsupported.
@@ -133,19 +147,10 @@ export class HlsSource implements MediaSourceLike {
     for (const track of this.tracks) void this.runLoop(track);
   }
 
-  private async createTrack(url: string, label: string, isAudio: boolean): Promise<HlsTrack> {
-    const text = await fetchText(url, { headers: this.options.headers, timeout: this.options.timeout });
-    const playlist = parseMediaPlaylist(text, url);
-    if (playlist.segments.length === 0)
-      throw new FluxKitError('HLS_EMPTY', `HLS playlist ${url} has no segments`);
-
-    const isFmp4 =
-      !!playlist.map || playlist.segments.some((s) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(s.uri)));
-
-    let announced = false;
-    const sink = {
+  private createSink(isAudio: boolean, onAnnounce?: () => void): DemuxerSink {
+    return {
       onTracks: (tracks: Track[]) => {
-        if (tracks.length > 0) announced = true;
+        if (tracks.length > 0) onAnnounce?.();
         this.ctx.onTracks(isAudio ? tracks.map(relabelAudio) : tracks);
       },
       onSample: (sample: Parameters<SourceContext['onSample']>[0]) =>
@@ -157,16 +162,45 @@ export class HlsSource implements MediaSourceLike {
         this.ctx.onError(err);
       },
     };
-    const demuxer: Demuxer = isFmp4 ? new Mp4Demuxer(sink) : new TsDemuxer(sink);
+  }
+
+  private createDemuxer(isFmp4: boolean, sink: DemuxerSink): Demuxer {
+    return isFmp4 ? new Mp4Demuxer(sink) : new TsDemuxer(sink);
+  }
+
+  private async pushInit(demuxer: Demuxer, playlist: HlsMediaPlaylist): Promise<void> {
+    if (!playlist.map) return;
+    const headers = { ...this.options.headers };
+    if (playlist.mapByterange) {
+      const { offset, length } = playlist.mapByterange;
+      headers.Range = `bytes=${offset}-${offset + length - 1}`;
+    }
+    const init = await fetchBytes(playlist.map, { headers, timeout: this.options.timeout });
+    demuxer.push(init);
+  }
+
+  private async createTrack(
+    url: string,
+    label: string,
+    isAudio: boolean,
+    variant?: HlsVariant,
+  ): Promise<HlsTrack> {
+    const text = await fetchText(url, { headers: this.options.headers, timeout: this.options.timeout });
+    const playlist = parseMediaPlaylist(text, url);
+    if (playlist.segments.length === 0)
+      throw new FluxKitError('HLS_EMPTY', `HLS playlist ${url} has no segments`);
+
+    const isFmp4 =
+      !!playlist.map || playlist.segments.some((s) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(s.uri)));
+
+    let announced = false;
+    const sink = this.createSink(isAudio, () => {
+      announced = true;
+    });
+    const demuxer = this.createDemuxer(isFmp4, sink);
 
     if (isFmp4 && playlist.map) {
-      const headers = { ...this.options.headers };
-      if (playlist.mapByterange) {
-        const { offset, length } = playlist.mapByterange;
-        headers.Range = `bytes=${offset}-${offset + length - 1}`;
-      }
-      const init = await fetchBytes(playlist.map, { headers, timeout: this.options.timeout });
-      demuxer.push(init);
+      await this.pushInit(demuxer, playlist);
       if (!announced) {
         throw new FluxKitError(
           'HLS_UNSUPPORTED_TRACK',
@@ -182,6 +216,9 @@ export class HlsSource implements MediaSourceLike {
         elapsed += playlist.segments[index].duration;
         index++;
       }
+    } else if (!playlist.endList) {
+      // Start at the live edge, not at the oldest segment in the window.
+      index = Math.max(0, playlist.segments.length - 1);
     }
 
     return {
@@ -196,12 +233,20 @@ export class HlsSource implements MediaSourceLike {
       currentMap: playlist.map,
       currentMapByterange: playlist.mapByterange,
       pendingDiscontinuity: false,
+      variant,
+      isFmp4,
     };
   }
 
   private async runLoop(track: HlsTrack): Promise<void> {
     try {
       while (!this.stopped) {
+        if (!track.isAudio && this.switchTarget && track.partIndex === 0) {
+          const target = this.switchTarget;
+          this.switchTarget = null;
+          await this.switchVariant(track, target);
+        }
+
         if (track.index >= track.playlist.segments.length) {
           if (track.playlist.endList) break;
           await sleep(Math.max(300, track.playlist.targetDuration * 500));
@@ -229,12 +274,15 @@ export class HlsSource implements MediaSourceLike {
             }
             const part = segment.parts[track.partIndex++];
             if (!part.gap) {
+              const fetchStarted = performance.now();
               let data = await this.fetchPart(part);
+              this.recordDownload(data.byteLength, performance.now() - fetchStarted);
               if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
               if (this.stopped) return;
               this.ctx.onBytes?.(data.byteLength);
               track.demuxer.push(data);
             }
+            this.maybeAdapt(track);
             if (track.playlist.endList) await this.waitForDemand();
             else await this.paceLive();
             continue;
@@ -243,6 +291,7 @@ export class HlsSource implements MediaSourceLike {
           if (segment.complete) {
             track.index++;
             track.partIndex = 0;
+            this.maybeAdapt(track);
             continue;
           }
 
@@ -263,11 +312,14 @@ export class HlsSource implements MediaSourceLike {
         }
         await this.refreshMap(track, segment);
 
+        const fetchStarted = performance.now();
         let data = await this.fetchSegment(segment);
+        this.recordDownload(data.byteLength, performance.now() - fetchStarted);
         if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
         if (this.stopped) return;
         this.ctx.onBytes?.(data.byteLength);
         track.demuxer.push(data);
+        this.maybeAdapt(track);
 
         if (!track.playlist.endList) await this.paceLive();
         else await this.waitForDemand();
@@ -304,6 +356,137 @@ export class HlsSource implements MediaSourceLike {
     track.demuxer.push(init);
     track.currentMap = map;
     track.currentMapByterange = range;
+  }
+
+  /** Select a variant manually, or resume automatic switching. */
+  setQuality(bandwidth: number | 'auto'): void {
+    if (bandwidth === 'auto') {
+      this.manualBandwidth = null;
+      this.switchTarget = null;
+      return;
+    }
+    if (!Number.isFinite(bandwidth) || bandwidth <= 0) return;
+    this.manualBandwidth = bandwidth;
+    const pool = this.abrPool();
+    if (pool.length === 0) return;
+    let target = pool[0];
+    for (const variant of pool) {
+      if (variant.bandwidth <= bandwidth && variant.bandwidth >= target.bandwidth) target = variant;
+    }
+    const main = this.tracks.find((track) => !track.isAudio);
+    if (main?.variant?.uri === target.uri) {
+      this.switchTarget = null;
+      return;
+    }
+    this.switchTarget = target;
+  }
+
+  private abrPool(): HlsVariant[] {
+    const cap = this.options.hls.maxBandwidth;
+    return this.variants
+      .filter((variant) => variant.bandwidth > 0 && (!cap || variant.bandwidth <= cap))
+      .sort((a, b) => a.bandwidth - b.bandwidth);
+  }
+
+  private recordDownload(bytes: number, elapsedMs: number): void {
+    if (!(bytes > 0) || !(elapsedMs > 0)) return;
+    const bps = (bytes * 8000) / elapsedMs;
+    this.throughputBps = this.throughputBps > 0 ? this.throughputBps * 0.6 + bps * 0.4 : bps;
+  }
+
+  /** Automatic bitrate adaptation at segment boundaries. */
+  private maybeAdapt(track: HlsTrack): void {
+    if (track.isAudio || !this.options.hls.abr || this.manualBandwidth !== null) return;
+    if (this.switchTarget || this.variants.length < 2) return;
+    const mode = this.ctx.getRendererMode?.();
+    if (mode && mode !== 'mse') return;
+
+    const pool = this.abrPool();
+    if (pool.length < 2 || !track.variant) return;
+
+    const now = performance.now();
+    if (now - this.lastSwitchAt < 6000) return;
+
+    const lowBuffer = this._live
+      ? Math.min(this.options.hls.abrLowBuffer, Math.max(1, this.options.liveBufferTarget))
+      : this.options.hls.abrLowBuffer;
+    const target = chooseAbrVariant({
+      variants: pool,
+      currentUri: track.variant.uri,
+      buffer: this.ctx.getBufferAhead?.() ?? 0,
+      throughput: this.throughputBps || track.variant.bandwidth,
+      live: this._live,
+      liveBufferTarget: this.options.liveBufferTarget,
+      lowBuffer,
+      highBuffer: this.options.hls.abrHighBuffer,
+    });
+    if (target) this.switchTarget = target;
+  }
+
+  /** Replace the main track's demuxer/playlist at the next media sequence. */
+  private async switchVariant(track: HlsTrack, target: HlsVariant): Promise<void> {
+    if (this.stopped || track.isAudio || track.variant?.uri === target.uri) return;
+    const mode = this.ctx.getRendererMode?.();
+    if (mode && mode !== 'mse') return;
+
+    try {
+      const text = await fetchText(target.uri, {
+        headers: this.options.headers,
+        timeout: this.options.timeout,
+      });
+      const playlist = parseMediaPlaylist(text, target.uri);
+      if (playlist.segments.length === 0) return;
+      const isFmp4 =
+        !!playlist.map ||
+        playlist.segments.some((segment) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(segment.uri)));
+      if (isFmp4 !== track.isFmp4) return;
+
+      const current = track.playlist.segments[track.index];
+      let nextSequence = current
+        ? current.sequence
+        : (track.playlist.segments[track.playlist.segments.length - 1]?.sequence ?? 0) + 1;
+      if (current && !current.complete && track.partIndex > 0) nextSequence = current.sequence + 1;
+
+      let index = playlist.segments.findIndex((segment) => segment.sequence >= nextSequence);
+      if (index < 0) {
+        // Nothing left to switch to (VOD near the end); keep the current variant.
+        if (playlist.endList) return;
+        index = Math.max(0, playlist.segments.length - 1);
+      }
+      const targetSegment = playlist.segments[index];
+      const map = targetSegment?.map ?? playlist.map;
+      const mapByterange = targetSegment?.mapByterange ?? playlist.mapByterange;
+
+      // Emit the tail of the old variant before reconfiguring the renderer.
+      track.demuxer.flush();
+
+      let announced = false;
+      const sink = this.createSink(false, () => {
+        announced = true;
+      });
+      const demuxer = this.createDemuxer(isFmp4, sink);
+      if (isFmp4 && map) {
+        await this.pushInit(demuxer, { ...playlist, map, mapByterange });
+        if (!announced) return;
+      }
+
+      track.url = target.uri;
+      track.playlist = playlist;
+      track.demuxer = demuxer;
+      track.index = index;
+      track.partIndex = 0;
+      track.currentMap = map;
+      track.currentMapByterange = mapByterange;
+      track.pendingDiscontinuity = false;
+      track.variant = target;
+      track.isFmp4 = isFmp4;
+      this.lastSwitchAt = performance.now();
+      this._live = this.tracks.some((t) => !t.playlist.endList);
+      this.ctx.onLive?.(this._live);
+      this.ctx.onVariantChange?.(target.bandwidth);
+    } catch (err) {
+      // A failed switch must not interrupt the current variant.
+    }
   }
 
   private assertKeySupported(key?: HlsKey): void {
@@ -470,7 +653,7 @@ export class HlsSource implements MediaSourceLike {
   /** VOD: don't read the whole file into memory ahead of playback. */
   private async waitForDemand(): Promise<void> {
     for (;;) {
-      if (this.stopped) return;
+      if (this.stopped || this.switchTarget) return;
       const ahead = this.ctx.getBufferAhead?.() ?? 0;
       if (ahead < 30) return;
       await sleep(250);

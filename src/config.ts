@@ -19,7 +19,14 @@ export interface ResolvedOptions extends Required<
   logger?: FluxKitOptions['logger'];
   headers: Record<string, string>;
   retry: { maxRetries: number; delay: number; maxDelay: number };
-  hls: { mode: 'demux' | 'native'; maxBandwidth?: number; liveReloadFactor: number };
+  hls: {
+    mode: 'demux' | 'native';
+    maxBandwidth?: number;
+    liveReloadFactor: number;
+    abr: boolean;
+    abrLowBuffer: number;
+    abrHighBuffer: number;
+  };
   webcodecs: { fit: 'contain' | 'cover' | 'fill'; audioBuffer: number };
   softDecode: {
     enabled: boolean;
@@ -76,6 +83,9 @@ export function resolveOptions(options: FluxKitOptions = {}): ResolvedOptions {
       mode: options.hls?.mode ?? 'demux',
       maxBandwidth: options.hls?.maxBandwidth,
       liveReloadFactor: options.hls?.liveReloadFactor ?? 1.5,
+      abr: options.hls?.abr ?? true,
+      abrLowBuffer: options.hls?.abrLowBuffer ?? 2,
+      abrHighBuffer: options.hls?.abrHighBuffer ?? 8,
     },
     webcodecs: {
       fit: options.webcodecs?.fit ?? 'contain',

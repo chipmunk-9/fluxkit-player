@@ -79,6 +79,10 @@ export interface SourceContext {
   onLive?(live: boolean): void;
   /** Timestamps jump here (HLS `EXT-X-DISCONTINUITY`); rebase the timeline. */
   onDiscontinuity?(): void;
+  /** Active renderer mode, used to decide whether in-place ABR is safe. */
+  getRendererMode?(): string;
+  /** The source switched variants; useful for UI/diagnostics. */
+  onVariantChange?(bandwidth: number): void;
   /** Seconds of media already buffered ahead of the playhead (used to pace HLS). */
   getBufferAhead?: () => number;
   getCurrentTime?: () => number;
@@ -94,6 +98,10 @@ export interface MediaSourceLike {
   /** Stop reading from the network (backpressure); optional. */
   pause?(): void;
   resume?(): void;
+  /** Select a variant by bandwidth, or 'auto' to re-enable ABR. */
+  setQuality?(bandwidth: number | 'auto'): void;
+  /** Active variant bandwidth, when the source exposes one. */
+  readonly variantBandwidth?: number;
   readonly live: boolean;
   readonly duration?: number;
 }
@@ -162,6 +170,8 @@ export interface PlayerStats {
   bufferAhead: number;
   /** Live latency estimate in seconds (buffer end - currentTime). */
   latency: number;
+  /** Active HLS variant bandwidth in bits/second (0 when not applicable). */
+  variantBandwidth: number;
   live: boolean;
   droppedAudioFrames: number;
 }
@@ -191,6 +201,8 @@ export interface PlayerEvents {
   reconnecting: { attempt: number; max: number; delay: number };
   /** The stream is back after a reconnect. */
   reconnected: void;
+  /** HLS ABR / manual quality switch finished. */
+  qualitychange: { bandwidth: number };
   error: FluxKitError | Error;
   ended: void;
   seeked: { time: number };
@@ -268,6 +280,12 @@ export interface FluxKitOptions {
     maxBandwidth?: number;
     /** Reload interval for live playlists, in target durations. */
     liveReloadFactor?: number;
+    /** Automatic variant switching for multi-variant master playlists. */
+    abr?: boolean;
+    /** Switch down when fewer than this many seconds are buffered. Default 2. */
+    abrLowBuffer?: number;
+    /** Switch up when more than this many seconds are buffered. Default 8. */
+    abrHighBuffer?: number;
   };
   /**
    * WASM software decoding, used when MSE and WebCodecs cannot decode the

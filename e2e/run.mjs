@@ -167,6 +167,28 @@ video.m3u8
 
   // Two copies of the same 12s video with a discontinuity and a timestamp
   // reset in between: the timeline must rebase instead of collapsing.
+  // ABR fixture: two variants with the same segments but different bandwidth
+  // labels. Four 12s copies give the source enough segments to switch while
+  // the VOD reader is still ahead of the playhead.
+  const abrLines = ['#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-TARGETDURATION:6', '#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-MAP:URI="vinit.m4s"'];
+  for (let i = 0; i < 16; i++) {
+    if (i > 0) abrLines.push('#EXT-X-DISCONTINUITY');
+    abrLines.push('#EXTINF:6,', 'v0.m4s', '#EXTINF:6,', 'v1.m4s');
+  }
+  abrLines.push('#EXT-X-ENDLIST');
+  const abrMedia = abrLines.join('\n') + '\n';
+  await writeFile(join(FIXTURE_DIR, 'abr-low.m3u8'), abrMedia);
+  await writeFile(join(FIXTURE_DIR, 'abr-high.m3u8'), abrMedia);
+  await writeFile(
+    join(FIXTURE_DIR, 'abr-master.m3u8'),
+    `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=960x540,CODECS="avc1.640020"
+abr-low.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=960x540,CODECS="avc1.640020"
+abr-high.m3u8
+`,
+  );
+
   await writeFile(
     join(FIXTURE_DIR, 'discontinuity.m3u8'),
     `#EXTM3U
@@ -341,6 +363,34 @@ const scenarios = [
     url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
     decoder: 'mse',
     expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
+    name: 'hls-abr',
+    url: `http://127.0.0.1:${PORT}/fixtures/abr-master.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      const changes = [];
+      p.on('qualitychange', (event) => changes.push(event.bandwidth));
+      p.setQuality(400000);
+      const waitLow = performance.now() + 6000;
+      while (p.stats.variantBandwidth !== 400000 && performance.now() < waitLow) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const lowOk = p.stats.variantBandwidth === 400000;
+      p.setQuality(2000000);
+      const waitHigh = performance.now() + 6000;
+      while (p.stats.variantBandwidth !== 2000000 && performance.now() < waitHigh) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return {
+        ok: lowOk && p.stats.variantBandwidth === 2000000 && changes.includes(400000) && changes.includes(2000000),
+        changes,
+        bandwidth: p.stats.variantBandwidth,
+        time: Math.round(p.currentTime),
+      };
+    })()`,
   },
   {
     name: 'hls-discontinuity',
@@ -1032,6 +1082,7 @@ if (
     (s) =>
       s.name === 'hls-fmp4' ||
       s.name === 'hls-discontinuity' ||
+      s.name === 'hls-abr' ||
       s.name === 'llhls-parts' ||
       s.name === 'hls-aes128' ||
       s.name.startsWith('hevc-'),
@@ -1049,6 +1100,7 @@ if (
       (s) =>
         s.name !== 'hls-fmp4' &&
         s.name !== 'hls-discontinuity' &&
+        s.name !== 'hls-abr' &&
         s.name !== 'llhls-parts' &&
         s.name !== 'hls-aes128' &&
         !s.name.startsWith('hevc-'),

@@ -12,6 +12,35 @@ interface QueueItem {
   terminal?: boolean;
 }
 
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a === b) return true;
+  if (a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameTrackConfig(a: Track, b: Track): boolean {
+  if (a.kind !== b.kind || a.codec !== b.codec || a.timescale !== b.timescale) return false;
+  if (!!a.codecPrivate !== !!b.codecPrivate) return false;
+  if (a.codecPrivate && b.codecPrivate && !sameBytes(a.codecPrivate, b.codecPrivate)) return false;
+  if (a.kind === 'video' && b.kind === 'video') {
+    return (
+      a.width === b.width &&
+      a.height === b.height &&
+      (a.profile ?? 0) === (b.profile ?? 0) &&
+      (a.level ?? 0) === (b.level ?? 0)
+    );
+  }
+  if (a.kind === 'audio' && b.kind === 'audio') {
+    return a.sampleRate === b.sampleRate && a.channels === b.channels;
+  }
+  return false;
+}
+
+function sameCodecFamily(a: Track, b: Track): boolean {
+  return a.kind === b.kind && a.codec === b.codec;
+}
+
 export interface MseOptions {
   live: boolean;
   liveBufferTarget: number;
@@ -27,6 +56,7 @@ export class MseRenderer implements Renderer {
   private readonly buffers = new Map<number, SourceBuffer>();
   private readonly queues = new Map<number, QueueItem[]>();
   private readonly muxers = new Map<number, Fmp4Muxer>();
+  private readonly mimeTypes = new Map<number, string>();
   private readonly attached = new Set<number>();
   private readonly trackList = new Map<number, Track>();
   private readonly fallbackTracks = new Set<number>();
@@ -58,8 +88,11 @@ export class MseRenderer implements Renderer {
   }
 
   async attach(tracks: Track[]): Promise<void> {
-    const fresh = tracks.filter((t) => !this.attached.has(t.id));
-    if (fresh.length === 0) return;
+    const pending = tracks.filter((track) => {
+      const existing = this.trackList.get(track.id);
+      return !existing || !sameTrackConfig(existing, track);
+    });
+    if (pending.length === 0) return;
 
     const supported = (track: Track): boolean => {
       try {
@@ -69,9 +102,14 @@ export class MseRenderer implements Renderer {
       }
     };
 
-    if (fresh.some(supported) && !this.mediaSource) await this.initMediaSource();
+    if (pending.some(supported) && !this.mediaSource) await this.initMediaSource();
 
-    for (const track of fresh) {
+    for (const track of pending) {
+      const previous = this.trackList.get(track.id);
+      if (previous) {
+        this.reconfigure(track, previous);
+        continue;
+      }
       this.attached.add(track.id);
       this.trackList.set(track.id, track);
 
@@ -89,6 +127,43 @@ export class MseRenderer implements Renderer {
       }
       this.addTrack(track);
     }
+  }
+
+  /** Swap the muxer/init segment for an existing SourceBuffer (HLS ABR). */
+  private reconfigure(track: Track, previous: Track): void {
+    this.trackList.set(track.id, track);
+    if (this.fallbackTracks.has(track.id)) {
+      if (track.kind === 'audio') this.ensureFallbackAudio().configure(track);
+      return;
+    }
+    if (!sameCodecFamily(previous, track)) {
+      this.options.onError?.(
+        new FluxKitError(
+          'MSE_TRACK_CHANGE',
+          `cannot switch from ${previous.codec} to ${track.codec} in the same MSE buffer`,
+        ),
+      );
+      return;
+    }
+    const sb = this.buffers.get(track.id);
+    if (!sb) {
+      this.addTrack(track);
+      return;
+    }
+    const mime = mimeTypeFor(track);
+    const currentMime = this.mimeTypes.get(track.id);
+    if (currentMime !== mime && typeof sb.changeType === 'function') {
+      try {
+        sb.changeType(mime);
+        this.mimeTypes.set(track.id, mime);
+      } catch {
+        // Some browsers reject profile/level-only changes; the new init still
+        // carries the decoder configuration, so keep appending.
+      }
+    }
+    const muxer = new Fmp4Muxer(track);
+    this.muxers.set(track.id, muxer);
+    this.enqueue(track.id, muxer.initSegment());
   }
 
   private ensureFallbackAudio(): AudioOutput {
@@ -149,6 +224,7 @@ export class MseRenderer implements Renderer {
     const sb = ms.addSourceBuffer(mime);
     sb.mode = 'segments';
     this.buffers.set(track.id, sb);
+    this.mimeTypes.set(track.id, mime);
     this.queues.set(track.id, []);
 
     const muxer = new Fmp4Muxer(track);

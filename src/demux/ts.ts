@@ -36,6 +36,13 @@ interface StreamState {
   vps?: Uint8Array;
 }
 
+function sameBytes(a?: Uint8Array, b?: Uint8Array): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 function readTimestamp(data: Uint8Array, offset: number): number {
   const b0 = data[offset];
   const b1 = data[offset + 1];
@@ -411,7 +418,6 @@ export class TsDemuxer implements Demuxer {
 
   private maybeBuildVideoTrack(state: StreamState): void {
     if (!state.sps || !state.pps) return;
-    if (this.tracks.has(1)) return;
 
     let track: VideoTrack | null = null;
     if (state.codec === 'avc') {
@@ -446,6 +452,16 @@ export class TsDemuxer implements Demuxer {
         level: info.levelIdc,
       };
       state.frameDuration = Math.round(TS_TIMESCALE / 25);
+    }
+    const previous = this.tracks.get(1);
+    if (
+      previous?.kind === 'video' &&
+      previous.codec === track.codec &&
+      previous.width === track.width &&
+      previous.height === track.height &&
+      sameBytes(previous.codecPrivate, track.codecPrivate)
+    ) {
+      return;
     }
     this.tracks.set(1, track);
     this.sink.onTracks([...this.tracks.values()]);
