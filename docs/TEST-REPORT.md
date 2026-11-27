@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-27
-- **被测代码**：`9e2172a`（`feat: built-in overlay controls (play/pause/stop/progress/screenshot/recording/fullscreen)`）
+- **被测代码**：`5472e12`（live/seek/loading/PiP/rate controls、HLS 重试、工具链）
 - **结论**：**通过**。静态检查、构建、34 个单元测试、13 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -13,11 +13,13 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 155.07 kB（gzip 41.74 kB）/ UMD 124.34 kB（gzip 37.51 kB）+ `.d.ts` |
-| 单元测试 | ✅ **34 / 34** | 9 个文件，163 ms |
-| 端到端测试 | ✅ **13 / 13** | 无头 Chrome 154，真实网络 / MSE / WebCodecs / WASM |
+| 库构建 | ✅ | ESM 161.52 kB（gzip 43.25 kB）/ UMD 130.07 kB（gzip 39.06 kB）+ `.d.ts` |
+| 单元测试 | ✅ **34 / 34** | 9 个文件；逻辑模块行覆盖率 48.4% |
+| 端到端测试 | ✅ **13 / 13** | 无头 Chrome 154，26 s |
+| 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
+| CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
-| 内置控制条 | ✅ | 控制条存在；截图 754 KB、1.2s 录制 245 KB（软解 WebGL 截图 466 KB） |
+| 内置控制条 | ✅ | 截图 758 KB、1.2s 录制 250 KB、倍速 1.5x；软解 WebGL 截图 467 KB |
 | 4K 摄像机 + G.711 | ✅ | 3840×2160 MSE 25fps；音源本身静音（峰值 0.7%） |
 | 错误路径 | ✅ | 4xx 不重试，透传服务端 JSON 原因 |
 | 已知缺口 | ⚠️ | 见第 8 节（HEVC 硬解、Safari/Firefox、AES-128 等） |
@@ -92,30 +94,30 @@ dist/types/*.d.ts
 | `pipeline.test.ts` | Timeline 归零/起始偏移/单调 DTS、Segmenter 关键帧切分与时长 | 4/4 ✅ |
 | `soft.test.ts` | High profile 拒绝、Baseline 参数集注入、libde265 参数集、模块缺失错误 | 4/4 ✅ |
 
-运行时间 163 ms。覆盖率重点：容器解析、编解码配置、时间线、分片、软解适配器。
+运行时间约 0.2 s。覆盖率重点：容器解析、编解码配置、时间线、分片、软解适配器。
 
 ---
 
 ## 5. 端到端测试（13 / 13）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。总墙钟时间 **29 s**（含公网拉流与本地 fixture）。
+音频峰值」。总墙钟时间 **26 s**（含公网拉流与本地 fixture）。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
-| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 21 | MSE AAC | 2.0 s | ✅ |
+| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 16 | MSE AAC | 2.4 s | ✅ |
 | 2 | `flv-mse` | HTTP-FLV | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
-| 3 | `mp4-mse` | MP4 | MSE | 960×540 | 32 | 32 | 0 | MSE AAC | 4.8 s | ✅ |
+| 3 | `mp4-mse` | MP4 | MSE | 960×540 | 30 | 30 | 0 | MSE AAC | 1.6 s | ✅ |
 | 4 | `hevc-software` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.3 s | ✅ |
-| 5 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
-| 6 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 31 | 31 | 0 | WebAudio AAC | 1.2 s | ✅ |
+| 5 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 32 | 32 | 0 | — | 1.3 s | ✅ |
+| 6 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 35 | 35 | 0 | WebAudio AAC | 1.6 s | ✅ |
 | 7 | `hls-fmp4` | HLS (fMP4 + 独立音轨) | MSE | 960×540 | 61 | 61 | 0 | MSE AAC | 1.2 s | ✅ |
 | 8 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
-| 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 1 | 无音轨 | 1.2 s | ✅ |
+| 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 0 | 无音轨 | 1.2 s | ✅ |
 | 10 | `g711-tone` | HTTP-FLV | MSE | 640×360 | 27 | 27 | 0 | **G.711 峰值 49.2%** | 1.2 s | ✅ |
-| 11 | `controls` | MP4 | MSE | 960×540 | 8 | 8 | 0 | MSE AAC | 3.2 s | ✅ |
+| 11 | `controls` | MP4 | MSE | 960×540 | 30 | 30 | 0 | MSE AAC | 2.8 s | ✅ |
 | 12 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
-| 13 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 58 | 58 | 16 | MSE AAC | 2.0 s | ✅ |
+| 13 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 56 | 56 | 12 | MSE AAC | 2.0 s | ✅ |
 
 \* fps/帧数取自测试停止瞬间的 1 秒统计窗口，只用于证明解码在推进，不是基准分。
 
@@ -129,10 +131,23 @@ dist/types/*.d.ts
 - 场景 10 的 fixture 由公开 FLV 改造：把音频 tag 替换为 8 kHz / 1 kHz A-law 正弦音，
   断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`；
 - 场景 4 在软解/WebGL 渲染下调用 `player.snapshot()`，截图 **466 KB**；
-- 场景 11 通过 CDP 调用 `player.snapshot()` 与 `startRecording()/stopRecording()`：
-  控制条存在，截图 **754 KB**，1.2s 录制 **245 KB**（MediaRecorder/WebM）。
+- 场景 11 通过 CDP 调用 `player.snapshot()`、`startRecording()/stopRecording()` 和
+  `setPlaybackRate(1.5)`：控制条存在，截图 **758 KB**，1.2s 录制 **250 KB**，
+  倍速读回 1.5。
 
-### 5.1 音频链路
+### 5.1 覆盖率（单元测试）
+
+覆盖率只统计纯逻辑模块（codec / demux / remux / pipeline / protocol / soft / utils）；
+renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
+
+| 指标 | 结果 | 阈值 |
+|---|---:|---:|
+| Statements | 46.31% | 40% |
+| Branches | 30.10% | 25% |
+| Functions | 49.82% | 40% |
+| Lines | 48.36% | 40% |
+
+### 5.2 音频链路
 
 | 指标（`stats`） | 场景 10 实测 | 说明 |
 |---|---|---|
@@ -233,6 +248,9 @@ npm ci
 npm run typecheck          # 静态类型
 npm test                   # 34 个单元测试
 npm run build              # ESM + UMD + d.ts
+npm run lint               # ESLint
+npm run format:check       # Prettier
+npm run test:coverage      # 覆盖率（带阈值）
 npm run test:e2e           # 13 个真实 Chrome 场景
 ```
 

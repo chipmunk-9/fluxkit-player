@@ -9,6 +9,9 @@
 | [TEST-REPORT.md](./TEST-REPORT.md) | 全量测试报告（34 单元 / 13 E2E） |
 | [test-logs/](./test-logs/) | 测试原始日志与环境探测结果 |
 | [PUBLISHING.md](./PUBLISHING.md) | npm 发布流程与包名说明 |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
+| [../SECURITY.md](../SECURITY.md) | 安全策略 |
+| [../THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) | 第三方许可证（LGPL/Apache/CC-BY） |
 
 ## 一分钟上手
 

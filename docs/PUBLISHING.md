@@ -77,6 +77,19 @@ LICENSE
 
 `demo/`、`e2e/`、`docs/`、测试与源码不会进入 npm 包。
 
+## GitHub Actions 自动发布
+
+仓库包含 `.github/workflows/publish.yml`：
+
+- 在 GitHub 创建 **Release**（或手动 workflow_dispatch）触发；
+- 需要仓库 Secret `NPM_TOKEN`（Granular Token，带 **Bypass 2FA**）；
+- 使用 `npm publish --provenance --access public`，并生成供应链 provenance。
+
+```bash
+git tag v0.1.1 && git push origin v0.1.1
+# GitHub → Releases → Draft a new release → Publish
+```
+
 ## 回滚
 
 npm 允许在 72 小时内 unpublish：

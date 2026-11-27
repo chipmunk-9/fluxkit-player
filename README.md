@@ -471,6 +471,14 @@ test/                  vitest 单元测试
 e2e/                   无头 Chrome 端到端脚本
 ```
 
+## 质量
+
+- **34** 个单元测试（codec / demux / remux / pipeline / soft / G.711）
+- **13** 个真实 Chrome E2E 场景（MSE / WebCodecs / WASM / 控制条 / 音频）
+- ESLint + Prettier，覆盖率阈值（statements 40% / branches 25%）
+- GitHub Actions：typecheck + lint + test + build + E2E；Release 自动发布
+- 详情见 [测试报告](docs/TEST-REPORT.md)
+
 ## 发布
 
 ```bash
