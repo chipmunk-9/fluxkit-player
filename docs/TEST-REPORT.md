@@ -1,9 +1,9 @@
 # FluxKit 全量测试报告
 
-- **日期**：2026-11-26
-- **被测代码**：`375f398`（功能源码；其后仅做文档与发布清理，源码未变）
-- **结论**：**通过**。静态检查、构建、34 个单元测试、11 个真实浏览器端到端场景全部通过；
-  另有 4K 摄像机 + G.711、静音、服务端错误透传专项验证通过。
+- **日期**：2026-11-27
+- **被测代码**：`76ca109`（`feat: audio diagnostics (peak/state/path) and 1kHz G.711 tone e2e`）
+- **结论**：**通过**。静态检查、构建、34 个单元测试、12 个真实浏览器端到端场景全部通过；
+  音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
 
 ---
@@ -15,8 +15,9 @@
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
 | 库构建 | ✅ | ESM 132.31 kB（gzip 35.73 kB）/ UMD 104.38 kB（gzip 32.12 kB）+ `.d.ts` |
 | 单元测试 | ✅ **34 / 34** | 9 个文件，163 ms |
-| 端到端测试 | ✅ **11 / 11** | 无头 Chrome 154，真实网络 / 真实 MSE / WebCodecs / WASM |
-| 4K 摄像机 + G.711 | ✅ | 3840×2160 MSE 25fps，G.711 A-law 音频旁路 |
+| 端到端测试 | ✅ **12 / 12** | 无头 Chrome 154，真实网络 / MSE / WebCodecs / WASM |
+| 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
+| 4K 摄像机 + G.711 | ✅ | 3840×2160 MSE 25fps；音源本身静音（峰值 0.7%） |
 | 错误路径 | ✅ | 4xx 不重试，透传服务端 JSON 原因 |
 | 已知缺口 | ⚠️ | 见第 8 节（HEVC 硬解、Safari/Firefox、AES-128 等） |
 
@@ -94,37 +95,51 @@ dist/types/*.d.ts
 
 ---
 
-## 5. 端到端测试（11 / 11）
+## 5. 端到端测试（12 / 12）
 
-真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率」。
-总墙钟时间 **22 s**（含公网拉流与本地 fixture）。
+真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
+音频峰值」。总墙钟时间 **24 s**（含公网拉流与本地 fixture）。
 
-| # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 耗时 | 结果 |
-|---|---|---|---|:--:|---|--:|--:|--:|:--:|
-| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 56 | 56 | 15 | 2.4 s | ✅ |
-| 2 | `flv-mse` | HTTP-FLV | MSE | 640×360 | 25 | 25 | 0 | 1.2 s | ✅ |
-| 3 | `mp4-mse` | MP4 | MSE | 960×540 | 28 | 28 | 0 | 1.2 s | ✅ |
-| 4 | `hevc-software` | MP4 (HEVC) | **software** | 1280×720 | 32.9 | 33 | 0 | 1.2 s | ✅ |
-| 5 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 32.9 | 33 | 0 | 1.2 s | ✅ |
-| 6 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 31 | 31 | 0 | 1.6 s | ✅ |
-| 7 | `hls-fmp4` | HLS (fMP4 + 独立音轨) | MSE | 960×540 | 60 | 60 | 0 | 1.2 s | ✅ |
-| 8 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 24.9 | 25 | 0 | 1.2 s | ✅ |
-| 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 0 | 1.2 s | ✅ |
-| 10 | `error-json` | 404 JSON | — | — | — | — | — | 0.4 s | ✅ |
-| 11 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 16 | 2.4 s | ✅ |
+| # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
+|---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
+| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 16 | MSE AAC | 2.4 s | ✅ |
+| 2 | `flv-mse` | HTTP-FLV | MSE | 640×360 | 26 | 26 | 0 | MSE AAC | 1.6 s | ✅ |
+| 3 | `mp4-mse` | MP4 | MSE | 960×540 | 28 | 28 | 0 | MSE AAC | 1.6 s | ✅ |
+| 4 | `hevc-software` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
+| 5 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
+| 6 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 31 | 31 | 0 | WebAudio AAC | 1.6 s | ✅ |
+| 7 | `hls-fmp4` | HLS (fMP4 + 独立音轨) | MSE | 960×540 | 61 | 61 | 0 | MSE AAC | 1.2 s | ✅ |
+| 8 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
+| 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 0 | 无音轨 | 1.2 s | ✅ |
+| 10 | `g711-tone` | HTTP-FLV | MSE | 640×360 | 27 | 27 | 0 | **G.711 峰值 49.2%** | 1.2 s | ✅ |
+| 11 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
+| 12 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 13 | MSE AAC | 2.4 s | ✅ |
 
 \* fps/帧数取自测试停止瞬间的 1 秒统计窗口，只用于证明解码在推进，不是基准分。
 
 补充说明：
 
-- 场景 1 与 11 的 15/16 丢帧发生在 MSE 首帧缓冲阶段，之后稳定；
-- 场景 10 断言错误为 `HTTP 404: 无效的流地址`，同时验证 4xx 不重试（0.4 s 返回）；
+- 场景 1 与 12 的 16/13 丢帧发生在 MSE 首帧缓冲阶段，之后稳定；
+- 场景 11 断言错误为 `HTTP 404: 无效的流地址`，同时验证 4xx 不重试（0.4 s 返回）；
 - 场景 8 使用内置的最小 WebSocket 服务器推送 FLV 二进制帧；
-- 场景 9 使用 Apple 测试流拼出的单文件 fMP4（init + 2 fragment），验证非 HLS 的
-  HTTP-FMP4 流式解析；
-- 场景 7 验证 `EXT-X-MEDIA` 独立音轨（视频 + 音频两个 fMP4 流）合并播放。
+- 场景 9 使用 Apple 测试流拼出的单文件 fMP4（init + 2 fragment）；
+- 场景 7 验证 `EXT-X-MEDIA` 独立音轨合并播放；
+- 场景 10 的 fixture 由公开 FLV 改造：把音频 tag 替换为 8 kHz / 1 kHz A-law 正弦音，
+  断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`。
 
----
+### 5.1 音频链路
+
+| 指标（`stats`） | 场景 10 实测 | 说明 |
+|---|---|---|
+| `audioCodec` | G.711 A-law | FLV `soundFormat=7` |
+| `decodedAudioFrames` | 2523 | Web Audio 解码帧数 |
+| `audioPeak` | 0.492 | 最近 1 秒峰值，证明 PCM 不是静音 |
+| `audioState` | running | AudioContext 已运行 |
+| `audioPath` | webaudio | MSE 视频 + Web Audio 音频旁路 |
+| `audioVolume` | 0（页面默认静音） | 峰值在增益前测量，不受静音影响 |
+
+`audioPeak` 采用全量扫描（避免 1 kHz / 8 kHz 的整除步长混叠），并保留 3 秒，
+避免 VOD 音频集中解码后峰值过快归零。
 
 ## 6. 功能覆盖矩阵
 
@@ -142,7 +157,8 @@ dist/types/*.d.ts
 | H.265 · WASM 软解 | ✅ | `hevc-software`、`hevc-auto` |
 | H.265 · MSE / WebCodecs | ⚠️ | 本机无平台 HEVC 解码器，未覆盖 |
 | AAC | ✅ | MSE 与 WebCodecs 场景 |
-| G.711 A-law / μ-law | ✅ 单元 / ✅ 手工 | `g711.test.ts`、摄像机验证 |
+| G.711 A-law / μ-law | ✅ 自动化 + 单元 | `g711-tone`（峰值 49.2%）、`g711.test.ts` |
+| 音频诊断（peak/state/path） | ✅ 自动化 | `g711-tone` 的 `audio*` 指标 |
 | 404 / 服务端错误透传 | ✅ | `error-json` |
 | 静音 / 音量（含 WebAudio 旁路） | ✅ 手工 | demo 「取消静音」 |
 | Seek | ⚠️ 未自动化 | HLS VOD 重启逻辑未纳入 E2E |
@@ -157,10 +173,10 @@ dist/types/*.d.ts
 
 - URL：`/zlm/live/IPC_025.live.flv`（开发代理绕过自签证书）
 - 结果：MSE 硬解，**3840×2160 @ 25 fps**，缓冲约 1.2 s
-- 音频：`编码 = H.264 / G.711 A-law`，`音频帧` 持续增长（249 → 416 …）
-- **但音频内容是静音**：抓取 250 个音频 tag / 80,000 采样点，
-  最大幅度 168 / 32767（0.5% 满幅），均值 17 → 摄像机麦克风未开/无输入，
-  播放器链路正常。
+- 音频：`编码 = H.264 / G.711 A-law`，`音频帧` 322、`audioState = running`、
+  `audioVolume = 100%`，但 `audioPeak = 0.7%`。
+- 结合抓包统计（250 个音频 tag / 80,000 采样点，最大 168/32767、均值 17），
+  结论是**摄像机麦克风未开/无输入**；播放器链路已由 1 kHz 测试音证明。
 
 ### 7.2 ZLMediaKit `.live.mp4`
 
@@ -193,7 +209,7 @@ dist/types/*.d.ts
 | 3 | HLS 直播 reload / 不连续序列 | 无自动化 | 搭本地直播源 + 断点用例 |
 | 4 | Seek（HLS VOD 重启、缓存外跳转） | 未自动化 | 增加 E2E seek 断言 |
 | 5 | 断线重连、重试退避 | 未自动化 | 注入 5xx/超时故障 |
-| 6 | 真实 G.711 声音 | 摄像机音频为静音 | 用带麦克风的源验证 |
+| 6 | 摄像机音源本身静音 | 听不到声音，但链路已由 1 kHz 测试音证明 | 在摄像机侧开启麦克风 |
 | 7 | 4K 长时播放稳定性 | 未测泄漏/内存增长 | 1 小时 + heap snapshot |
 | 8 | H.264 High profile 软解 | h264bsd 仅 Baseline | 换 OpenH264/FFmpeg WASM 后端 |
 | 9 | HLS AES-128、Dolby ac-3/ec-3 | 明确不支持 | 按需实现 |
@@ -210,7 +226,7 @@ npm ci
 npm run typecheck          # 静态类型
 npm test                   # 34 个单元测试
 npm run build              # ESM + UMD + d.ts
-npm run test:e2e           # 11 个真实 Chrome 场景
+npm run test:e2e           # 12 个真实 Chrome 场景
 ```
 
 `test:e2e` 需要 `google-chrome` 与公网（会下载公开 HLS/FLV/MP4 流和一段 720p HEVC 样本），
@@ -221,6 +237,7 @@ npm run test:e2e           # 11 个真实 Chrome 场景
 ## 10. 结论
 
 - 核心链路（解封装 → 时间线 → 分片 → MSE/WebCodecs/软解）全部通过真实流验证；
+- G.711 音频链路通过 1 kHz 测试音验证（峰值 49.2%），并新增 peak/state/path 诊断；
 - H.265 在无平台解码器的环境能自动落到 libde265 软解并稳定播放；
 - HTTP-FLV / WS-FLV / MP4 / HTTP-FMP4 / HLS(TS/fMP4) 六类输入均有自动化覆盖；
 - G.711、4xx 错误透传、静音同步等近期改动验证通过；
