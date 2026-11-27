@@ -1,8 +1,8 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-27
-- **被测代码**：`8a455c6`（live 断线重连、FLV VOD 时长、HLS 重试、控制条/工具链）
-- **结论**：**通过**。静态检查、构建、34 个单元测试、14 个真实浏览器端到端场景全部通过；
+- **被测代码**：`e824932`（Worker 软解、live 重连、FLV VOD 时长、控制条/工具链）
+- **结论**：**通过**。静态检查、构建、34 个单元测试、15 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
 
@@ -13,13 +13,14 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 164.75 kB（gzip 44.16 kB）/ UMD 132.88 kB（gzip 39.80 kB）+ `.d.ts` |
-| 单元测试 | ✅ **34 / 34** | 9 个文件；逻辑模块行覆盖率 48.4% |
-| 端到端测试 | ✅ **14 / 14** | 无头 Chrome 154，约 30 s |
+| 库构建 | ✅ | ESM 171.88 kB（gzip 45.76 kB）/ UMD 138.44 kB（gzip 41.24 kB）+ `.d.ts` |
+| 单元测试 | ✅ **34 / 34** | 9 个文件；逻辑模块行覆盖率 46.7% |
+| 端到端测试 | ✅ **15 / 15** | 无头 Chrome 154，32 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
-| 内置控制条 | ✅ | 截图 758 KB、1.2s 录制 248 KB、倍速 1.5x；软解 WebGL 截图 466 KB |
+| 内置控制条 | ✅ | 截图 764 KB、1.2s 录制 254 KB、倍速 1.5x；软解 WebGL 截图 466 KB |
+| 软解 Worker | ✅ | 720p Worker 解码，`decodeWorker = true`，33fps |
 | 直播断线重连 | ✅ | 本地 flaky FLV：断连 1 次，指数退避后恢复 |
 | 4K 摄像机 + G.711 | ✅ | 3840×2160 MSE 25fps；音源本身静音（峰值 0.7%） |
 | 错误路径 | ✅ | 4xx 不重试，透传服务端 JSON 原因 |
@@ -72,8 +73,8 @@
 产物：
 
 ```
-dist/fluxkit.js      164.75 kB │ gzip 44.16 kB
-dist/fluxkit.umd.cjs 132.88 kB │ gzip 39.80 kB
+dist/fluxkit.js      171.88 kB │ gzip 45.76 kB
+dist/fluxkit.umd.cjs 138.44 kB │ gzip 41.24 kB
 dist/types/*.d.ts
 ```
 
@@ -99,46 +100,45 @@ dist/types/*.d.ts
 
 ---
 
-## 5. 端到端测试（14 / 14）
+## 5. 端到端测试（15 / 15）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。总墙钟时间 **约 30 s**（含公网拉流、本地 fixture 和一次断线重连）。
+音频峰值」。总墙钟时间 **32 s**（含公网拉流、本地 fixture、Worker 软解和一次断线重连）。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
-| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 55 | 55 | 15 | MSE AAC | 2.8 s | ✅ |
+| 1 | `hls-mse` | HLS (TS) | MSE | 1920×1080 | 56 | 56 | 12 | MSE AAC | 2.8 s | ✅ |
 | 2 | `flv-mse` | HTTP-FLV | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
 | 3 | `mp4-mse` | MP4 | MSE | 960×540 | 30 | 30 | 0 | MSE AAC | 2.0 s | ✅ |
-| 4 | `hevc-software` | MP4 (HEVC) | **software** | 1280×720 | 32 | 32 | 0 | — | 1.3 s | ✅ |
-| 5 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 32 | 32 | 0 | — | 1.2 s | ✅ |
-| 6 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 35 | 35 | 0 | WebAudio AAC | 1.6 s | ✅ |
-| 7 | `hls-fmp4` | HLS (fMP4 + 独立音轨) | MSE | 960×540 | 61 | 61 | 0 | MSE AAC | 1.2 s | ✅ |
-| 8 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
-| 9 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 1 | 无音轨 | 1.2 s | ✅ |
-| 10 | `g711-tone` | HTTP-FLV | MSE | 640×360 | 27 | 27 | 0 | **G.711 峰值 49.2%** | 1.2 s | ✅ |
-| 11 | `controls` | MP4 | MSE | 960×540 | 30 | 30 | 0 | MSE AAC | 2.8 s | ✅ |
-| 12 | `reconnect` | HTTP-FLV（flaky server） | MSE | 640×360 | 24 | 24 | 0 | MSE AAC | 2.0 s | ✅ |
-| 13 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
-| 14 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 54 | 54 | 15 | MSE AAC | 2.4 s | ✅ |
+| 4 | `hevc-software` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
+| 5 | `hevc-software-worker` | MP4 (HEVC) | **software · Worker** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
+| 6 | `hevc-auto` | MP4 (HEVC) | **software** | 1280×720 | 33 | 33 | 0 | — | 1.2 s | ✅ |
+| 7 | `mp4-webcodecs` | MP4 | WebCodecs | 960×540 | 33 | 33 | 0 | WebAudio AAC | 2.0 s | ✅ |
+| 8 | `hls-fmp4` | HLS (fMP4 + 独立音轨) | MSE | 960×540 | 60 | 60 | 0 | MSE AAC | 1.2 s | ✅ |
+| 9 | `ws-flv` | WS-FLV（本地 WS server） | MSE | 640×360 | 25 | 25 | 0 | MSE AAC | 1.2 s | ✅ |
+| 10 | `http-fmp4` | HTTP-FMP4（init+2 分片） | MSE | 960×540 | 64 | 64 | 0 | 无音轨 | 1.2 s | ✅ |
+| 11 | `g711-tone` | HTTP-FLV | MSE | 640×360 | 27 | 27 | 0 | **G.711 峰值 49.2%** | 1.2 s | ✅ |
+| 12 | `controls` | MP4 | MSE | 960×540 | 31 | 31 | 0 | MSE AAC | 3.2 s | ✅ |
+| 13 | `reconnect` | HTTP-FLV（flaky server） | MSE | 640×360 | 24 | 24 | 0 | MSE AAC | 2.0 s | ✅ |
+| 14 | `error-json` | 404 JSON | — | — | — | — | — | — | 0.4 s | ✅ |
+| 15 | `hls-auto` | HLS (TS) | MSE | 1920×1080 | 57 | 57 | 13 | MSE AAC | 2.0 s | ✅ |
 
 \* fps/帧数取自测试停止瞬间的 1 秒统计窗口，只用于证明解码在推进，不是基准分。
 
 补充说明：
 
-- 场景 1 与 14 的 15 丢帧发生在 MSE 首帧缓冲阶段，之后稳定；
-- 场景 11 断言错误为 `HTTP 404: 无效的流地址`，同时验证 4xx 不重试（0.4 s 返回）；
-- 场景 8 使用内置的最小 WebSocket 服务器推送 FLV 二进制帧；
-- 场景 9 使用 Apple 测试流拼出的单文件 fMP4（init + 2 fragment）；
-- 场景 7 验证 `EXT-X-MEDIA` 独立音轨合并播放；
-- 场景 10 的 fixture 由公开 FLV 改造：把音频 tag 替换为 8 kHz / 1 kHz A-law 正弦音，
-  断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`；
+- 场景 1 与 15 的 12/13 丢帧发生在 MSE 首帧缓冲阶段，之后稳定；
 - 场景 4 在软解/WebGL 渲染下调用 `player.snapshot()`，截图 **466 KB**；
-- 场景 11 通过 CDP 调用 `player.snapshot()`、`startRecording()/stopRecording()` 和
-  `setPlaybackRate(1.5)`：控制条存在，截图 **758 KB**，1.2s 录制 **248 KB**，
+- 场景 5 与 4 使用同一 HEVC fixture，但软解在 Worker 中运行：
+  主线程只接收 `ImageBitmap`，`stats.decodeWorker = true`，33fps；
+- 场景 11 的 fixture 由公开 FLV 改造：把音频 tag 替换为 8 kHz / 1 kHz A-law 正弦音，
+  断言 `audioPeak ≥ 0.1`，实测 **0.492**、2523 个音频帧、`audioState = running`；
+- 场景 12 通过 CDP 调用 `player.snapshot()`、`startRecording()/stopRecording()` 和
+  `setPlaybackRate(1.5)`：控制条存在，截图 **764 KB**，1.2s 录制 **254 KB**，
   倍速读回 1.5；
-- 场景 12 用本地 flaky FLV server 在第 700 KB 处强制断连（无 Content-Length），
+- 场景 13 用本地 flaky FLV server 在第 700 KB 处强制断连（无 Content-Length），
   客户端按 1 s 指数退避重连，`reconnects = 1`，恢复播放；
-- HTTP-FLV VOD 的 `duration` 现在来自 `onMetaData`（测试 fixture 为 90.12s），
+- HTTP-FLV VOD 的 `duration` 来自 `onMetaData`（测试 fixture 为 90.12s），
   有限 `Content-Length` 会被判定为点播，不会循环重连。
 
 ### 5.1 覆盖率（单元测试）
@@ -148,10 +148,10 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 | 指标 | 结果 | 阈值 |
 |---|---:|---:|
-| Statements | 46.31% | 40% |
-| Branches | 30.10% | 25% |
-| Functions | 49.82% | 40% |
-| Lines | 48.36% | 40% |
+| Statements | 44.86% | 40% |
+| Branches | 29.16% | 25% |
+| Functions | 47.17% | 40% |
+| Lines | 46.73% | 40% |
 
 ### 5.2 音频链路
 
@@ -190,6 +190,7 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 | 静音 / 音量（含 WebAudio 旁路） | ✅ 手工 | demo 「取消静音」 |
 | Seek | ⚠️ 未自动化 | HLS VOD 重启逻辑未纳入 E2E |
 | 断线重连 / 重试 | ✅ | `reconnect`（1 次断连后恢复） |
+| 软解 Worker | ✅ | `hevc-software-worker`（`decodeWorker=true`） |
 | HLS 直播 reload / 不连续 | ⚠️ 未自动化 | 公开流为 VOD |
 
 ---
@@ -257,7 +258,7 @@ npm run build              # ESM + UMD + d.ts
 npm run lint               # ESLint
 npm run format:check       # Prettier
 npm run test:coverage      # 覆盖率（带阈值）
-npm run test:e2e           # 14 个真实 Chrome 场景
+npm run test:e2e           # 15 个真实 Chrome 场景
 ```
 
 `test:e2e` 需要 `google-chrome` 与公网（会下载公开 HLS/FLV/MP4 流和一段 720p HEVC 样本），

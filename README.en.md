@@ -159,7 +159,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 14 real-Chrome E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 34 unit tests, 15 real-Chrome E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations
