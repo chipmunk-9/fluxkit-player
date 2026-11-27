@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `player.setQuality(bandwidth | 'auto')`, `qualitychange` event and
   `stats.variantBandwidth`; in-place switching at segment boundaries with MSE
   reconfiguration (no reload). Live HLS starts at the live edge.
+- HLS AES-256-GCM: WebCrypto AES-GCM decryption of `IV || ciphertext || tag`
+  segments and LL-HLS parts.
 - HLS AES-128: WebCrypto AES-CBC/PKCS#7 decryption for Media Segments and
   LL-HLS Partial Segments, key caching, explicit `IV` and media-sequence IV,
   `KEYFORMAT=identity`.
@@ -81,7 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 67 unit tests and 25 Chrome + 25 Firefox end-to-end scenarios.
+- 69 unit tests and 26 Chrome + 26 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 

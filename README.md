@@ -16,7 +16,7 @@
 
 - 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
-- Chrome 154 / Firefox 158 真实浏览器矩阵，各 25 个 E2E 场景
+- Chrome 154 / Firefox 158 真实浏览器矩阵，各 26 个 E2E 场景
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
 ---
@@ -72,16 +72,16 @@ await player.load('https://example.com/live/room1.flv');
 
 ### 容器 / 协议
 
-| 容器 / 协议      | 传输方式     | 状态 | 备注                                         |
-| ---------------- | ------------ | :--: | -------------------------------------------- |
-| HTTP-FLV         | `fetch` 流式 |  ✅  | 最常见的低延迟直播方案                       |
-| WS-FLV           | WebSocket    |  ✅  | 纯二进制帧                                   |
-| MP4              | HTTP         |  ✅  | faststart / moov 前置；moov 在尾部时回退原生 |
-| HTTP-FMP4        | HTTP         |  ✅  | 流式解析 `moof` / `mdat`，首帧即播           |
-| HLS (TS)         | HTTP         |  ✅  | VOD + 直播、主播放列表、字节范围、不连续重排 |
-| HLS (fMP4)       | HTTP         |  ✅  | `EXT-X-MAP`（含中途切换）、独立音轨          |
-| HLS AES-128 加密 | HTTP         |  ✅  | WebCrypto CBC/PKCS#7，支持 KEY/IV 轮换       |
-| MPEG-DASH        | —            |  ❌  | 不在 v0.1 范围                               |
+| 容器 / 协议     | 传输方式     | 状态 | 备注                                         |
+| --------------- | ------------ | :--: | -------------------------------------------- |
+| HTTP-FLV        | `fetch` 流式 |  ✅  | 最常见的低延迟直播方案                       |
+| WS-FLV          | WebSocket    |  ✅  | 纯二进制帧                                   |
+| MP4             | HTTP         |  ✅  | faststart / moov 前置；moov 在尾部时回退原生 |
+| HTTP-FMP4       | HTTP         |  ✅  | 流式解析 `moof` / `mdat`，首帧即播           |
+| HLS (TS)        | HTTP         |  ✅  | VOD + 直播、主播放列表、字节范围、不连续重排 |
+| HLS (fMP4)      | HTTP         |  ✅  | `EXT-X-MAP`（含中途切换）、独立音轨          |
+| HLS AES-128/GCM | HTTP         |  ✅  | AES-128-CBC / AES-256-GCM，支持 KEY/IV 轮换  |
+| MPEG-DASH       | —            |  ❌  | 不在 v0.1 范围                               |
 
 ### 解码路径
 
@@ -450,8 +450,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 
 ## 已知限制
 
-- **HLS AES-128** 依赖 WebCrypto 安全上下文（HTTPS 或 localhost）；非安全上下文会报
-  `HLS_DECRYPT_UNSUPPORTED`。
+- **HLS AES-128 / AES-256-GCM** 依赖 WebCrypto 安全上下文（HTTPS 或 localhost）；
+  非安全上下文会报 `HLS_DECRYPT_UNSUPPORTED`。
 - **MP4** 需要 faststart（`moov` 在 `mdat` 前）；否则自动回退原生播放。
 - **Dolby (ac-3 / ec-3)** 音轨不支持；HLS 会自动回退到同一主播放列表里的 AAC 音轨。
 - **G.711** 固定按 8 kHz 解码；部分摄像机 FLV 头里的采样率字段不可信，所以不采用它。
@@ -490,9 +490,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test               # 67 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e           # 25 个 Chrome 场景
-npm run test:e2e:firefox   # 25 个 Firefox 场景（geckodriver / WebDriver）
+npm run test               # 69 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
+npm run test:e2e           # 26 个 Chrome 场景
+npm run test:e2e:firefox   # 26 个 Firefox 场景（geckodriver / WebDriver）
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```
