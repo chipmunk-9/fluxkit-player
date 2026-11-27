@@ -34,6 +34,7 @@ export class AudioOutput {
   private volume: number;
   private destroyed = false;
   private clockSource: (() => number | null) | null = null;
+  private rate = 1;
 
   decodedFrames = 0;
 
@@ -171,11 +172,23 @@ export class AudioOutput {
   get clock(): number | null {
     if (this.clockSource) return this.clockSource();
     if (!this.anchored || !this.ctx) return null;
-    return this.anchorMedia + (this.ctx.currentTime - this.anchorCtx);
+    return this.anchorMedia + (this.ctx.currentTime - this.anchorCtx) * this.rate;
   }
 
   setClockSource(source: (() => number | null) | null): void {
     this.clockSource = source;
+  }
+
+  /** Changes the presentation rate; already-scheduled buffers finish at 1x. */
+  setRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    const clock = this.clock;
+    this.rate = Math.min(4, Math.max(0.25, rate));
+    if (this.ctx && clock !== null) {
+      this.anchored = true;
+      this.anchorMedia = clock;
+      this.anchorCtx = this.ctx.currentTime;
+    }
   }
 
   private ensureAudioContext(): AudioContext | null {
@@ -230,7 +243,7 @@ export class AudioOutput {
     if (external !== null && external !== undefined) {
       // Follow the video clock (MSE): schedule relative to how far this audio
       // chunk is from the current playhead.
-      const delay = pts - external;
+      const delay = (pts - external) / this.rate;
       if (delay < -0.3) return;
       if (delay > 2) return;
       startAt = now + Math.max(0, delay) + 0.02;
@@ -240,7 +253,7 @@ export class AudioOutput {
         this.anchorMedia = pts;
         this.anchorCtx = now + 0.06;
       }
-      startAt = this.anchorCtx + (pts - this.anchorMedia);
+      startAt = this.anchorCtx + (pts - this.anchorMedia) / this.rate;
       if (startAt < now + 0.01) {
         startAt = now + 0.04;
         this.anchorCtx = startAt;
@@ -255,6 +268,7 @@ export class AudioOutput {
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = this.rate;
     source.connect(this.gain);
     source.onended = () => {
       try {

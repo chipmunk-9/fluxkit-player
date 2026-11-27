@@ -42,6 +42,7 @@ export class WebCodecsRenderer implements Renderer {
   private anchored = false;
   private anchorWall = 0;
   private anchorMedia = 0;
+  private rate = 1;
 
   private decodedVideo = 0;
   private droppedVideo = 0;
@@ -228,7 +229,7 @@ export class WebCodecsRenderer implements Renderer {
   private mediaTime(): number {
     const audioClock = this.audio.clock;
     if (audioClock !== null) return audioClock;
-    return this.anchorMedia + (performance.now() - this.anchorWall) / 1000;
+    return this.anchorMedia + ((performance.now() - this.anchorWall) / 1000) * this.rate;
   }
 
   private startRaf(): void {
@@ -315,6 +316,17 @@ export class WebCodecsRenderer implements Renderer {
 
   setVolume(volume: number): void {
     this.audio.setVolume(volume);
+  }
+
+  setPlaybackRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    const now = this.anchored ? this.mediaTime() : 0;
+    this.rate = Math.min(4, Math.max(0.25, rate));
+    this.audio.setRate(this.rate);
+    if (this.anchored) {
+      this.anchorMedia = now;
+      this.anchorWall = performance.now();
+    }
   }
 
   flush(): void {

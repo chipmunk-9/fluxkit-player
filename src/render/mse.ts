@@ -361,6 +361,10 @@ export class MseRenderer implements Renderer {
     this.fallbackAudio?.setPaused(paused);
   }
 
+  setPlaybackRate(rate: number): void {
+    this.fallbackAudio?.setRate(rate);
+  }
+
   destroy(): void {
     this.destroyed = true;
     for (const sb of this.buffers.values()) {

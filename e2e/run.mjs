@@ -381,6 +381,50 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'software-rate',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
+    decoder: 'software',
+    soft: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      const started = performance.now();
+      const before = p.currentTime;
+      p.setPlaybackRate(2);
+      await new Promise((r) => setTimeout(r, 2000));
+      const elapsed = (performance.now() - started) / 1000;
+      const media = (p.currentTime - before) / 1000;
+      p.setPlaybackRate(1);
+      return {
+        ok: elapsed > 0 && media / elapsed > 1.4,
+        ratio: Math.round((media / elapsed) * 100) / 100,
+        media: Math.round(media * 100) / 100,
+        elapsed: Math.round(elapsed * 100) / 100,
+      };
+    })()`,
+  },
+  {
+    name: 'canvas-seek',
+    url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
+    decoder: 'webcodecs',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      await p.seek(6000);
+      const started = performance.now();
+      while (p.currentTime < 5_900 && performance.now() - started < 8_000) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      return {
+        ok: p.currentTime >= 5_900 && p.currentTime < 9_000 && p.decoderMode === 'webcodecs',
+        time: Math.round(p.currentTime),
+        decoder: p.decoderMode,
+        frames: p.stats.decodedVideoFrames,
+      };
+    })()`,
+  },
+  {
     name: 'hevc-auto',
     url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
     decoder: 'auto',
@@ -1152,6 +1196,7 @@ if (
       s.name === 'hls-discontinuity' ||
       s.name === 'hls-abr' ||
       s.name === 'hls-tracks' ||
+      s.name === 'canvas-seek' ||
       s.name === 'llhls-parts' ||
       s.name === 'hls-aes128' ||
       s.name.startsWith('hevc-'),
@@ -1171,6 +1216,7 @@ if (
         s.name !== 'hls-discontinuity' &&
         s.name !== 'hls-abr' &&
         s.name !== 'hls-tracks' &&
+        s.name !== 'canvas-seek' &&
         s.name !== 'llhls-parts' &&
         s.name !== 'hls-aes128' &&
         !s.name.startsWith('hevc-'),

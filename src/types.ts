@@ -132,6 +132,7 @@ export interface Renderer {
   resumeAudio?(): Promise<void> | void;
   setVolume?(volume: number): void;
   setPaused?(paused: boolean): void;
+  setPlaybackRate?(rate: number): void;
   /** Video stream for MediaRecorder (canvas or <video>). */
   captureStream?(): MediaStream | null;
   /** Separate Web Audio stream (G.711 side channel / WebCodecs). */

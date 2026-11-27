@@ -188,6 +188,8 @@ export class FluxKit {
   private preferredAudioId?: string;
   private activeSubtitleId: string | null = null;
   private subtitleRenderer: SubtitleRenderer | null = null;
+  private pipVideo: HTMLVideoElement | null = null;
+  private pipStream: MediaStream | null = null;
   private reconnectAttempts = 0;
   private reconnectTimer = 0;
   private reconnectResetTimer = 0;
@@ -587,11 +589,12 @@ export class FluxKit {
     await this.load(this.lastUrl || this.url, { autoplay: true });
   }
 
-  /** Playback rate (MSE / native only; canvas renderers are presented at 1x). */
+  /** Playback rate for native/MSE and canvas (WebCodecs / software) renderers. */
   setPlaybackRate(rate: number): void {
     const value = Math.min(4, Math.max(0.25, Number.isFinite(rate) ? rate : 1));
     this.playbackRateValue = value;
     if (this.nativeMode || this.renderer?.mode === 'mse') this.video.playbackRate = value;
+    this.renderer?.setPlaybackRate?.(value);
   }
 
   /** Available HLS alternate audio tracks. */
@@ -664,14 +667,69 @@ export class FluxKit {
     try {
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
+        this.cleanupPip();
+        return;
+      }
+
+      const canvasMode = this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software';
+      if (canvasMode) {
+        const stream = this.buildRecordingStream();
+        if (!stream) throw new FluxKitError('PIP_UNSUPPORTED', 'canvas capture is not available');
+        const pip = document.createElement('video');
+        pip.muted = true;
+        pip.playsInline = true;
+        pip.srcObject = stream;
+        pip.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+        document.body.appendChild(pip);
+        this.pipVideo = pip;
+        this.pipStream = stream;
+        pip.addEventListener('leavepictureinpicture', () => this.cleanupPip(), { once: true });
+        await new Promise<void>((resolve, reject) => {
+          if (pip.readyState >= 1) return resolve();
+          const timer = window.setTimeout(() => reject(new Error('PiP video metadata timeout')), 5000);
+          pip.addEventListener(
+            'loadedmetadata',
+            () => {
+              window.clearTimeout(timer);
+              resolve();
+            },
+            { once: true },
+          );
+        });
+        await pip.play();
+        const request = (
+          pip as HTMLVideoElement & {
+            requestPictureInPicture?: () => Promise<PictureInPictureWindow>;
+          }
+        ).requestPictureInPicture;
+        if (!request) throw new FluxKitError('PIP_UNSUPPORTED', 'Picture-in-Picture is not available');
+        await request.call(pip);
       } else if (video.requestPictureInPicture) {
         await video.requestPictureInPicture();
       } else {
         throw new FluxKitError('PIP_UNSUPPORTED', 'Picture-in-Picture is not available');
       }
     } catch (err) {
+      this.cleanupPip();
       this.emitter.emit('error', new FluxKitError('PIP_FAILED', 'Picture-in-Picture failed', err));
     }
+  }
+
+  private cleanupPip(): void {
+    const video = this.pipVideo;
+    const stream = this.pipStream;
+    this.pipVideo = null;
+    this.pipStream = null;
+    if (video) {
+      try {
+        video.pause();
+      } catch {
+        // ignore
+      }
+      video.srcObject = null;
+      video.remove();
+    }
+    if (stream) for (const track of stream.getTracks()) track.stop();
   }
 
   private setLoading(loading: boolean, url?: string): void {
@@ -711,6 +769,12 @@ export class FluxKit {
         await this.restartAt(ms);
         return;
       }
+    } else if (!this.live && this.protocol === 'hls') {
+      // WebCodecs / software canvas: restart the HLS source at the target time.
+      this.pendingSeek = ms;
+      await this.restartAt(ms);
+      this.emitter.emit('seeked', { time: ms });
+      return;
     }
 
     this.emitter.emit(
@@ -722,6 +786,7 @@ export class FluxKit {
   /** Tear down the current stream but keep the player reusable. */
   stop(): void {
     this.cancelReconnect();
+    this.cleanupPip();
     this.subtitleRenderer?.destroy();
     this.subtitleRenderer = null;
     this.activeSubtitleId = null;
@@ -739,6 +804,7 @@ export class FluxKit {
     if (this.destroyed) return;
     this.destroyed = true;
     this.cancelReconnect();
+    this.cleanupPip();
     this.subtitleRenderer?.destroy();
     this.subtitleRenderer = null;
     this.stopInternal();
@@ -941,6 +1007,7 @@ export class FluxKit {
 
     this.renderer = renderer;
     if (renderer.mode === 'mse') this.video.playbackRate = this.playbackRateValue;
+    renderer.setPlaybackRate?.(this.playbackRateValue);
     this.showRenderer(renderer.mode);
 
     // Tracks may have arrived while the renderer was being created.
@@ -1159,7 +1226,11 @@ export class FluxKit {
     try {
       await this.source.start();
       await this.readyDeferred.promise;
-      if (seek && loadId === this.loadId) this.pendingSeek = ms;
+      if (seek && loadId === this.loadId) {
+        // MSE seeks through the pendingSeek path; canvas renderers already
+        // start their clock at `ms` and must not keep a stale pending seek.
+        this.pendingSeek = this.renderer?.mode === 'mse' ? ms : null;
+      }
     } catch (err) {
       this.onSourceError(err instanceof Error ? err : new Error(String(err)));
     }
