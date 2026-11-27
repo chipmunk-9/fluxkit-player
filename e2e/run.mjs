@@ -428,6 +428,7 @@ const scenarios = [
         subtitle: p.subtitleTracks,
         text,
         time: Math.round(p.currentTime),
+        audioOk,
       };
     })()`,
   },

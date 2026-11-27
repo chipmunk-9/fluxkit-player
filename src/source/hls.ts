@@ -271,8 +271,10 @@ export class HlsSource implements MediaSourceLike {
 
     let index = 0;
     if (this.startMs > 0) {
+      // Pick the segment that contains the target time, not the one after it.
+      const target = this.startMs / 1000;
       let elapsed = 0;
-      while (index < playlist.segments.length - 1 && elapsed * 1000 < this.startMs) {
+      while (index < playlist.segments.length - 1 && elapsed + playlist.segments[index].duration <= target) {
         elapsed += playlist.segments[index].duration;
         index++;
       }

@@ -1356,10 +1356,20 @@ export class FluxKit {
 
     if (this.pendingSeek !== null && !this.nativeMode) {
       const target = this.pendingSeek / 1000;
-      if (this.renderer?.mode === 'mse' && bufferedContains(this.video.buffered, target, 0.5)) {
-        this.video.currentTime = target;
-        this.emitter.emit('seeked', { time: this.pendingSeek });
-        this.pendingSeek = null;
+      if (this.renderer?.mode === 'mse') {
+        const buffered = this.video.buffered;
+        for (let i = 0; i < buffered.length; i++) {
+          const start = buffered.start(i);
+          const end = buffered.end(i);
+          if (target >= start - 0.5 && target <= end + 0.5) {
+            // A restart can put the first sample a few ms after the requested
+            // time; seeking before buffered.start() leaves the video stalled.
+            this.video.currentTime = Math.max(start + 0.01, Math.min(target, end - 0.02));
+            this.emitter.emit('seeked', { time: this.pendingSeek });
+            this.pendingSeek = null;
+            break;
+          }
+        }
       }
     }
   }
