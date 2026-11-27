@@ -480,6 +480,8 @@ AES-128 CBC 加密已支持：
 - 给媒体源配 **有效 TLS 证书**，并设置正确的 CORS；
 - 低延迟直播优先 **HTTP-FLV / WS-FLV**，HLS 作为兼容兜底；
 - HLS 分片和播放列表失败会自动重试（3 次），直播 MSE 会裁剪 30s 之前的缓冲；
+- WebCodecs / 软解等画布路径也支持 `seek()`（HLS VOD）、`setPlaybackRate()` 和
+  画中画；画布 PiP 通过 `canvas.captureStream()` + 隐藏 `<video>` 实现；
 - HLS 支持独立音轨和 WebVTT 字幕：
 
   ```ts

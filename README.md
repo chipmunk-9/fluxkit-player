@@ -16,7 +16,7 @@
 
 - 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
-- Chrome 154 / Firefox 158 真实浏览器矩阵，各 23 个 E2E 场景
+- Chrome 154 / Firefox 158 真实浏览器矩阵，各 25 个 E2E 场景
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
 
 ---
@@ -334,28 +334,28 @@ const player = new FluxKit('#stage', {
 
 ### 方法
 
-| 方法                                   | 说明                                            |
-| -------------------------------------- | ----------------------------------------------- |
-| `load(url, { startTime?, autoplay? })` | 加载并等待首个 track / 首帧就绪                 |
-| `play()` / `pause()`                   | 播放 / 暂停（WebCodecs / 软解模式同样有效）     |
-| `seek(ms)`                             | 跳转。缓存内直接 seek；HLS VOD 会从最近分片重启 |
-| `stop()`                               | 停止当前流，播放器可复用                        |
-| `destroy()`                            | 销毁并移除自动创建的元素                        |
-| `setVolume(v)` / `setMuted(b)`         | 音量 / 静音                                     |
-| `setDecoderMode(mode)`                 | 下次 `load()` 生效                              |
-| `setNativeFallback(enabled)`           | 下次 `load()` 生效                              |
-| `setSoftDecode(enabled)`               | 下次 `load()` 生效                              |
-| `seekToLive()`                         | 直播回到最新（MSE 缓冲或重新拉流）              |
-| `setPlaybackRate(rate)`                | 倍速（MSE / 原生路径）                          |
-| `setQuality(bandwidth \| 'auto')`      | HLS 手动选码率 / 恢复自动 ABR                   |
-| `selectAudioTrack(id)`                 | 切换 HLS 独立音轨（当前时间重启 source）        |
-| `selectSubtitleTrack(id \| null)`      | 开启/关闭 HLS WebVTT 字幕                       |
-| `togglePictureInPicture()`             | 画中画（MSE / 原生路径）                        |
-| `snapshot(type?, quality?)`            | 当前画面截图，返回 `Blob`                       |
-| `startRecording(options?)`             | 开始录制（MediaRecorder / WebM）                |
-| `stopRecording()`                      | 停止录制并返回 `Blob`（无录制则 `null`）        |
-| `toggleFullscreen()`                   | 容器全屏 / 退出全屏                             |
-| `on(type, fn)` / `once` / `off`        | 事件订阅                                        |
+| 方法                                   | 说明                                                    |
+| -------------------------------------- | ------------------------------------------------------- |
+| `load(url, { startTime?, autoplay? })` | 加载并等待首个 track / 首帧就绪                         |
+| `play()` / `pause()`                   | 播放 / 暂停（WebCodecs / 软解模式同样有效）             |
+| `seek(ms)`                             | 缓存内直接 seek；HLS VOD 会从最近分片重启（含画布路径） |
+| `stop()`                               | 停止当前流，播放器可复用                                |
+| `destroy()`                            | 销毁并移除自动创建的元素                                |
+| `setVolume(v)` / `setMuted(b)`         | 音量 / 静音                                             |
+| `setDecoderMode(mode)`                 | 下次 `load()` 生效                                      |
+| `setNativeFallback(enabled)`           | 下次 `load()` 生效                                      |
+| `setSoftDecode(enabled)`               | 下次 `load()` 生效                                      |
+| `seekToLive()`                         | 直播回到最新（MSE 缓冲或重新拉流）                      |
+| `setPlaybackRate(rate)`                | 倍速（MSE / 原生 / WebCodecs / 软解）                   |
+| `setQuality(bandwidth \| 'auto')`      | HLS 手动选码率 / 恢复自动 ABR                           |
+| `selectAudioTrack(id)`                 | 切换 HLS 独立音轨（当前时间重启 source）                |
+| `selectSubtitleTrack(id \| null)`      | 开启/关闭 HLS WebVTT 字幕                               |
+| `togglePictureInPicture()`             | 画中画（MSE / 原生 / 画布 captureStream）               |
+| `snapshot(type?, quality?)`            | 当前画面截图，返回 `Blob`                               |
+| `startRecording(options?)`             | 开始录制（MediaRecorder / WebM）                        |
+| `stopRecording()`                      | 停止录制并返回 `Blob`（无录制则 `null`）                |
+| `toggleFullscreen()`                   | 容器全屏 / 退出全屏                                     |
+| `on(type, fn)` / `once` / `off`        | 事件订阅                                                |
 
 只读属性：`audioTracks`、`subtitleTracks`、`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
 `paused`、`volume`、`muted`、`isRecording`、`isStopped`、`isLoading`、
@@ -460,6 +460,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - **软解性能**受设备 CPU 限制，且 H.264 软解只支持 Baseline。
 - **HLS ABR** 只在 MSE 路径生效；WebCodecs / 软解 / 原生路径保留当前 variant。
 - **HLS 音轨切换** 会从当前时间重启 HLS source（短暂重新缓冲），视频/字幕不重新下载；
+- **seek** 的画布路径只支持 HLS VOD；MP4/FLV 点播超出缓冲范围仍会报 `SEEK_UNSUPPORTED`；
+- **PiP** 的画布路径依赖 `canvas.captureStream()` 与浏览器用户手势；两者缺失时会报 `PIP_UNSUPPORTED`/`PIP_FAILED`；
 - **字幕** 目前只支持 HLS WebVTT（含 `X-TIMESTAMP-MAP`），不支持 SRT/IMSC、样式自定义和字幕搜索。
 - **软解不参与 A/V 漂移校正**：以音频时钟为准，音频不可用时使用系统时钟。
 - 仅支持 fMP4 的 MSE 封装；不生成 MPEG-TS。
@@ -489,8 +491,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
 npm run test               # 67 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e           # 23 个 Chrome 场景
-npm run test:e2e:firefox   # 23 个 Firefox 场景（geckodriver / WebDriver）
+npm run test:e2e           # 25 个 Chrome 场景
+npm run test:e2e:firefox   # 25 个 Firefox 场景（geckodriver / WebDriver）
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

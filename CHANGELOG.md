@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- Canvas renderers (WebCodecs / WASM) now support HLS VOD seek, playback rate
+  (audio rescheduling) and Picture-in-Picture via `canvas.captureStream()`.
 - HLS alternate audio tracks: `audioTracks`, `selectAudioTrack()`,
   `audiochange`; WebVTT subtitles: `subtitleTracks`, `selectSubtitleTrack()`,
   DOM overlay with `X-TIMESTAMP-MAP` support, `subtitlechange`.
@@ -79,7 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 67 unit tests and 23 Chrome + 23 Firefox end-to-end scenarios.
+- 67 unit tests and 25 Chrome + 25 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 

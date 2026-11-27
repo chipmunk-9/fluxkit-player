@@ -13,7 +13,7 @@ software decoder** — and only then falls back to a plain `<video>`.
 
 - Package: **`fluxkit-player`** · Class / global: `FluxKit`
 - ESM + UMD + full TypeScript types
-- Tested in Chrome 154 and Firefox 158 (23 E2E scenarios each)
+- Tested in Chrome 154 and Firefox 158 (25 E2E scenarios each)
 
 ---
 
@@ -171,11 +171,11 @@ player.on('reconnected', () => console.log('live edge restored'));
 | `setVolume(v)` / `setMuted(b)`         | Audio (also Web Audio side channel)             |
 | `setDecoderMode(mode)`                 | Applies on the next `load()`                    |
 | `seekToLive()`                         | Jump to the live edge                           |
-| `setPlaybackRate(rate)`                | Playback rate (MSE / native)                    |
+| `setPlaybackRate(rate)`                | Playback rate (MSE / native / canvas)           |
 | `setQuality(bandwidth \| 'auto')`      | Select an HLS variant / resume ABR              |
 | `selectAudioTrack(id)`                 | Switch HLS alternate audio                      |
 | `selectSubtitleTrack(id \| null)`      | Enable/disable HLS WebVTT subtitles             |
-| `togglePictureInPicture()`             | Picture-in-Picture (MSE / native)               |
+| `togglePictureInPicture()`             | Picture-in-Picture (MSE / native / canvas)      |
 | `snapshot()`                           | Capture the current frame as a Blob             |
 | `startRecording()` / `stopRecording()` | Record WebM (video + audio)                     |
 | `toggleFullscreen()`                   | Fullscreen the container                        |
@@ -208,7 +208,7 @@ A finite HTTP `Content-Length` is treated as VOD, so FLV files do not loop.
 
 - [Usage guide (中文)](./docs/USAGE.md) — protocols, React/Vue, audio, troubleshooting
 - [Architecture](./docs/architecture.md) — pipeline, fMP4, timeline, decoders
-- [Test report](./docs/TEST-REPORT.md) — 67 unit tests, 23 Chrome + 23 Firefox E2E scenarios
+- [Test report](./docs/TEST-REPORT.md) — 67 unit tests, 25 Chrome + 25 Firefox E2E scenarios
 - [Changelog](./CHANGELOG.md)
 
 ## Known limitations
