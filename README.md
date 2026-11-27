@@ -428,10 +428,12 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 **现实提醒**：
 
 - Chrome 在 Linux 上通常既没有 HEVC 的 MSE 也没有 WebCodecs 解码器，软件回退会接管；
-  720p 在普通笔记本上约 30fps，1080p 可能不足 30fps，4K 不建议。
+  720p 在普通笔记本上约 30fps；1080p 在主线程可能不足 30fps，建议开启
+  `softDecode.worker`（见下文「Worker 软解」）；4K 不建议。
 - 软解 H.264 仅覆盖 Baseline profile；High/Main 会抛 `SOFT_PROFILE_UNSUPPORTED`，
   然后尝试原生播放。
-- 软解在主线实现，解码耗时较长的直播建议降低分辨率或服务端转码。
+- 软解默认在主线程；1080p 直播建议用 `softDecode.worker` 放到 Worker，
+  或降低分辨率 / 服务端转码。
 
 ## 已知限制
 
@@ -472,7 +474,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
 npm run test       # 34 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解适配器
-npm run test:e2e   # 15 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test:e2e   # 16 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

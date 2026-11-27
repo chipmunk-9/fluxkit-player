@@ -1,6 +1,6 @@
 {
   "date": "2026-11-27",
-  "commit": "e824932",
+  "commit": "6f004fa",
   "os": "Ubuntu 24.04.5 LTS, Linux 7.0.0-34-generic x86_64, 32 cores",
   "node": "v24.22.1",
   "npm": "11.19.1",
@@ -45,12 +45,12 @@
     },
     "webgl": true
   },
-  "e2eScenarios": 15,
+  "e2eScenarios": 16,
   "unitTests": 34,
   "coverage": {
-    "statements": 44.86,
-    "branches": 29.16,
+    "statements": 44.53,
+    "branches": 29.14,
     "functions": 47.17,
-    "lines": 46.73
+    "lines": 46.39
   }
 }
