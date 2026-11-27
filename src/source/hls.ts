@@ -26,7 +26,13 @@ import {
 import { TsDemuxer } from '../demux/ts';
 import { Mp4Demuxer } from '../demux/mp4';
 import { sleep } from '../utils/async';
-import { decryptAes128, importAes128Key, ivForSegment } from '../crypto/hls-aes';
+import {
+  decryptAes128,
+  decryptAes256Gcm,
+  importAes128Key,
+  importAes256GcmKey,
+  ivForSegment,
+} from '../crypto/hls-aes';
 import { chooseAbrVariant } from './abr';
 
 interface RenditionEntry {
@@ -553,10 +559,10 @@ export class HlsSource implements MediaSourceLike {
 
   private assertKeySupported(key?: HlsKey): void {
     if (!key || key.method === 'NONE') return;
-    if (key.method !== 'AES-128') {
+    if (key.method !== 'AES-128' && key.method !== 'AES-256-GCM') {
       throw new FluxKitError(
         'HLS_ENCRYPTED',
-        `unsupported HLS encryption method ${key.method} (only AES-128 is supported)`,
+        `unsupported HLS encryption method ${key.method} (AES-128 and AES-256-GCM are supported)`,
       );
     }
     if (key.keyformat && key.keyformat !== 'identity') {
@@ -572,13 +578,15 @@ export class HlsSource implements MediaSourceLike {
 
   private async decrypt(data: Uint8Array, key: HlsKey, sequence: number): Promise<Uint8Array> {
     const cryptoKey = await this.getKey(key);
+    if (key.method === 'AES-256-GCM') return decryptAes256Gcm(cryptoKey, data);
     return decryptAes128(cryptoKey, ivForSegment(key.iv, sequence), data);
   }
 
   private async getKey(key: HlsKey): Promise<CryptoKey> {
     const uri = key.uri;
-    if (!uri) throw new FluxKitError('HLS_KEY_FAILED', 'AES-128 key URI is missing');
-    const cached = this.keyCache.get(uri);
+    if (!uri) throw new FluxKitError('HLS_KEY_FAILED', 'HLS key URI is missing');
+    const cacheKey = `${key.method}:${uri}`;
+    const cached = this.keyCache.get(cacheKey);
     if (cached) return cached;
 
     const pending = (async () => {
@@ -589,7 +597,7 @@ export class HlsSource implements MediaSourceLike {
             headers: this.options.headers,
             timeout: this.options.timeout,
           });
-          return await importAes128Key(raw);
+          return key.method === 'AES-256-GCM' ? await importAes256GcmKey(raw) : await importAes128Key(raw);
         } catch (err) {
           lastError = err;
           if (attempt < 2) await sleep(300 * (attempt + 1));
@@ -597,9 +605,9 @@ export class HlsSource implements MediaSourceLike {
       }
       throw lastError instanceof Error ? lastError : new Error(String(lastError));
     })();
-    this.keyCache.set(uri, pending);
+    this.keyCache.set(cacheKey, pending);
     pending.catch(() => {
-      if (this.keyCache.get(uri) === pending) this.keyCache.delete(uri);
+      if (this.keyCache.get(cacheKey) === pending) this.keyCache.delete(cacheKey);
     });
     return pending;
   }

@@ -24,10 +24,19 @@ const FIXTURE_DIR = '/tmp/fluxkit-fmp4-fixture';
 const AES_KEY = Buffer.from('fluxkit-aes-key!'); // 16 bytes
 const AES_IV = Buffer.alloc(16);
 const AES_EXPLICIT_IV = Buffer.from('00112233445566778899aabbccddeeff', 'hex');
+const AES_GCM_KEY = Buffer.alloc(32, 0x5a);
+const AES_GCM_IV0 = Buffer.alloc(16, 0x11);
+const AES_GCM_IV1 = Buffer.alloc(16, 0x22);
 
 function encryptAes(plain, iv) {
   const cipher = createCipheriv('aes-128-cbc', AES_KEY, iv);
   return Buffer.concat([cipher.update(plain), cipher.final()]);
+}
+
+function encryptAesGcm(plain, iv) {
+  const cipher = createCipheriv('aes-256-gcm', AES_GCM_KEY, iv);
+  const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([iv, body, cipher.getAuthTag()]);
 }
 
 /** Build a small fMP4 HLS stream (video + separate audio rendition). */
@@ -149,6 +158,27 @@ enc-v0.m4s
 #EXT-X-KEY:METHOD=AES-128,URI="aes-key2.bin",IV=0x00112233445566778899aabbccddeeff
 #EXTINF:6,
 enc-v1.m4s
+#EXT-X-KEY:METHOD=AES-128,URI="aes-key2.bin",IV=0x00112233445566778899aabbccddeeff
+#EXTINF:6,
+enc-v1.m4s
+#EXT-X-ENDLIST
+`,
+  );
+  await writeFile(join(FIXTURE_DIR, 'aes-gcm-key.bin'), AES_GCM_KEY);
+  await writeFile(join(FIXTURE_DIR, 'enc-gcm-v0.m4s'), encryptAesGcm(v0, AES_GCM_IV0));
+  await writeFile(join(FIXTURE_DIR, 'enc-gcm-v1.m4s'), encryptAesGcm(v1, AES_GCM_IV1));
+  await writeFile(
+    join(FIXTURE_DIR, 'aes-gcm.m3u8'),
+    `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="vinit.m4s"
+#EXT-X-KEY:METHOD=AES-256-GCM,URI="aes-gcm-key.bin"
+#EXTINF:6,
+enc-gcm-v0.m4s
+#EXTINF:6,
+enc-gcm-v1.m4s
 #EXT-X-ENDLIST
 `,
   );
@@ -575,6 +605,29 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'hls-aes256',
+    url: `http://127.0.0.1:${PORT}/fixtures/aes-gcm.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      p.setPlaybackRate(4);
+      const started = performance.now();
+      while (p.currentTime < 6_500 && performance.now() - started < 12_000) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      p.setPlaybackRate(1);
+      const stats = await (await fetch('/fixtures/aes-stats')).json();
+      return {
+        ok: !window.__error && p.currentTime >= 6_500 && stats.gcm === 1,
+        time: Math.round(p.currentTime),
+        duration: Math.round(p.duration),
+        gcm: stats.gcm,
+        error: window.__error,
+      };
+    })()`,
+  },
+  {
     name: 'ws-flv',
     url: `ws://127.0.0.1:${PORT}/live.flv`,
     decoder: 'mse',
@@ -661,7 +714,7 @@ function startServer() {
       total: 4,
       revealMs: 500,
     };
-    const aesKeyRequests = { llhls: 0, aes: 0 };
+    const aesKeyRequests = { llhls: 0, aes: 0, gcm: 0 };
     const llhlsRevealed = () => {
       // Do not start the clock until the first part is actually requested, so
       // blocking reload is exercised even on slow machines.
@@ -699,7 +752,7 @@ function startServer() {
         }
         if (path === '/fixtures/aes-stats') {
           res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ keys: aesKeyRequests.aes }));
+          res.end(JSON.stringify({ keys: aesKeyRequests.aes, gcm: aesKeyRequests.gcm }));
           return;
         }
         if (path === '/fixtures/aes-key.bin' || path === '/fixtures/aes-key2.bin') {
@@ -707,6 +760,12 @@ function startServer() {
           else aesKeyRequests.aes += 1;
           res.writeHead(200, { 'content-type': 'application/octet-stream' });
           res.end(AES_KEY);
+          return;
+        }
+        if (path === '/fixtures/aes-gcm-key.bin') {
+          aesKeyRequests.gcm += 1;
+          res.writeHead(200, { 'content-type': 'application/octet-stream' });
+          res.end(AES_GCM_KEY);
           return;
         }
         if (path === '/fixtures/llhls-stats') {
@@ -1199,6 +1258,7 @@ if (
       s.name === 'canvas-seek' ||
       s.name === 'llhls-parts' ||
       s.name === 'hls-aes128' ||
+      s.name === 'hls-aes256' ||
       s.name.startsWith('hevc-'),
   )
 ) {
@@ -1219,6 +1279,7 @@ if (
         s.name !== 'canvas-seek' &&
         s.name !== 'llhls-parts' &&
         s.name !== 'hls-aes128' &&
+        s.name !== 'hls-aes256' &&
         !s.name.startsWith('hevc-'),
     );
   }

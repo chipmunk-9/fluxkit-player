@@ -54,6 +54,55 @@ export async function importAes128Key(raw: Uint8Array): Promise<CryptoKey> {
   }
 }
 
+export async function importAes256GcmKey(raw: Uint8Array): Promise<CryptoKey> {
+  if (raw.byteLength !== 32) {
+    throw new FluxKitError('HLS_KEY_INVALID', `AES-256-GCM key must be 32 bytes, got ${raw.byteLength}`);
+  }
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new FluxKitError(
+      'HLS_DECRYPT_UNSUPPORTED',
+      'WebCrypto AES-GCM is unavailable (HLS AES-256-GCM requires a secure context)',
+    );
+  }
+  try {
+    return await subtle.importKey('raw', raw as BufferSource, { name: 'AES-GCM' }, false, ['decrypt']);
+  } catch (err) {
+    throw new FluxKitError('HLS_KEY_INVALID', 'could not import the AES-256-GCM key', err);
+  }
+}
+
+/**
+ * HLS AES-256-GCM segments are `IV(16) || ciphertext || tag(16)`; WebCrypto
+ * expects the tag appended to the ciphertext and the IV passed separately.
+ */
+export async function decryptAes256Gcm(key: CryptoKey, data: Uint8Array): Promise<Uint8Array> {
+  if (data.byteLength < 32) {
+    throw new FluxKitError('HLS_DECRYPT_FAILED', 'AES-256-GCM segment is shorter than IV + tag');
+  }
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new FluxKitError(
+      'HLS_DECRYPT_UNSUPPORTED',
+      'WebCrypto AES-GCM is unavailable (HLS AES-256-GCM requires a secure context)',
+    );
+  }
+  try {
+    const plain = await subtle.decrypt(
+      { name: 'AES-GCM', iv: data.subarray(0, 16) as BufferSource, tagLength: 128 },
+      key,
+      data.subarray(16) as BufferSource,
+    );
+    return new Uint8Array(plain);
+  } catch (err) {
+    throw new FluxKitError(
+      'HLS_DECRYPT_FAILED',
+      'AES-256-GCM decryption failed (wrong key, corrupt segment, or authentication tag)',
+      err,
+    );
+  }
+}
+
 export async function decryptAes128(key: CryptoKey, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) {

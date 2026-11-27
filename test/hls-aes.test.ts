@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decryptAes128, importAes128Key, ivForSegment, parseIv, sequenceIv } from '../src/crypto/hls-aes';
+import {
+  decryptAes128,
+  decryptAes256Gcm,
+  importAes128Key,
+  importAes256GcmKey,
+  ivForSegment,
+  parseIv,
+  sequenceIv,
+} from '../src/crypto/hls-aes';
 
 const KEY = Uint8Array.from({ length: 16 }, (_, i) => (i * 7 + 3) & 0xff);
 const OTHER_KEY = Uint8Array.from({ length: 16 }, (_, i) => (i * 11 + 1) & 0xff);
@@ -61,6 +69,63 @@ describe('HLS AES-128', () => {
 
   it('rejects keys that are not 16 bytes', async () => {
     await expect(importAes128Key(new Uint8Array(15))).rejects.toMatchObject({
+      code: 'HLS_KEY_INVALID',
+    });
+  });
+});
+
+describe('HLS AES-256-GCM', () => {
+  it('decrypts IV || ciphertext || tag', async () => {
+    const keyRaw = Uint8Array.from({ length: 32 }, (_, i) => (i * 5 + 7) & 0xff);
+    const iv = Uint8Array.from({ length: 16 }, (_, i) => (255 - i) & 0xff);
+    const plain = Uint8Array.from({ length: 777 }, (_, i) => i & 0xff);
+    const subtle = globalThis.crypto.subtle;
+    const encryptKey = await subtle.importKey('raw', keyRaw as BufferSource, { name: 'AES-GCM' }, false, [
+      'encrypt',
+    ]);
+    const cipher = new Uint8Array(
+      await subtle.encrypt(
+        { name: 'AES-GCM', iv: iv as BufferSource, tagLength: 128 },
+        encryptKey,
+        plain as BufferSource,
+      ),
+    );
+    const segment = new Uint8Array(16 + cipher.length);
+    segment.set(iv, 0);
+    segment.set(cipher, 16);
+
+    const key = await importAes256GcmKey(keyRaw);
+    await expect(decryptAes256Gcm(key, segment)).resolves.toEqual(plain);
+  });
+
+  it('rejects a tampered tag and a 16-byte key', async () => {
+    const keyRaw = new Uint8Array(32).fill(9);
+    const iv = new Uint8Array(16);
+    const plain = Uint8Array.of(1, 2, 3, 4, 5);
+    const encryptKey = await globalThis.crypto.subtle.importKey(
+      'raw',
+      keyRaw as BufferSource,
+      { name: 'AES-GCM' },
+      false,
+      ['encrypt'],
+    );
+    const cipher = new Uint8Array(
+      await globalThis.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv as BufferSource, tagLength: 128 },
+        encryptKey,
+        plain as BufferSource,
+      ),
+    );
+    const segment = new Uint8Array(16 + cipher.length);
+    segment.set(iv, 0);
+    segment.set(cipher, 16);
+    segment[segment.length - 1] ^= 1;
+
+    const key = await importAes256GcmKey(keyRaw);
+    await expect(decryptAes256Gcm(key, segment)).rejects.toMatchObject({
+      code: 'HLS_DECRYPT_FAILED',
+    });
+    await expect(importAes256GcmKey(new Uint8Array(16))).rejects.toMatchObject({
       code: 'HLS_KEY_INVALID',
     });
   });
