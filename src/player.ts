@@ -9,6 +9,7 @@
  * plus typed events.
  */
 import type {
+  AudioTrackInfo,
   FluxKitOptions,
   LoadOptions,
   PlayerEvents,
@@ -17,6 +18,7 @@ import type {
   Renderer,
   Sample,
   SourceContext,
+  SubtitleTrackInfo,
   Track,
   VideoTrack,
 } from './types';
@@ -34,6 +36,7 @@ import { MseRenderer } from './render/mse';
 import { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
 import { SoftwareRenderer } from './render/software';
 import { ControlBar } from './ui/controls';
+import { SubtitleRenderer } from './render/subtitles';
 import { mimeTypeFor } from './remux/fmp4';
 
 export const VERSION = '0.1.0';
@@ -182,6 +185,9 @@ export class FluxKit {
   private loading = false;
   private playbackRateValue = 1;
   private hasStarted = false;
+  private preferredAudioId?: string;
+  private activeSubtitleId: string | null = null;
+  private subtitleRenderer: SubtitleRenderer | null = null;
   private reconnectAttempts = 0;
   private reconnectTimer = 0;
   private reconnectResetTimer = 0;
@@ -355,6 +361,10 @@ export class FluxKit {
       this.cancelReconnect();
       this.reconnectAttempts = 0;
       this.hasStarted = false;
+      this.preferredAudioId = undefined;
+      this.activeSubtitleId = null;
+      this.subtitleRenderer?.destroy();
+      this.subtitleRenderer = null;
     } else {
       this.clearReconnectTimer();
     }
@@ -584,6 +594,54 @@ export class FluxKit {
     if (this.nativeMode || this.renderer?.mode === 'mse') this.video.playbackRate = value;
   }
 
+  /** Available HLS alternate audio tracks. */
+  get audioTracks(): AudioTrackInfo[] {
+    return this.source instanceof HlsSource ? this.source.audioTracks : [];
+  }
+
+  /** Available HLS subtitle renditions. */
+  get subtitleTracks(): SubtitleTrackInfo[] {
+    const tracks = this.source instanceof HlsSource ? this.source.subtitleTracks : [];
+    return tracks.map((track) => ({ ...track, active: track.id === this.activeSubtitleId }));
+  }
+
+  /** Switch to another HLS alternate audio track (restarts at the current time). */
+  async selectAudioTrack(id: string): Promise<void> {
+    if (!(this.source instanceof HlsSource)) {
+      throw new FluxKitError('AUDIO_TRACKS_UNSUPPORTED', 'audio track selection is only available for HLS');
+    }
+    const track = this.source.audioTracks.find((item) => item.id === id);
+    if (!track || track.active) return;
+    this.preferredAudioId = id;
+    await this.restartAt(this.live ? 0 : this.currentTime, !this.live);
+    const active = this.audioTracks.find((item) => item.active)?.id ?? null;
+    this.logger.info(`audio track: ${active ?? 'none'}`);
+    this.emitter.emit('audiochange', { id: active });
+  }
+
+  /** Enable a WebVTT subtitle rendition, or disable subtitles with null. */
+  selectSubtitleTrack(id: string | null): void {
+    if (!(this.source instanceof HlsSource)) {
+      throw new FluxKitError('SUBTITLES_UNSUPPORTED', 'subtitle selection is only available for HLS');
+    }
+    const track = id ? this.source.subtitleTracks.find((item) => item.id === id) : null;
+    if (id && !track) return;
+    this.activeSubtitleId = track?.id ?? null;
+    this.subtitleRenderer?.destroy();
+    this.subtitleRenderer = null;
+    if (track?.uri) {
+      const renderer = new SubtitleRenderer(this.stage.container, {
+        getTime: () => this.currentTime,
+        onError: (err) =>
+          this.emitter.emit('error', new FluxKitError('SUBTITLES_FAILED', 'subtitle playlist failed', err)),
+      });
+      this.subtitleRenderer = renderer;
+      void renderer.load(track.uri, this.options.headers);
+    }
+    this.logger.info(`subtitles: ${track?.label ?? 'off'}`);
+    this.emitter.emit('subtitlechange', { id: this.activeSubtitleId });
+  }
+
   /**
    * Select an HLS variant by bandwidth (bits/second), or 'auto' to resume ABR.
    * The switch happens on a segment boundary for HLS; other protocols are a no-op.
@@ -664,6 +722,9 @@ export class FluxKit {
   /** Tear down the current stream but keep the player reusable. */
   stop(): void {
     this.cancelReconnect();
+    this.subtitleRenderer?.destroy();
+    this.subtitleRenderer = null;
+    this.activeSubtitleId = null;
     const duration = this.duration;
     this.lastDuration = Number.isFinite(duration) ? duration : 0;
     this.stopped = true;
@@ -678,6 +739,8 @@ export class FluxKit {
     if (this.destroyed) return;
     this.destroyed = true;
     this.cancelReconnect();
+    this.subtitleRenderer?.destroy();
+    this.subtitleRenderer = null;
     this.stopInternal();
     this.controlsUI?.destroy();
     this.controlsUI = null;
@@ -698,7 +761,7 @@ export class FluxKit {
     const ctx = this.buildSourceContext();
     switch (protocol) {
       case 'hls':
-        return new HlsSource(this.url, this.options, ctx, startMs);
+        return new HlsSource(this.url, this.options, ctx, startMs, this.preferredAudioId);
       default:
         return new StreamSource(protocol, this.url, this.options, ctx, this.options.live);
     }
@@ -1080,7 +1143,7 @@ export class FluxKit {
     }
   }
 
-  private async restartAt(ms: number): Promise<void> {
+  private async restartAt(ms: number, seek = true): Promise<void> {
     const loadId = this.loadId;
     this.stopPipeline();
     this.tracks.clear();
@@ -1091,12 +1154,12 @@ export class FluxKit {
     this.lastWidth = 0;
     this.lastHeight = 0;
 
-    this.source = new HlsSource(this.url, this.options, this.buildSourceContext(), ms);
+    this.source = new HlsSource(this.url, this.options, this.buildSourceContext(), ms, this.preferredAudioId);
     this.live = this.source.live;
     try {
       await this.source.start();
       await this.readyDeferred.promise;
-      if (loadId === this.loadId) this.pendingSeek = ms;
+      if (seek && loadId === this.loadId) this.pendingSeek = ms;
     } catch (err) {
       this.onSourceError(err instanceof Error ? err : new Error(String(err)));
     }

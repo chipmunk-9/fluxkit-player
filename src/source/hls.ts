@@ -1,5 +1,13 @@
 /** HLS source: playlist parsing, segment loading, TS/fMP4 demuxing. */
-import type { Demuxer, DemuxerSink, MediaSourceLike, SourceContext, Track } from '../types';
+import type {
+  AudioTrackInfo,
+  Demuxer,
+  DemuxerSink,
+  MediaSourceLike,
+  SourceContext,
+  SubtitleTrackInfo,
+  Track,
+} from '../types';
 import { FluxKitError } from '../types';
 import type { ResolvedOptions } from '../config';
 import { fetchBytes, fetchText } from '../io/http';
@@ -20,6 +28,15 @@ import { Mp4Demuxer } from '../demux/mp4';
 import { sleep } from '../utils/async';
 import { decryptAes128, importAes128Key, ivForSegment } from '../crypto/hls-aes';
 import { chooseAbrVariant } from './abr';
+
+interface RenditionEntry {
+  id: string;
+  label: string;
+  language?: string;
+  default: boolean;
+  uri: string;
+  groupId: string;
+}
 
 interface HlsTrack {
   label: string;
@@ -46,6 +63,10 @@ export class HlsSource implements MediaSourceLike {
   private _live = false;
   private mediaDuration = 0;
   private audioOnly = false;
+  private audioRenditions: RenditionEntry[] = [];
+  private subtitleRenditions: RenditionEntry[] = [];
+  private activeAudioId: string | null = null;
+  private readonly preferredAudioId?: string;
   private variants: HlsVariant[] = [];
   private manualBandwidth: number | null = null;
   private switchTarget: HlsVariant | null = null;
@@ -58,7 +79,10 @@ export class HlsSource implements MediaSourceLike {
     private readonly options: ResolvedOptions,
     private readonly ctx: SourceContext,
     private readonly startMs = 0,
-  ) {}
+    preferredAudioId?: string,
+  ) {
+    this.preferredAudioId = preferredAudioId;
+  }
 
   get duration(): number {
     return this.mediaDuration;
@@ -72,6 +96,27 @@ export class HlsSource implements MediaSourceLike {
     return this.tracks.find((t) => !t.isAudio)?.variant?.bandwidth ?? 0;
   }
 
+  get audioTracks(): AudioTrackInfo[] {
+    return this.audioRenditions.map((rendition) => ({
+      id: rendition.id,
+      label: rendition.label,
+      language: rendition.language,
+      default: rendition.default,
+      active: rendition.id === this.activeAudioId,
+    }));
+  }
+
+  get subtitleTracks(): SubtitleTrackInfo[] {
+    return this.subtitleRenditions.map((rendition) => ({
+      id: rendition.id,
+      label: rendition.label,
+      language: rendition.language,
+      default: rendition.default,
+      active: false,
+      uri: rendition.uri,
+    }));
+  }
+
   async start(): Promise<void> {
     const masterText = await fetchText(this.url, {
       headers: this.options.headers,
@@ -80,7 +125,29 @@ export class HlsSource implements MediaSourceLike {
 
     let mainUrl = this.url;
     let variant: HlsVariant | null = null;
-    let audioCandidates: string[] = [];
+
+    const renditions = parseMediaRenditions(masterText, this.url);
+    this.audioRenditions = renditions
+      .filter((rendition) => rendition.type === 'AUDIO' && rendition.uri)
+      .map((rendition, index) => ({
+        id: `audio-${index}`,
+        label: rendition.name || rendition.language || `Audio ${index + 1}`,
+        language: rendition.language,
+        default: rendition.default || rendition.autoselect,
+        uri: rendition.uri!,
+        groupId: rendition.groupId,
+      }));
+    const subtitleTypes = new Set(['SUBTITLES', 'SUBTITLE']);
+    this.subtitleRenditions = renditions
+      .filter((rendition) => subtitleTypes.has(rendition.type) && rendition.uri)
+      .map((rendition, index) => ({
+        id: `subtitle-${index}`,
+        label: rendition.name || rendition.language || `Subtitles ${index + 1}`,
+        language: rendition.language,
+        default: rendition.default,
+        uri: rendition.uri!,
+        groupId: rendition.groupId,
+      }));
 
     if (masterText.includes('#EXT-X-STREAM-INF')) {
       const variants = parseMasterPlaylist(masterText, this.url);
@@ -88,22 +155,14 @@ export class HlsSource implements MediaSourceLike {
       variant = selectVariant(variants, this.options.hls.maxBandwidth);
       if (!variant) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
       mainUrl = variant.uri;
-
-      const renditions = parseMediaRenditions(masterText, this.url).filter(
-        (r) => r.type === 'AUDIO' && r.uri,
-      );
-      if (variant.audioGroup) {
-        const preferred = renditions.filter((r) => r.groupId === variant!.audioGroup);
-        const others = renditions.filter((r) => r.groupId !== variant!.audioGroup);
-        audioCandidates = [...preferred, ...others].map((r) => r.uri!);
-      }
-    } else if (masterText.includes('#EXT-X-MEDIA:')) {
-      const renditions = parseMediaRenditions(masterText, this.url).filter(
-        (r) => r.type === 'AUDIO' && r.uri,
-      );
-      audioCandidates = renditions.map((r) => r.uri!);
     }
-    audioCandidates = [...new Set(audioCandidates)];
+
+    const preferredGroup = variant?.audioGroup;
+    const audioCandidates = [...this.audioRenditions].sort((a, b) => {
+      const score = (entry: RenditionEntry): number =>
+        entry.id === this.preferredAudioId ? 0 : entry.groupId === preferredGroup ? 1 : 2;
+      return score(a) - score(b) || (a.default ? -1 : 0) || (b.default ? 1 : 0);
+    });
 
     const isAudioOnlyVariant =
       !!variant &&
@@ -122,8 +181,9 @@ export class HlsSource implements MediaSourceLike {
       let lastError: unknown = null;
       for (const candidate of audioCandidates) {
         try {
-          const audio = await this.createTrack(candidate, 'audio', true);
+          const audio = await this.createTrack(candidate.uri, 'audio', true);
           this.tracks.push(audio);
+          this.activeAudioId = candidate.id;
           lastError = null;
           break;
         } catch (err) {

@@ -153,12 +153,47 @@ enc-v1.m4s
 `,
   );
 
+  // Alternate audio #2 and WebVTT subtitles for the track-selection scenario.
+  await writeFile(join(FIXTURE_DIR, 'audio2.m3u8'), media('ainit.m4s', 'a0.m4s', 'a1.m4s'));
+  await writeFile(
+    join(FIXTURE_DIR, 'subs.m3u8'),
+    `#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXTINF:6,
+subs0.vtt
+#EXTINF:6,
+subs1.vtt
+#EXT-X-ENDLIST
+`,
+  );
+  await writeFile(
+    join(FIXTURE_DIR, 'subs0.vtt'),
+    `WEBVTT
+X-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:0
+
+00:00:01.000 --> 00:00:04.000
+Hello from FluxKit
+`,
+  );
+  await writeFile(
+    join(FIXTURE_DIR, 'subs1.vtt'),
+    `WEBVTT
+X-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:540000
+
+00:00:01.000 --> 00:00:04.000
+Second subtitle
+`,
+  );
   await writeFile(
     join(FIXTURE_DIR, 'master.m3u8'),
     `#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=YES,URI="audio.m3u8"
-#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=960x540,CODECS="avc1.640020,mp4a.40.2",AUDIO="aud"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud2",LANGUAGE="es",NAME="Spanish",URI="audio2.m3u8"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=YES,URI="subs.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=960x540,CODECS="avc1.640020,mp4a.40.2",AUDIO="aud",SUBTITLES="subs"
 video.m3u8
 `,
   );
@@ -363,6 +398,38 @@ const scenarios = [
     url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
     decoder: 'mse',
     expect: { minTime: 1.0, minFrames: 3 },
+  },
+  {
+    name: 'hls-tracks',
+    url: `http://127.0.0.1:${PORT}/fixtures/master.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      const audio = p.audioTracks;
+      const subtitles = p.subtitleTracks;
+      if (audio.length < 2 || subtitles.length < 1) {
+        return { ok: false, audio, subtitles };
+      }
+      const target = audio.find((track) => !track.active);
+      await p.selectAudioTrack(target.id);
+      const audioOk = p.audioTracks.some((track) => track.active && track.id === target.id);
+      p.selectSubtitleTrack(subtitles[0].id);
+      const started = performance.now();
+      while (p.currentTime < 1_400 && performance.now() - started < 8_000) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await new Promise((r) => setTimeout(r, 400));
+      const overlay = document.querySelector('.fk-subtitles');
+      const text = overlay ? overlay.textContent || '' : '';
+      return {
+        ok: audioOk && p.subtitleTracks.some((track) => track.active) && text.includes('Hello'),
+        audio: p.audioTracks,
+        subtitle: p.subtitleTracks,
+        text,
+        time: Math.round(p.currentTime),
+      };
+    })()`,
   },
   {
     name: 'hls-abr',
@@ -1083,6 +1150,7 @@ if (
       s.name === 'hls-fmp4' ||
       s.name === 'hls-discontinuity' ||
       s.name === 'hls-abr' ||
+      s.name === 'hls-tracks' ||
       s.name === 'llhls-parts' ||
       s.name === 'hls-aes128' ||
       s.name.startsWith('hevc-'),
@@ -1101,6 +1169,7 @@ if (
         s.name !== 'hls-fmp4' &&
         s.name !== 'hls-discontinuity' &&
         s.name !== 'hls-abr' &&
+        s.name !== 'hls-tracks' &&
         s.name !== 'llhls-parts' &&
         s.name !== 'hls-aes128' &&
         !s.name.startsWith('hevc-'),

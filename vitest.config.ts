@@ -15,6 +15,7 @@ export default defineConfig({
         'src/pipeline/**/*.ts',
         'src/protocol/**/*.ts',
         'src/render/backlog.ts',
+        'src/render/subtitles.ts',
         'src/source/abr.ts',
         'src/soft/**/*.ts',
         'src/utils/**/*.ts',

@@ -7,6 +7,7 @@ export interface HlsVariant {
   codecs?: string;
   frameRate?: number;
   audioGroup?: string;
+  subtitleGroup?: string;
 }
 
 export interface HlsRendition {
@@ -140,6 +141,7 @@ export function parseMasterPlaylist(text: string, baseUrl: string): HlsVariant[]
       codecs: attrs.CODECS,
       frameRate: attrs['FRAME-RATE'] ? Number(attrs['FRAME-RATE']) : undefined,
       audioGroup: attrs.AUDIO,
+      subtitleGroup: attrs.SUBTITLES,
     });
   }
   return variants;

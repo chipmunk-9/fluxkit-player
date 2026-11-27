@@ -188,6 +188,24 @@ export class FluxKitError extends Error {
   }
 }
 
+export interface AudioTrackInfo {
+  id: string;
+  label: string;
+  language?: string;
+  default: boolean;
+  active: boolean;
+}
+
+export interface SubtitleTrackInfo {
+  id: string;
+  label: string;
+  language?: string;
+  default: boolean;
+  active: boolean;
+  /** Resolved media playlist URI (present for HLS subtitle renditions). */
+  uri?: string;
+}
+
 export interface PlayerEvents {
   /** Tracks discovered and renderer attached. Playback can start. */
   ready: { tracks: Track[]; protocol: Protocol; decoder: string };
@@ -203,6 +221,8 @@ export interface PlayerEvents {
   reconnected: void;
   /** HLS ABR / manual quality switch finished. */
   qualitychange: { bandwidth: number };
+  audiochange: { id: string | null };
+  subtitlechange: { id: string | null };
   error: FluxKitError | Error;
   ended: void;
   seeked: { time: number };
