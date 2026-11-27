@@ -352,9 +352,10 @@ export class Mp4Demuxer implements Demuxer {
     const stsd = findBox(stblBoxes, 'stsd');
     if (!stsd) return;
 
-    const track = handler === 'vide'
-      ? this.parseVideoTrack(stsd.payload, trackId, timescale, tkhdWidth, tkhdHeight)
-      : this.parseAudioTrack(stsd.payload, trackId, timescale);
+    const track =
+      handler === 'vide'
+        ? this.parseVideoTrack(stsd.payload, trackId, timescale, tkhdWidth, tkhdHeight)
+        : this.parseAudioTrack(stsd.payload, trackId, timescale);
     if (!track) return;
 
     this.tracks.set(trackId, track);
@@ -487,7 +488,8 @@ export class Mp4Demuxer implements Demuxer {
           dts,
           pts: dts + cts,
           duration: delta,
-          keyframe: syncSamples.size > 0 ? syncSamples.has(sampleIndex + 1) : track.kind === 'video' ? true : true,
+          keyframe:
+            syncSamples.size > 0 ? syncSamples.has(sampleIndex + 1) : track.kind === 'video' ? true : true,
           trackId,
         });
 
@@ -505,7 +507,13 @@ export class Mp4Demuxer implements Demuxer {
     return samples;
   }
 
-  private parseVideoTrack(stsd: Uint8Array, trackId: number, timescale: number, tkhdWidth: number, tkhdHeight: number): VideoTrack | null {
+  private parseVideoTrack(
+    stsd: Uint8Array,
+    trackId: number,
+    timescale: number,
+    tkhdWidth: number,
+    tkhdHeight: number,
+  ): VideoTrack | null {
     const r = new ByteReader(stsd);
     r.skip(4);
     r.u32(); // entry count
@@ -667,9 +675,8 @@ export class Mp4Demuxer implements Demuxer {
         if (tflags & 0x000004) firstSampleFlags = t.u32();
 
         if (firstTrun) {
-          dataCursor = tflags & 0x000001
-            ? baseDataOffset + dataOffset
-            : moofStart + data.length + headerSize + 8;
+          dataCursor =
+            tflags & 0x000001 ? baseDataOffset + dataOffset : moofStart + data.length + headerSize + 8;
           firstTrun = false;
         } else if (tflags & 0x000001) {
           dataCursor = baseDataOffset + dataOffset;

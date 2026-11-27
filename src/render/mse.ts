@@ -41,7 +41,11 @@ export class MseRenderer implements Renderer {
   ) {}
 
   get stats(): RendererStats {
-    const quality = (this.video as HTMLVideoElement & { getVideoPlaybackQuality?: () => { totalVideoFrames: number; droppedVideoFrames: number } }).getVideoPlaybackQuality?.();
+    const quality = (
+      this.video as HTMLVideoElement & {
+        getVideoPlaybackQuality?: () => { totalVideoFrames: number; droppedVideoFrames: number };
+      }
+    ).getVideoPlaybackQuality?.();
     return {
       decodedVideoFrames: quality?.totalVideoFrames ?? 0,
       droppedVideoFrames: quality?.droppedVideoFrames ?? 0,
@@ -74,7 +78,10 @@ export class MseRenderer implements Renderer {
       if (!supported(track)) {
         // e.g. G.711: MSE cannot mux it, play it through Web Audio instead.
         if (track.kind !== 'audio') {
-          throw new FluxKitError('MSE_UNSUPPORTED_CODEC', `MediaSource does not support ${mimeTypeFor(track)}`);
+          throw new FluxKitError(
+            'MSE_UNSUPPORTED_CODEC',
+            `MediaSource does not support ${mimeTypeFor(track)}`,
+          );
         }
         this.ensureFallbackAudio().configure(track);
         this.fallbackTracks.add(track.id);
@@ -91,7 +98,9 @@ export class MseRenderer implements Renderer {
         onError: this.options.onError,
       });
       // Keep the Web Audio side channel aligned with the MSE video element.
-      this.fallbackAudio.setClockSource(() => (Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0));
+      this.fallbackAudio.setClockSource(() =>
+        Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0,
+      );
     }
     return this.fallbackAudio;
   }
@@ -106,7 +115,10 @@ export class MseRenderer implements Renderer {
 
     await new Promise<void>((resolve, reject) => {
       const ms = this.mediaSource!;
-      const timeout = setTimeout(() => reject(new FluxKitError('MSE_TIMEOUT', 'MediaSource did not open')), 10_000);
+      const timeout = setTimeout(
+        () => reject(new FluxKitError('MSE_TIMEOUT', 'MediaSource did not open')),
+        10_000,
+      );
       ms.addEventListener(
         'sourceopen',
         () => {
@@ -144,7 +156,9 @@ export class MseRenderer implements Renderer {
 
     sb.addEventListener('updateend', () => this.pump(track.id));
     sb.addEventListener('error', () => {
-      this.options.onError?.(new FluxKitError('MSE_APPEND_ERROR', `SourceBuffer error for track ${track.id}`));
+      this.options.onError?.(
+        new FluxKitError('MSE_APPEND_ERROR', `SourceBuffer error for track ${track.id}`),
+      );
     });
 
     this.enqueue(track.id, muxer.initSegment());
@@ -178,7 +192,12 @@ export class MseRenderer implements Renderer {
 
     const item = queue.shift();
     if (!item) {
-      if (this.endPending && queue.length === 0 && this.nothingBuffering() && this.mediaSource?.readyState === 'open') {
+      if (
+        this.endPending &&
+        queue.length === 0 &&
+        this.nothingBuffering() &&
+        this.mediaSource?.readyState === 'open'
+      ) {
         try {
           this.mediaSource.endOfStream();
         } catch {

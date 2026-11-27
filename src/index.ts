@@ -54,12 +54,7 @@ export {
   isAvcKeyframe,
 } from './codec/h264';
 export { parseHevcSps, buildHvcC, hevcCodecString, isHevcKeyframe } from './codec/h265';
-export {
-  parseAudioSpecificConfig,
-  buildAudioSpecificConfig,
-  aacCodecString,
-  parseAdts,
-} from './codec/aac';
+export { parseAudioSpecificConfig, buildAudioSpecificConfig, aacCodecString, parseAdts } from './codec/aac';
 export { parseAvcC, parseHvcC } from './codec/config';
 export { decodeG711, decodeG711Float, type G711Law } from './codec/g711';
 

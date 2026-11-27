@@ -5,7 +5,12 @@ export interface StreamSink {
   onData(chunk: Uint8Array): void;
   onEnd(): void;
   onError(err: Error): void;
-  onResponse?(meta: { status: number; contentType: string | null; contentLength: number | null; url: string }): void;
+  onResponse?(meta: {
+    status: number;
+    contentType: string | null;
+    contentLength: number | null;
+    url: string;
+  }): void;
 }
 
 export interface HttpOptions {

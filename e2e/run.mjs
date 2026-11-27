@@ -167,11 +167,14 @@ const scenarios = [
       p.startRecording();
       await new Promise((r) => setTimeout(r, 1200));
       const rec = await p.stopRecording();
+      p.setPlaybackRate(1.5);
+      const rate = p.playbackRate;
       return {
-        ok: hasBar && shot.size > 0 && !!rec && rec.size > 0,
+        ok: hasBar && shot.size > 0 && !!rec && rec.size > 0 && rate === 1.5,
         hasBar,
         shot: shot.size,
         rec: rec ? rec.size : 0,
+        rate,
       };
     })()`,
   },

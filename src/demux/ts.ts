@@ -43,11 +43,7 @@ function readTimestamp(data: Uint8Array, offset: number): number {
   const b3 = data[offset + 3];
   const b4 = data[offset + 4];
   return (
-    (((b0 >> 1) & 0x07) * 0x40000000) +
-    (b1 << 22) +
-    (((b2 >> 1) & 0x7f) << 15) +
-    (b3 << 7) +
-    ((b4 >> 1) & 0x7f)
+    ((b0 >> 1) & 0x07) * 0x40000000 + (b1 << 22) + (((b2 >> 1) & 0x7f) << 15) + (b3 << 7) + ((b4 >> 1) & 0x7f)
   );
 }
 

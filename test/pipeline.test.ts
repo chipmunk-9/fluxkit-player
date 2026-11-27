@@ -77,7 +77,8 @@ describe('Segmenter', () => {
     const segmenter = new Segmenter({
       durationMs: 500,
       getTrack: (id) => tracks.get(id),
-      onSegment: (t, samples) => segments.push({ trackId: t.id, count: samples.length, first: samples[0].dts }),
+      onSegment: (t, samples) =>
+        segments.push({ trackId: t.id, count: samples.length, first: samples[0].dts }),
     });
 
     segmenter.push(sample(1, 'video', 0, true));

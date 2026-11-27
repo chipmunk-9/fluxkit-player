@@ -21,7 +21,7 @@ export async function createSoftwareDecoder(
   const decoder: SoftVideoDecoder = isHevc ? new Libde265Decoder() : new H264BsdDecoder();
   await decoder.configure(track);
 
-  const loader = isHevc ? loaders.hevc ?? defaultHevcLoader : loaders.avc ?? defaultAvcLoader;
+  const loader = isHevc ? (loaders.hevc ?? defaultHevcLoader) : (loaders.avc ?? defaultAvcLoader);
   try {
     await decoder.init(loader);
   } catch (err) {

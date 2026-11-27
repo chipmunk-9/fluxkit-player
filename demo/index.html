@@ -16,7 +16,8 @@
         </div>
       </div>
       <div class="badges">
-        <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span><span>H.264</span><span>H.265</span>
+        <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span
+        ><span>H.264</span><span>H.265</span>
       </div>
     </header>
 
@@ -28,7 +29,9 @@
         </div>
 
         <div class="controls">
-          <button id="tone" title="用独立的 AudioContext 播 1 kHz 测试音，确认系统/浏览器有声音">测试音</button>
+          <button id="tone" title="用独立的 AudioContext 播 1 kHz 测试音，确认系统/浏览器有声音">
+            测试音
+          </button>
           <span class="hint">画面内的控制条：播放 / 停止 / 进度 / 截图 / 录制 / 全屏</span>
           <span id="mode" class="mode">idle</span>
         </div>
@@ -38,17 +41,32 @@
         <div class="card">
           <h2>播放地址</h2>
           <div class="row">
-            <input id="url" type="text" spellcheck="false" placeholder="https://…/live.flv  |  …/index.m3u8  |  …/movie.mp4" />
+            <input
+              id="url"
+              type="text"
+              spellcheck="false"
+              placeholder="https://…/live.flv  |  …/index.m3u8  |  …/movie.mp4"
+            />
             <button id="load" class="primary">播放</button>
           </div>
           <div class="row presets">
             <select id="preset">
               <option value="">— 示例地址 —</option>
               <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">HLS · H.264 (mux)</option>
-              <option value="https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8">HLS · fMP4</option>
-              <option value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4">MP4 · H.264</option>
+              <option
+                value="https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8"
+              >
+                HLS · fMP4
+              </option>
+              <option value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4">
+                MP4 · H.264
+              </option>
               <option value="/bbb-hevc.mp4">HEVC · 720p（软解测试）</option>
-              <option value="https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv">HTTP-FLV · 360p</option>
+              <option
+                value="https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv"
+              >
+                HTTP-FLV · 360p
+              </option>
             </select>
             <select id="decoder">
               <option value="auto">解码器：自动</option>
@@ -75,20 +93,62 @@
         <div class="card">
           <h2>运行状态</h2>
           <dl id="stats" class="stats">
-            <div><dt>协议</dt><dd id="s-protocol">—</dd></div>
-            <div><dt>解码</dt><dd id="s-decoder">—</dd></div>
-            <div><dt>编码</dt><dd id="s-codec">—</dd></div>
-            <div><dt>分辨率</dt><dd id="s-resolution">—</dd></div>
-            <div><dt>帧率</dt><dd id="s-fps">—</dd></div>
-            <div><dt>码率</dt><dd id="s-kbps">—</dd></div>
-            <div><dt>缓冲</dt><dd id="s-buffer">—</dd></div>
-            <div><dt>延迟</dt><dd id="s-latency">—</dd></div>
-            <div><dt>已接收</dt><dd id="s-bytes">—</dd></div>
-            <div><dt>丢帧</dt><dd id="s-dropped">—</dd></div>
-            <div><dt>音频帧</dt><dd id="s-aframes">—</dd></div>
-            <div><dt>音频电平</dt><dd id="s-apeak">—</dd></div>
-            <div><dt>音频状态</dt><dd id="s-astate">—</dd></div>
-            <div><dt>音频路径</dt><dd id="s-apath">—</dd></div>
+            <div>
+              <dt>协议</dt>
+              <dd id="s-protocol">—</dd>
+            </div>
+            <div>
+              <dt>解码</dt>
+              <dd id="s-decoder">—</dd>
+            </div>
+            <div>
+              <dt>编码</dt>
+              <dd id="s-codec">—</dd>
+            </div>
+            <div>
+              <dt>分辨率</dt>
+              <dd id="s-resolution">—</dd>
+            </div>
+            <div>
+              <dt>帧率</dt>
+              <dd id="s-fps">—</dd>
+            </div>
+            <div>
+              <dt>码率</dt>
+              <dd id="s-kbps">—</dd>
+            </div>
+            <div>
+              <dt>缓冲</dt>
+              <dd id="s-buffer">—</dd>
+            </div>
+            <div>
+              <dt>延迟</dt>
+              <dd id="s-latency">—</dd>
+            </div>
+            <div>
+              <dt>已接收</dt>
+              <dd id="s-bytes">—</dd>
+            </div>
+            <div>
+              <dt>丢帧</dt>
+              <dd id="s-dropped">—</dd>
+            </div>
+            <div>
+              <dt>音频帧</dt>
+              <dd id="s-aframes">—</dd>
+            </div>
+            <div>
+              <dt>音频电平</dt>
+              <dd id="s-apeak">—</dd>
+            </div>
+            <div>
+              <dt>音频状态</dt>
+              <dd id="s-astate">—</dd>
+            </div>
+            <div>
+              <dt>音频路径</dt>
+              <dd id="s-apath">—</dd>
+            </div>
           </dl>
         </div>
 

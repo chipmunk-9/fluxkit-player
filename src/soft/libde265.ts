@@ -5,8 +5,6 @@ import { splitAnnexB } from '../codec/h264';
 import { parseHvcC } from '../codec/config';
 import type { SoftFrame, SoftPlane, SoftVideoDecoder } from './types';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 function copyPlane(plane: { width: number; height: number; stride: number; bytes: Uint8Array }): SoftPlane {
   return {
     width: plane.width,
@@ -27,7 +25,10 @@ export class Libde265Decoder implements SoftVideoDecoder {
     const parsed = parseHvcC(track.codecPrivate);
     this.parameterSets = [...parsed.vps, ...parsed.sps, ...parsed.pps].filter((nal) => nal.length > 0);
     if (this.parameterSets.length === 0) {
-      throw new FluxKitError('SOFT_DECODER_NO_CONFIG', 'hvcC has no VPS/SPS/PPS; cannot start the software decoder');
+      throw new FluxKitError(
+        'SOFT_DECODER_NO_CONFIG',
+        'hvcC has no VPS/SPS/PPS; cannot start the software decoder',
+      );
     }
   }
 

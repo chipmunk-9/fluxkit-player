@@ -11,8 +11,6 @@ import { concatBytes } from '../utils/bytes';
 import { parseAvcC } from '../codec/config';
 import type { SoftFrame, SoftVideoDecoder } from './types';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 function toAnnexB(nal: Uint8Array): Uint8Array {
   return concatBytes(Uint8Array.of(0, 0, 0, 1), nal);
 }
@@ -38,7 +36,10 @@ export class H264BsdDecoder implements SoftVideoDecoder {
     }
     this.parameterSets = [...parsed.sps, ...parsed.pps].filter((nal) => nal.length > 0);
     if (this.parameterSets.length === 0) {
-      throw new FluxKitError('SOFT_DECODER_NO_CONFIG', 'avcC has no SPS/PPS; cannot start the software decoder');
+      throw new FluxKitError(
+        'SOFT_DECODER_NO_CONFIG',
+        'avcC has no SPS/PPS; cannot start the software decoder',
+      );
     }
   }
 

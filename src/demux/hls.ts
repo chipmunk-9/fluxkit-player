@@ -191,7 +191,8 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
       // The next URI line is the segment this range belongs to; use its last
       // end offset when "@offset" is omitted.
       const next = all[i + 1];
-      const lastEnd = next && !next.startsWith('#') ? lastRangeEndByUri.get(resolveUrl(next, baseUrl)) ?? 0 : 0;
+      const lastEnd =
+        next && !next.startsWith('#') ? (lastRangeEndByUri.get(resolveUrl(next, baseUrl)) ?? 0) : 0;
       byterange = parseByteRange(line.slice('#EXT-X-BYTERANGE:'.length), lastEnd);
       continue;
     }
@@ -247,7 +248,9 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
 /** Pick a variant under the bitrate cap, preferring the highest quality. */
 export function selectVariant(variants: HlsVariant[], maxBandwidth?: number): HlsVariant | null {
   if (variants.length === 0) return null;
-  const allowed = maxBandwidth ? variants.filter((v) => !v.bandwidth || v.bandwidth <= maxBandwidth) : variants;
+  const allowed = maxBandwidth
+    ? variants.filter((v) => !v.bandwidth || v.bandwidth <= maxBandwidth)
+    : variants;
   const pool = allowed.length > 0 ? allowed : variants;
   return [...pool].sort((a, b) => b.bandwidth - a.bandwidth)[0] ?? null;
 }

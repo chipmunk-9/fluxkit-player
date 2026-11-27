@@ -16,15 +16,23 @@ export interface ControlBarOptions {
 
 const ICONS = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.86 1.3 1.55.9l11.02-6.86a1.05 1.05 0 0 0 0-1.8L9.55 4.24A1.05 1.05 0 0 0 8 5.14Z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
+  pause:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
   stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
-  volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5H4Zm11.1-2.1a1 1 0 0 1 1.4 1.4 4.4 4.4 0 0 1 0 6.4 1 1 0 1 1-1.4-1.4 2.4 2.4 0 0 0 0-3.6 1 1 0 0 1 0-2.8Z"/></svg>',
-  muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5H4Zm11.3 1 1.8-1.8 1.4 1.4-1.8 1.8 1.8 1.8-1.4 1.4-1.8-1.8-1.8 1.8-1.4-1.4 1.8-1.8-1.8-1.8 1.4-1.4 1.8 1.8Z"/></svg>',
-  camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.7 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.7L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>',
+  volume:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5H4Zm11.1-2.1a1 1 0 0 1 1.4 1.4 4.4 4.4 0 0 1 0 6.4 1 1 0 1 1-1.4-1.4 2.4 2.4 0 0 0 0-3.6 1 1 0 0 1 0-2.8Z"/></svg>',
+  muted:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5H4Zm11.3 1 1.8-1.8 1.4 1.4-1.8 1.8 1.8 1.8-1.4 1.4-1.8-1.8-1.8 1.8-1.4-1.4 1.8-1.8-1.8-1.8 1.4-1.4 1.8 1.8Z"/></svg>',
+  camera:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.7 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.7L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>',
   record: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg>',
-  recordStop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
-  fullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z"/></svg>',
-  exitFullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h2v5H6V7h3V4Zm4 0h2v3h3v2h-5V4ZM6 15h5v5H9v-3H6v-2Zm8 0h5v2h-3v3h-2v-5Z"/></svg>',
+  recordStop:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+  fullscreen:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z"/></svg>',
+  pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 2v10h16V7H4Zm9 4h5v5h-5v-5Z"/></svg>',
+  exitFullscreen:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h2v5H6V7h3V4Zm4 0h2v3h3v2h-5V4ZM6 15h5v5H9v-3H6v-2Zm8 0h5v2h-3v3h-2v-5Z"/></svg>',
 } as const;
 
 const STYLE_ID = 'fluxkit-controls-style';
@@ -52,7 +60,8 @@ function injectStyles(): void {
 .fk-btn.fk-rec{color:#ff5c7a}
 .fk-controls.fk-recording .fk-rec{background:rgba(255,92,122,.16)}
 .fk-time{white-space:nowrap;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.88);margin:0 4px}
-.fk-live{display:none;align-items:center;gap:5px;font-size:10px;font-weight:600;letter-spacing:.7px;color:#ff5c7a;margin-left:2px}
+.fk-live{display:none;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.7px;color:#ff5c7a;margin-left:2px;padding:2px 4px;border:0;background:transparent;border-radius:4px;cursor:pointer;font-family:inherit}
+.fk-live:hover{background:rgba(255,92,122,.14)}
 .fk-controls.fk-is-live .fk-live{display:inline-flex}
 .fk-live::before{content:"";width:6px;height:6px;border-radius:50%;background:#ff5c7a}
 .fk-rec-time{display:none;color:#ff5c7a;font-variant-numeric:tabular-nums;font-size:11px}
@@ -60,6 +69,15 @@ function injectStyles(): void {
 .fk-volume{display:flex;align-items:center;gap:3px}
 .fk-volume input{width:70px;accent-color:#5b8cff;height:14px;cursor:pointer}
 .fk-spacer{flex:1}
+.fk-rate{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:6px;font:11px/1.4 inherit;padding:2px 4px;cursor:pointer;outline:none}
+.fk-rate option{background:#121722;color:#fff}
+.fk-spinner{position:absolute;inset:0;display:none;place-items:center;z-index:26;pointer-events:none}
+.fk-spinner[data-show="true"]{display:grid}
+.fk-spinner::after{content:"";width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.22);border-top-color:#fff;animation:fk-spin .8s linear infinite}
+@keyframes fk-spin{to{transform:rotate(360deg)}}
+.fk-toast{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);max-width:82%;display:none;z-index:40;padding:8px 12px;border-radius:8px;background:rgba(18,23,34,.94);color:#ffd7de;font-size:12px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word}
+.fk-toast[data-show="true"]{display:block}
+@media (max-width:560px){.fk-rate,.fk-pip{display:none!important}}
 @media (max-width:560px){.fk-volume input{width:46px}.fk-time{font-size:11px}.fk-controls{padding-left:8px;padding-right:8px}}
 @media (prefers-reduced-motion:reduce){.fk-controls{transition:none}}
 `;
@@ -110,6 +128,11 @@ export class ControlBar {
   private readonly shotButton: HTMLButtonElement | null = null;
   private readonly recordButton: HTMLButtonElement | null = null;
   private readonly fullscreenButton: HTMLButtonElement | null = null;
+  private readonly pipButton: HTMLButtonElement | null = null;
+  private readonly rateSelect: HTMLSelectElement | null = null;
+  private readonly spinner: HTMLDivElement;
+  private readonly toast: HTMLDivElement;
+  private toastTimer = 0;
 
   private readonly cleanups: Array<() => void> = [];
   private timer = 0;
@@ -144,9 +167,18 @@ export class ControlBar {
           <input type="range" min="0" max="1" step="0.01" value="1" aria-label="音量" />
         </div>
         <span class="fk-time">00:00 / --:--</span>
-        <span class="fk-live">LIVE</span>
+        <button class="fk-live" type="button" aria-label="跳到直播最新">LIVE</button>
         <span class="fk-spacer"></span>
         <span class="fk-rec-time"></span>
+        <select class="fk-rate" aria-label="播放速度">
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+        ${document.pictureInPictureEnabled ? `<button class="fk-btn fk-pip" data-action="pip" aria-label="画中画">${ICONS.pip}</button>` : ''}
         ${this.options.screenshot ? `<button class="fk-btn" data-action="shot" aria-label="截图">${ICONS.camera}</button>` : ''}
         ${this.options.record ? `<button class="fk-btn fk-rec" data-action="record" aria-label="录制">${ICONS.record}</button>` : ''}
         ${this.options.fullscreen ? `<button class="fk-btn" data-action="fullscreen" aria-label="全屏">${ICONS.fullscreen}</button>` : ''}
@@ -166,6 +198,18 @@ export class ControlBar {
     this.shotButton = this.root.querySelector('[data-action="shot"]');
     this.recordButton = this.root.querySelector('[data-action="record"]');
     this.fullscreenButton = this.root.querySelector('[data-action="fullscreen"]');
+    this.pipButton = this.root.querySelector('[data-action="pip"]');
+    this.rateSelect = this.root.querySelector('.fk-rate');
+
+    this.spinner = document.createElement('div');
+    this.spinner.className = 'fk-spinner';
+    this.spinner.dataset.show = 'false';
+    container.appendChild(this.spinner);
+
+    this.toast = document.createElement('div');
+    this.toast.className = 'fk-toast';
+    this.toast.dataset.show = 'false';
+    container.appendChild(this.toast);
 
     this.bind();
     this.updatePlayButton();
@@ -230,6 +274,26 @@ export class ControlBar {
     if (this.fullscreenButton) {
       on(this.fullscreenButton, 'click', () => void this.player.toggleFullscreen());
     }
+    if (this.pipButton) {
+      on(this.pipButton, 'click', () => void this.player.togglePictureInPicture());
+    }
+    if (this.rateSelect) {
+      on(this.rateSelect, 'change', () => {
+        this.player.setPlaybackRate(Number(this.rateSelect!.value));
+      });
+    }
+
+    const liveButton = this.root.querySelector<HTMLButtonElement>('.fk-live');
+    if (liveButton) on(liveButton, 'click', () => void this.player.seekToLive());
+
+    const onPip = () => this.updatePipButton();
+    const video = this.player.videoElement;
+    video.addEventListener('enterpictureinpicture', onPip);
+    video.addEventListener('leavepictureinpicture', onPip);
+    this.cleanups.push(() => {
+      video.removeEventListener('enterpictureinpicture', onPip);
+      video.removeEventListener('leavepictureinpicture', onPip);
+    });
 
     this.cleanups.push(
       this.player.on('play', () => {
@@ -247,6 +311,14 @@ export class ControlBar {
         this.show(false);
       }),
       this.player.on('stats', () => this.updateProgress()),
+      this.player.on('loading', ({ loading }) => {
+        this.spinner.dataset.show = String(loading);
+      }),
+      this.player.on('error', (err) => this.showToast(err instanceof Error ? err.message : String(err))),
+      this.player.on('ready', () => {
+        this.updateRateVisibility();
+        this.updatePipButton();
+      }),
     );
 
     const show = () => this.show(true);
@@ -422,6 +494,32 @@ export class ControlBar {
     this.recTime.textContent = `REC ${formatTime(seconds * 1000)}`;
   }
 
+  private updateRateVisibility(): void {
+    if (!this.rateSelect) return;
+    const mode = this.player.decoderMode;
+    const allowed = mode === 'mse' || mode === 'native';
+    this.rateSelect.style.display = allowed ? '' : 'none';
+    if (this.pipButton) this.pipButton.style.display = allowed ? '' : 'none';
+    this.rateSelect.value = String(this.player.playbackRate);
+  }
+
+  private updatePipButton(): void {
+    if (!this.pipButton) return;
+    const active = document.pictureInPictureElement === this.player.videoElement;
+    this.pipButton.innerHTML = ICONS.pip;
+    this.pipButton.setAttribute('aria-label', active ? '退出画中画' : '画中画');
+    this.pipButton.style.opacity = active ? '0.65' : '';
+  }
+
+  private showToast(message: string): void {
+    this.toast.textContent = message;
+    this.toast.dataset.show = 'true';
+    if (this.toastTimer) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toast.dataset.show = 'false';
+    }, 5000);
+  }
+
   private updateFullscreenButton(): void {
     if (!this.fullscreenButton) return;
     const fullscreen = document.fullscreenElement === this.container;
@@ -451,6 +549,8 @@ export class ControlBar {
     if (this.hideTimer) window.clearTimeout(this.hideTimer);
     for (const cleanup of this.cleanups) cleanup();
     this.cleanups.length = 0;
+    this.spinner.remove();
+    this.toast.remove();
     this.root.remove();
   }
 }

@@ -1,0 +1,8 @@
+dist
+node_modules
+coverage
+docs
+examples
+e2e
+package-lock.json
+demo/*.mp4

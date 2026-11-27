@@ -20,7 +20,7 @@ export class ByteBuffer {
 
   private ensure(n: number): void {
     if (n <= this.buf.length - this.start) return;
-    let cap = Math.max(this.buf.length * 2, 1024, n);
+    const cap = Math.max(this.buf.length * 2, 1024, n);
     const next = new Uint8Array(cap);
     next.set(this.buf.subarray(this.start, this.end));
     this.end -= this.start;

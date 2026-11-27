@@ -1,6 +1,8 @@
 /** AAC / ADTS / AudioSpecificConfig helpers. */
 
-export const AAC_SAMPLE_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0];
+export const AAC_SAMPLE_RATES = [
+  96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0,
+];
 
 export interface AdtsHeader {
   objectType: number;
@@ -18,7 +20,8 @@ export function parseAdts(data: Uint8Array, offset = 0): AdtsHeader | null {
   const profile = (data[offset + 2] >> 6) & 0x3;
   const sampleRateIndex = (data[offset + 2] >> 2) & 0xf;
   const channelConfig = ((data[offset + 2] & 1) << 2) | ((data[offset + 3] >> 6) & 0x3);
-  const frameLength = ((data[offset + 3] & 0x3) << 11) | (data[offset + 4] << 3) | ((data[offset + 5] >> 5) & 0x7);
+  const frameLength =
+    ((data[offset + 3] & 0x3) << 11) | (data[offset + 4] << 3) | ((data[offset + 5] >> 5) & 0x7);
   if (frameLength < 7) return null;
   return {
     objectType: profile + 1,
@@ -30,7 +33,11 @@ export function parseAdts(data: Uint8Array, offset = 0): AdtsHeader | null {
   };
 }
 
-export function buildAudioSpecificConfig(objectType: number, sampleRate: number, channels: number): Uint8Array {
+export function buildAudioSpecificConfig(
+  objectType: number,
+  sampleRate: number,
+  channels: number,
+): Uint8Array {
   let freqIndex = AAC_SAMPLE_RATES.indexOf(sampleRate);
   if (freqIndex < 0 || freqIndex > 12) freqIndex = 4; // 44.1kHz fallback
   const config = (objectType << 11) | (freqIndex << 7) | ((channels & 0xf) << 3);

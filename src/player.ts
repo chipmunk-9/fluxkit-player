@@ -89,8 +89,7 @@ function createStage(target: HTMLElement | string): Stage {
 
   const canvasEl = canvas ?? document.createElement('canvas');
   if (!canvas) {
-    canvasEl.style.cssText =
-      'position:absolute;inset:0;width:100%;height:100%;display:none;background:#000';
+    canvasEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none;background:#000';
     container.appendChild(canvasEl);
     created.push(canvasEl);
   }
@@ -156,6 +155,11 @@ export class FluxKit {
   private wcPaused = false;
   private sourcePaused = false;
   private controlsUI: ControlBar | null = null;
+  private stopped = false;
+  private lastUrl = '';
+  private lastDuration = 0;
+  private loading = false;
+  private playbackRateValue = 1;
   private recorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
   private recordingDone: Deferred<Blob | null> | null = null;
@@ -184,6 +188,7 @@ export class FluxKit {
     this.bindVideoEvents();
 
     if (this.options.controls.enabled) {
+      this.video.controls = false;
       this.controlsUI = new ControlBar(this, this.stage.container, this.options.controls);
     }
   }
@@ -245,6 +250,7 @@ export class FluxKit {
 
   /** Duration in milliseconds; Infinity for live streams. */
   get duration(): number {
+    if (this.stopped) return this.lastDuration;
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       const mediaDuration = this.video.duration;
       if (Number.isFinite(mediaDuration)) return mediaDuration * 1000;
@@ -256,6 +262,7 @@ export class FluxKit {
   }
 
   get paused(): boolean {
+    if (this.stopped) return true;
     if (this.nativeMode || this.renderer?.mode === 'mse') return this.video.paused;
     if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') return this.wcPaused;
     return true;
@@ -271,6 +278,18 @@ export class FluxKit {
 
   get isRecording(): boolean {
     return this.recorder !== null;
+  }
+
+  get isStopped(): boolean {
+    return this.stopped;
+  }
+
+  get isLoading(): boolean {
+    return this.loading;
+  }
+
+  get playbackRate(): number {
+    return this.playbackRateValue;
   }
 
   setVolume(volume: number): void {
@@ -307,6 +326,9 @@ export class FluxKit {
 
     const loadId = ++this.loadId;
     this.stopInternal();
+    this.stopped = false;
+    this.lastUrl = url;
+    this.setLoading(true, url);
     this.url = url;
     this.startMs = options.startTime ?? 0;
     this.live = false;
@@ -351,6 +373,10 @@ export class FluxKit {
 
   async play(): Promise<void> {
     if (this.destroyed) return;
+    if (this.stopped) {
+      if (this.lastUrl) await this.load(this.lastUrl);
+      return;
+    }
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       this.renderer?.setPaused?.(false);
       this.renderer?.resumeAudio?.();
@@ -373,6 +399,7 @@ export class FluxKit {
   }
 
   pause(): void {
+    if (this.stopped) return;
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       this.video.pause();
       this.renderer?.setPaused?.(true);
@@ -455,6 +482,10 @@ export class FluxKit {
   async stopRecording(): Promise<Blob | null> {
     const recorder = this.recorder;
     if (!recorder) return null;
+    if (recorder.state === 'inactive') {
+      this.recorder = null;
+      return null;
+    }
     const done = this.recordingDone;
     try {
       recorder.stop();
@@ -495,6 +526,51 @@ export class FluxKit {
       }
     }
     return tracks.length > 0 ? new MediaStream(tracks) : null;
+  }
+
+  /** Jump back to the live edge (MSE buffer or a fresh live load). */
+  async seekToLive(): Promise<void> {
+    if (!this.live) return;
+    if (this.nativeMode || this.renderer?.mode === 'mse') {
+      const buffered = this.video.buffered;
+      if (buffered.length > 0) {
+        const target = Math.max(0, buffered.end(buffered.length - 1) - 0.1);
+        this.video.currentTime = target;
+        this.emitter.emit('seeked', { time: target * 1000 });
+        return;
+      }
+    }
+    await this.load(this.lastUrl || this.url, { autoplay: true });
+  }
+
+  /** Playback rate (MSE / native only; canvas renderers are presented at 1x). */
+  setPlaybackRate(rate: number): void {
+    const value = Math.min(4, Math.max(0.25, Number.isFinite(rate) ? rate : 1));
+    this.playbackRateValue = value;
+    if (this.nativeMode || this.renderer?.mode === 'mse') this.video.playbackRate = value;
+  }
+
+  async togglePictureInPicture(): Promise<void> {
+    const video = this.video as HTMLVideoElement & {
+      requestPictureInPicture?: () => Promise<PictureInPictureWindow>;
+    };
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (video.requestPictureInPicture) {
+        await video.requestPictureInPicture();
+      } else {
+        throw new FluxKitError('PIP_UNSUPPORTED', 'Picture-in-Picture is not available');
+      }
+    } catch (err) {
+      this.emitter.emit('error', new FluxKitError('PIP_FAILED', 'Picture-in-Picture failed', err));
+    }
+  }
+
+  private setLoading(loading: boolean, url?: string): void {
+    if (this.loading === loading) return;
+    this.loading = loading;
+    this.emitter.emit('loading', { loading, url });
   }
 
   async toggleFullscreen(): Promise<void> {
@@ -538,6 +614,10 @@ export class FluxKit {
 
   /** Tear down the current stream but keep the player reusable. */
   stop(): void {
+    const duration = this.duration;
+    this.lastDuration = Number.isFinite(duration) ? duration : 0;
+    this.stopped = true;
+    this.setLoading(false);
     this.loadId++;
     this.stopInternal();
     this.readyDeferred?.reject(new FluxKitError('STOPPED', 'playback stopped'));
@@ -736,7 +816,9 @@ export class FluxKit {
         await this.startNative(loadId);
         return;
       }
-      throw this.lastRendererError ?? new FluxKitError('NO_DECODER', 'no decoder is available for this stream');
+      throw (
+        this.lastRendererError ?? new FluxKitError('NO_DECODER', 'no decoder is available for this stream')
+      );
     }
 
     if (loadId !== this.loadId) {
@@ -751,6 +833,7 @@ export class FluxKit {
     const allTracks = [...this.tracks.values()];
     await renderer.attach(allTracks);
 
+    this.setLoading(false);
     this.emitter.emit('ready', { tracks: allTracks, protocol: this.protocol, decoder: renderer.mode });
     const video = allTracks.find((t): t is VideoTrack => t.kind === 'video');
     if (video) this.emitter.emit('metadata', { width: video.width, height: video.height, live: this.live });
@@ -812,6 +895,7 @@ export class FluxKit {
 
     if (this.tryNativeFallback(err)) return;
 
+    this.setLoading(false);
     this.logger.error(err.message);
     this.emitter.emit('error', err);
     this.readyDeferred?.reject(err);
@@ -923,6 +1007,7 @@ export class FluxKit {
 
     if (loadId !== this.loadId) return;
 
+    this.setLoading(false);
     this.emitter.emit('ready', { tracks: [], protocol: this.protocol, decoder: 'native' });
     this.emitter.emit('metadata', {
       width: this.video.videoWidth,
@@ -1031,8 +1116,8 @@ export class FluxKit {
     };
     this.emitter.emit('stats', this.lastStats);
 
-    if (this.renderer instanceof MseRenderer && !this.live) {
-      this.renderer.trimOld(60);
+    if (this.renderer instanceof MseRenderer) {
+      this.renderer.trimOld(this.live ? 30 : 60);
     }
 
     if (
@@ -1063,7 +1148,6 @@ export class FluxKit {
         this.pendingSeek = null;
       }
     }
-
   }
 
   private findCodec(kind: 'video' | 'audio'): string | undefined {
@@ -1091,7 +1175,10 @@ export class FluxKit {
     });
     this.video.addEventListener('error', () => {
       if (this.nativeMode) {
-        this.emitter.emit('error', new FluxKitError('MEDIA_ERROR', 'the media element reported an error', this.video.error));
+        this.emitter.emit(
+          'error',
+          new FluxKitError('MEDIA_ERROR', 'the media element reported an error', this.video.error),
+        );
       }
     });
     this.video.addEventListener('loadedmetadata', () => {
@@ -1163,7 +1250,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   return new Promise<Blob>((resolve, reject) => {
     try {
       canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new FluxKitError('SNAPSHOT_FAILED', 'canvas.toBlob returned null'))),
+        (blob) =>
+          blob ? resolve(blob) : reject(new FluxKitError('SNAPSHOT_FAILED', 'canvas.toBlob returned null')),
         type,
         quality,
       );
@@ -1180,6 +1268,8 @@ function pickRecordingMime(): string {
     'video/webm;codecs=vp9',
     'video/webm;codecs=vp8',
     'video/webm',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
   ];
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
     return 'video/webm';

@@ -86,7 +86,9 @@ export class StreamSource implements MediaSourceLike {
     const switchTo = (protocol: Protocol) => {
       this.http.stop();
       this.ctx.onError(
-        new FluxKitError('SWITCH_PROTOCOL', `server returned ${type}, switching to ${protocol}`, { protocol }),
+        new FluxKitError('SWITCH_PROTOCOL', `server returned ${type}, switching to ${protocol}`, {
+          protocol,
+        }),
       );
     };
     if (type.includes('mpegurl') || type.includes('m3u8')) {

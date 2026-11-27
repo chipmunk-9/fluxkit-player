@@ -14,7 +14,6 @@ import type { AudioTrack, Sample } from '../types';
 import { aacCodecString } from '../codec/aac';
 import { decodeG711Float, type G711Law } from '../codec/g711';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 const g = globalThis as any;
 
 export interface AudioOutputOptions {
@@ -251,7 +250,8 @@ export class AudioOutput {
     }
 
     const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate);
-    for (let ch = 0; ch < planes.length; ch++) buffer.copyToChannel(planes[ch] as Float32Array<ArrayBuffer>, ch);
+    for (let ch = 0; ch < planes.length; ch++)
+      buffer.copyToChannel(planes[ch] as Float32Array<ArrayBuffer>, ch);
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;

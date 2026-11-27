@@ -4,7 +4,7 @@ const ALAW_TABLE = /* @__PURE__ */ buildAlawTable();
 const ULAW_TABLE = /* @__PURE__ */ buildUlawTable();
 
 function alawToLinear(byte: number): number {
-  let a = byte ^ 0x55;
+  const a = byte ^ 0x55;
   let t = (a & 0x0f) << 4;
   const segment = (a & 0x70) >> 4;
   if (segment === 0) t += 8;
@@ -17,7 +17,7 @@ function alawToLinear(byte: number): number {
 }
 
 function ulawToLinear(byte: number): number {
-  let u = ~byte & 0xff;
+  const u = ~byte & 0xff;
   let t = ((u & 0x0f) << 3) + 0x84;
   t <<= (u & 0x70) >> 4;
   return u & 0x80 ? 0x84 - t : t - 0x84;

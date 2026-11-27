@@ -253,12 +253,13 @@ const player = new FluxKit('#stage', { controls: true });
 
 画面内会出现控制条：
 
-- 播放 / 暂停、停止
-- 进度条（VOD 可拖动；直播显示 **LIVE** 并禁用拖动）
+- 播放 / 暂停、停止；**停止后再次播放会重新加载上一个地址**
+- 进度条（VOD 可拖动；直播显示 **LIVE**，点击回到最新）
 - 音量 / 静音
 - **截图**（下载 PNG）
 - **录制**（下载 WebM，按钮上显示 REC 计时）
-- 全屏
+- 全屏、画中画、倍速（MSE / 原生路径）
+- 加载中 spinner、错误 toast
 
 细粒度配置：
 
@@ -288,6 +289,9 @@ const image = await player.snapshot();          // Blob
 player.startRecording();
 const video = await player.stopRecording();    // Blob | null
 await player.toggleFullscreen();
+await player.togglePictureInPicture();
+await player.seekToLive();                      // 直播回到最新
+player.setPlaybackRate(1.5);                    // MSE / native
 ```
 
 ### 自定义控制
@@ -418,6 +422,7 @@ AES-128 加密暂不支持，会报 `HLS_ENCRYPTED`。
 
 - 给媒体源配 **有效 TLS 证书**，并设置正确的 CORS；
 - 低延迟直播优先 **HTTP-FLV / WS-FLV**，HLS 作为兼容兜底；
+- HLS 分片和播放列表失败会自动重试（3 次），直播 MSE 会裁剪 30s 之前的缓冲；
 - H.265 终端兼容性不可控时，服务端转 H.264：
   ```bash
   ffmpeg -rtsp_transport tcp -i rtsp://cam/stream \

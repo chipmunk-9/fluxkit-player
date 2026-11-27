@@ -25,7 +25,14 @@ export class Logger {
     if (ORDER[level] > this.level) return;
     this.custom?.(level, message, ...args);
     this.sink?.(level, message);
-    const fn = level === 'error' ? console.error : level === 'warn' ? console.warn : level === 'info' ? console.info : console.debug;
+    const fn =
+      level === 'error'
+        ? console.error
+        : level === 'warn'
+          ? console.warn
+          : level === 'info'
+            ? console.info
+            : console.debug;
     fn.call(console, `[fluxkit] ${message}`, ...args);
   }
 

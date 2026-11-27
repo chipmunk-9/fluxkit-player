@@ -126,11 +126,12 @@ export class SoftwareRenderer implements Renderer {
   }
 
   get backlogSeconds(): number {
-    const last = this.backlog.length > 0
-      ? this.backlog[this.backlog.length - 1].ptsUs
-      : this.present.length > 0
-        ? this.present[this.present.length - 1].ptsUs
-        : 0;
+    const last =
+      this.backlog.length > 0
+        ? this.backlog[this.backlog.length - 1].ptsUs
+        : this.present.length > 0
+          ? this.present[this.present.length - 1].ptsUs
+          : 0;
     return last > 0 ? Math.max(0, last / 1e6 - this.mediaTime()) : 0;
   }
 
@@ -328,11 +329,7 @@ export class SoftwareRenderer implements Renderer {
 
       const quad = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
-        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-        gl.STATIC_DRAW,
-      );
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const aPos = gl.getAttribLocation(program, 'aPos');
       gl.enableVertexAttribArray(aPos);
       gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
@@ -374,11 +371,24 @@ export class SoftwareRenderer implements Renderer {
     if (plane.stride !== plane.width) {
       const packed = new Uint8Array(plane.width * plane.height);
       for (let row = 0; row < plane.height; row++) {
-        packed.set(plane.bytes.subarray(row * plane.stride, row * plane.stride + plane.width), row * plane.width);
+        packed.set(
+          plane.bytes.subarray(row * plane.stride, row * plane.stride + plane.width),
+          row * plane.width,
+        );
       }
       data = packed;
     }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, plane.width, plane.height, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, data);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.LUMINANCE,
+      plane.width,
+      plane.height,
+      0,
+      gl.LUMINANCE,
+      gl.UNSIGNED_BYTE,
+      data,
+    );
   }
 
   private renderGl(frame: SoftFrame): void {

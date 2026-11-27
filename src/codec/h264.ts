@@ -188,7 +188,12 @@ export function parseAvcSps(nal: Uint8Array): AvcSpsInfo {
 }
 
 /** Build an AVCDecoderConfigurationRecord (avcC). */
-export function buildAvcC(spsList: Uint8Array[], ppsList: Uint8Array[], info: AvcSpsInfo, lengthSize = 4): Uint8Array {
+export function buildAvcC(
+  spsList: Uint8Array[],
+  ppsList: Uint8Array[],
+  info: AvcSpsInfo,
+  lengthSize = 4,
+): Uint8Array {
   const w = new ByteWriter();
   w.u8(1);
   w.u8(info.profile);

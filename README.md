@@ -1,5 +1,9 @@
 # FluxKit · 流光
 
+[![npm](https://img.shields.io/npm/v/fluxkit-player.svg)](https://www.npmjs.com/package/fluxkit-player)
+[![license](https://img.shields.io/npm/l/fluxkit-player.svg)](./LICENSE)
+[![bundle](https://img.shields.io/bundlephobia/minzip/fluxkit-player.svg)](https://bundlephobia.com/package/fluxkit-player)
+
 [English](./README.en.md) · [使用指南](./docs/USAGE.md) · [架构](./docs/architecture.md) · [测试报告](./docs/TEST-REPORT.md)
 
 > **一个播放器，所有流媒体。**
@@ -267,8 +271,10 @@ new FluxKit('#stage', {
 });
 ```
 
-控制条覆盖在画面上，包含：播放/暂停、停止、进度条、音量/静音、截图、录制、全屏。
-直播流自动显示 **LIVE** 并禁用进度拖动；播放中约 2.5s 自动隐藏，移动鼠标/触摸重新出现。
+控制条覆盖在画面上，包含：播放/暂停、停止、进度条、音量/静音、截图、录制、全屏、
+画中画、倍速（MSE/原生路径）；直播流显示 **LIVE**（点击回到最新）并禁用进度拖动。
+播放中约 2.5s 自动隐藏，移动鼠标/触摸重新出现；加载时显示 spinner，出错显示 toast。
+停止后再次点击播放会重新加载上一个地址。
 键盘：`Space` / `K` 播放暂停，`←` / `→` 后退/前进 5s，`M` 静音，`F` 全屏。
 
 截图和录制也可以直接用 API：
@@ -305,6 +311,9 @@ const player = new FluxKit('#stage', {
 | `setDecoderMode(mode)` | 下次 `load()` 生效 |
 | `setNativeFallback(enabled)` | 下次 `load()` 生效 |
 | `setSoftDecode(enabled)` | 下次 `load()` 生效 |
+| `seekToLive()` | 直播回到最新（MSE 缓冲或重新拉流） |
+| `setPlaybackRate(rate)` | 倍速（MSE / 原生路径） |
+| `togglePictureInPicture()` | 画中画（MSE / 原生路径） |
 | `snapshot(type?, quality?)` | 当前画面截图，返回 `Blob` |
 | `startRecording(options?)` | 开始录制（MediaRecorder / WebM） |
 | `stopRecording()` | 停止录制并返回 `Blob`（无录制则 `null`） |
@@ -312,8 +321,9 @@ const player = new FluxKit('#stage', {
 | `on(type, fn)` / `once` / `off` | 事件订阅 |
 
 只读属性：`currentTime`（ms）、`duration`（ms，直播为 `Infinity`）、
-`paused`、`volume`、`muted`、`isRecording`、`isLive`、`currentProtocol`、
-`decoderMode`、`stats`、`videoElement`、`canvasElement`、`mediaTracks`。
+`paused`、`volume`、`muted`、`isRecording`、`isStopped`、`isLoading`、
+`playbackRate`、`isLive`、`currentProtocol`、`decoderMode`、`stats`、
+`videoElement`、`canvasElement`、`mediaTracks`。
 
 ### 事件
 

@@ -79,7 +79,13 @@ describe('FLV demuxer', () => {
         tag(8, 23, audioFrame).length,
     );
     let offset = 0;
-    for (const part of [flvHeader(), tag(9, 0, videoHeader), tag(9, 40, keyframe), tag(8, 0, audioConfig), tag(8, 23, audioFrame)]) {
+    for (const part of [
+      flvHeader(),
+      tag(9, 0, videoHeader),
+      tag(9, 40, keyframe),
+      tag(8, 0, audioConfig),
+      tag(8, 23, audioFrame),
+    ]) {
       bytes.set(part, offset);
       offset += part.length;
     }

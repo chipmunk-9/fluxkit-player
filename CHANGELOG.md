@@ -4,6 +4,24 @@ All notable changes to FluxKit are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Controls: Picture-in-Picture, playback rate, loading spinner, error toast,
+  clickable LIVE badge (jump to the live edge).
+- Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
+  `isStopped`, `isLoading`, `playbackRate`; `loading` event.
+- `stop()` followed by `play()` reloads the last URL.
+- HLS segment and playlist reload retries (3 attempts) for flaky live streams.
+- Live MSE buffer trimming (30 s behind the playhead).
+- Recording falls back to MP4 mime types on browsers without WebM.
+
+### Changed
+
+- Standardized tooling: ESLint + Prettier, coverage, CI and release workflows,
+  third-party notices, security/contributing docs.
+
 ## [0.1.0] — 2026-11-26
 
 ### Added

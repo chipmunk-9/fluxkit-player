@@ -294,7 +294,12 @@ export function box(type: string, ...payload: (Uint8Array | undefined)[]): Uint8
 }
 
 /** mp4 full box with version + 24-bit flags. */
-export function fullBox(type: string, version: number, flags: number, ...payload: (Uint8Array | undefined)[]): Uint8Array {
+export function fullBox(
+  type: string,
+  version: number,
+  flags: number,
+  ...payload: (Uint8Array | undefined)[]
+): Uint8Array {
   const w = new ByteWriter();
   w.u8(version).u24(flags);
   return box(type, w.toUint8Array(), ...payload);

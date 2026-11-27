@@ -67,7 +67,7 @@ export class FlvTagParser {
       }
 
       const dataSize = (header[1] << 16) | (header[2] << 8) | header[3];
-      const timestamp = (((header[7] << 24) | (header[4] << 16) | (header[5] << 8) | header[6]) >>> 0);
+      const timestamp = ((header[7] << 24) | (header[4] << 16) | (header[5] << 8) | header[6]) >>> 0;
       const total = 11 + dataSize + 4;
       const full = this.buf.peek(total);
       if (!full) return;
@@ -132,7 +132,12 @@ export class FlvDemuxer implements Demuxer {
   private handleScript(data: Uint8Array): void {
     try {
       const values = decodeAmf0All(data);
-      if (values[0] === 'onMetaData' && values[1] && typeof values[1] === 'object' && !Array.isArray(values[1])) {
+      if (
+        values[0] === 'onMetaData' &&
+        values[1] &&
+        typeof values[1] === 'object' &&
+        !Array.isArray(values[1])
+      ) {
         this.meta = values[1] as AmfObject;
         if (this.videoTrack) this.applyMetaSize(this.videoTrack);
       }
@@ -210,8 +215,7 @@ export class FlvDemuxer implements Demuxer {
     if (!payload || payload.length === 0 || !this.videoTrack) return;
 
     const keyframe =
-      frameType === 1 ||
-      (this.videoTrack.codec === 'avc' ? isAvcKeyframe(payload) : isHevcKeyframe(payload));
+      frameType === 1 || (this.videoTrack.codec === 'avc' ? isAvcKeyframe(payload) : isHevcKeyframe(payload));
 
     this.sink.onSample({
       trackId: this.videoTrack.id,

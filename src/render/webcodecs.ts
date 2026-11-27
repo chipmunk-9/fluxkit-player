@@ -13,7 +13,6 @@ import { avcCodecString } from '../codec/h264';
 import { hevcCodecString } from '../codec/h265';
 import { AudioOutput } from './audio';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 const g = globalThis as any;
 
 export interface WebCodecsOptions {
@@ -50,7 +49,10 @@ export class WebCodecsRenderer implements Renderer {
   private firstFrameReported = false;
   private destroyed = false;
 
-  constructor(private readonly options: WebCodecsOptions, canvas?: HTMLCanvasElement) {
+  constructor(
+    private readonly options: WebCodecsOptions,
+    canvas?: HTMLCanvasElement,
+  ) {
     this.canvas = canvas ?? document.createElement('canvas');
     this.canvas.style.width = '100%';
     this.canvas.style.height = '100%';
@@ -108,7 +110,8 @@ export class WebCodecsRenderer implements Renderer {
     const Ctor = g.VideoDecoder;
     if (!Ctor) throw new FluxKitError('WEBCODECS_UNAVAILABLE', 'WebCodecs VideoDecoder is not available');
 
-    const codec = track.codec === 'hevc' ? hevcCodecString(track.codecPrivate) : avcCodecString(track.codecPrivate);
+    const codec =
+      track.codec === 'hevc' ? hevcCodecString(track.codecPrivate) : avcCodecString(track.codecPrivate);
     const base: Record<string, unknown> = {
       codec,
       description: track.codecPrivate,

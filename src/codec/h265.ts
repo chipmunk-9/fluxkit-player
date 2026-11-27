@@ -30,7 +30,10 @@ export interface HevcSpsInfo {
   maxSubLayers: number;
 }
 
-function readProfileTierLevel(br: BitReader, maxSubLayersMinus1: number): {
+function readProfileTierLevel(
+  br: BitReader,
+  maxSubLayersMinus1: number,
+): {
   profileSpace: number;
   tier: number;
   profileIdc: number;
@@ -114,7 +117,13 @@ export function parseHevcSps(nal: Uint8Array): HevcSpsInfo {
   };
 }
 
-export function buildHvcC(info: HevcSpsInfo, vps: Uint8Array, sps: Uint8Array, pps: Uint8Array, lengthSize = 4): Uint8Array {
+export function buildHvcC(
+  info: HevcSpsInfo,
+  vps: Uint8Array,
+  sps: Uint8Array,
+  pps: Uint8Array,
+  lengthSize = 4,
+): Uint8Array {
   const w = new ByteWriter();
   w.u8(1); // configurationVersion
   w.u8((info.profileSpace << 6) | (info.tier << 5) | (info.profileIdc & 0x1f));

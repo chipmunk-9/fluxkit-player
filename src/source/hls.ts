@@ -66,20 +66,27 @@ export class HlsSource implements MediaSourceLike {
       if (!variant) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
       mainUrl = variant.uri;
 
-      const renditions = parseMediaRenditions(masterText, this.url).filter((r) => r.type === 'AUDIO' && r.uri);
+      const renditions = parseMediaRenditions(masterText, this.url).filter(
+        (r) => r.type === 'AUDIO' && r.uri,
+      );
       if (variant.audioGroup) {
         const preferred = renditions.filter((r) => r.groupId === variant!.audioGroup);
         const others = renditions.filter((r) => r.groupId !== variant!.audioGroup);
         audioCandidates = [...preferred, ...others].map((r) => r.uri!);
       }
     } else if (masterText.includes('#EXT-X-MEDIA:')) {
-      const renditions = parseMediaRenditions(masterText, this.url).filter((r) => r.type === 'AUDIO' && r.uri);
+      const renditions = parseMediaRenditions(masterText, this.url).filter(
+        (r) => r.type === 'AUDIO' && r.uri,
+      );
       audioCandidates = renditions.map((r) => r.uri!);
     }
     audioCandidates = [...new Set(audioCandidates)];
 
     const isAudioOnlyVariant =
-      !!variant && !variant.resolution && /mp4a/i.test(variant.codecs ?? '') && !/avc1|hvc1|hev1/i.test(variant.codecs ?? '');
+      !!variant &&
+      !variant.resolution &&
+      /mp4a/i.test(variant.codecs ?? '') &&
+      !/avc1|hvc1|hev1/i.test(variant.codecs ?? '');
     this.audioOnly = isAudioOnlyVariant;
 
     const main = await this.createTrack(mainUrl, 'main', false);
@@ -118,7 +125,8 @@ export class HlsSource implements MediaSourceLike {
   private async createTrack(url: string, label: string, isAudio: boolean): Promise<HlsTrack> {
     const text = await fetchText(url, { headers: this.options.headers, timeout: this.options.timeout });
     const playlist = parseMediaPlaylist(text, url);
-    if (playlist.segments.length === 0) throw new FluxKitError('HLS_EMPTY', `HLS playlist ${url} has no segments`);
+    if (playlist.segments.length === 0)
+      throw new FluxKitError('HLS_EMPTY', `HLS playlist ${url} has no segments`);
 
     const isFmp4 =
       !!playlist.map || playlist.segments.some((s) => /\.(m4s|mp4|cmfv|cmfa)$/i.test(safePathname(s.uri)));
@@ -207,19 +215,40 @@ export class HlsSource implements MediaSourceLike {
     if (segment.byterange) {
       headers.Range = `bytes=${segment.byterange.offset}-${segment.byterange.offset + segment.byterange.length - 1}`;
     }
-    return fetchBytes(segment.uri, { headers, timeout: this.options.timeout });
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await fetchBytes(segment.uri, { headers, timeout: this.options.timeout });
+      } catch (err) {
+        lastError = err;
+        if (attempt < 2) await sleep(300 * (attempt + 1));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 
   private async reload(track: HlsTrack): Promise<void> {
-    const text = await fetchText(track.url, { headers: this.options.headers, timeout: this.options.timeout });
-    const fresh = parseMediaPlaylist(text, track.url);
-    const known = new Set(track.playlist.segments.map((s) => s.sequence));
-    track.playlist.endList = fresh.endList;
-    track.playlist.targetDuration = fresh.targetDuration || track.playlist.targetDuration;
-    for (const segment of fresh.segments) {
-      if (!known.has(segment.sequence)) track.playlist.segments.push(segment);
+    // A flaky playlist fetch must not kill a live stream; retry and keep the
+    // previous playlist when all attempts fail.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const text = await fetchText(track.url, {
+          headers: this.options.headers,
+          timeout: this.options.timeout,
+        });
+        const fresh = parseMediaPlaylist(text, track.url);
+        const known = new Set(track.playlist.segments.map((s) => s.sequence));
+        track.playlist.endList = fresh.endList;
+        track.playlist.targetDuration = fresh.targetDuration || track.playlist.targetDuration;
+        for (const segment of fresh.segments) {
+          if (!known.has(segment.sequence)) track.playlist.segments.push(segment);
+        }
+        this._live = this.tracks.some((t) => !t.playlist.endList);
+        return;
+      } catch {
+        if (attempt < 2) await sleep(300 * (attempt + 1));
+      }
     }
-    this._live = this.tracks.some((t) => !t.playlist.endList);
   }
 
   /** VOD: don't read the whole file into memory ahead of playback. */

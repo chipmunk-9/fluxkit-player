@@ -164,11 +164,7 @@ function makeEsds(track: AudioTrack): Uint8Array {
   const es = new ByteWriter();
   es.u16(1); // ES_ID
   es.u8(0); // flags
-  const esPayload = concatBytes(
-    es.toUint8Array(),
-    dcd,
-    descriptor(0x06, Uint8Array.of(0x02)),
-  );
+  const esPayload = concatBytes(es.toUint8Array(), dcd, descriptor(0x06, Uint8Array.of(0x02)));
   return fullBox('esds', 0, 0, descriptor(0x03, esPayload));
 }
 
@@ -194,14 +190,7 @@ function makeStbl(track: Track): Uint8Array {
     w.u32(0);
     return fullBox('stsz', 0, 0, w.toUint8Array());
   })();
-  return box(
-    'stbl',
-    makeStsd(track),
-    emptyTable('stts'),
-    emptyTable('stsc'),
-    stsz,
-    emptyTable('stco'),
-  );
+  return box('stbl', makeStsd(track), emptyTable('stts'), emptyTable('stsc'), stsz, emptyTable('stco'));
 }
 
 function makeMinf(track: Track): Uint8Array {
@@ -230,7 +219,8 @@ export function buildInitSegment(track: Track): Uint8Array {
 }
 
 export function videoMimeType(track: VideoTrack): string {
-  const codec = track.codec === 'hevc' ? hevcCodecString(track.codecPrivate) : avcCodecString(track.codecPrivate);
+  const codec =
+    track.codec === 'hevc' ? hevcCodecString(track.codecPrivate) : avcCodecString(track.codecPrivate);
   return `video/mp4; codecs="${codec}"`;
 }
 

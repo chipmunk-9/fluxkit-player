@@ -104,9 +104,10 @@ const player = new FluxKit('#stage', {
 const player = new FluxKit('#stage', { controls: true });
 ```
 
-An overlay bar adds play/pause, stop, a VOD progress bar (LIVE badge for live),
-volume/mute, screenshot, WebM recording and fullscreen. It auto-hides while
-playing; keyboard: Space/K, arrows, M, F.
+An overlay bar adds play/pause, stop, a VOD progress bar (LIVE badge for live,
+click to jump to the edge), volume/mute, playback rate, Picture-in-Picture,
+screenshot, WebM recording and fullscreen. It auto-hides while playing, shows a
+spinner while loading and a toast on errors; keyboard: Space/K, arrows, M, F.
 
 ```ts
 const image = await player.snapshot();          // Blob
@@ -124,6 +125,9 @@ const video = await player.stopRecording();    // Blob | null
 | `stop()` / `destroy()` | Stop (reusable) / destroy |
 | `setVolume(v)` / `setMuted(b)` | Audio (also Web Audio side channel) |
 | `setDecoderMode(mode)` | Applies on the next `load()` |
+| `seekToLive()` | Jump to the live edge |
+| `setPlaybackRate(rate)` | Playback rate (MSE / native) |
+| `togglePictureInPicture()` | Picture-in-Picture (MSE / native) |
 | `snapshot()` | Capture the current frame as a Blob |
 | `startRecording()` / `stopRecording()` | Record WebM (video + audio) |
 | `toggleFullscreen()` | Fullscreen the container |

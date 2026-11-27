@@ -63,23 +63,23 @@ describe('software decoders', () => {
     const calls: Uint8Array[] = [];
     await decoder.init(async () => ({
       default: async () => ({
-      Decoder: class {
-        decode(data: Uint8Array, picId: number) {
-          calls.push(Uint8Array.from(data));
-          return {
-            picture: {
-              picId,
-              info: {
-                picWidth: 8,
-                picHeight: 8,
-                cropParams: { cropLeftOffset: 0, cropTopOffset: 0, cropOutWidth: 8, cropOutHeight: 8 },
+        Decoder: class {
+          decode(data: Uint8Array, picId: number) {
+            calls.push(Uint8Array.from(data));
+            return {
+              picture: {
+                picId,
+                info: {
+                  picWidth: 8,
+                  picHeight: 8,
+                  cropParams: { cropLeftOffset: 0, cropTopOffset: 0, cropOutWidth: 8, cropOutHeight: 8 },
+                },
+                bytes: new Uint8Array(8 * 8 + 2 * 4 * 4),
               },
-              bytes: new Uint8Array(8 * 8 + 2 * 4 * 4),
-            },
-            extraPictureCount: 0,
-          };
-        }
-      },
+              extraPictureCount: 0,
+            };
+          }
+        },
       }),
     }));
 
@@ -111,23 +111,23 @@ describe('software decoders', () => {
     let endOfFrame = 0;
     await decoder.init(async () => ({
       default: async () => ({
-      Error: { ERROR_WAITING_FOR_INPUT_DATA: 13 },
-      isOk: (code: number) => code === 0,
-      Decoder: class {
-        pushNal(nal: Uint8Array, pts: bigint) {
-          pushes.push({ nal: Uint8Array.from(nal), pts });
-        }
-        pushEndOfFrame() {
-          endOfFrame++;
-        }
-        decode() {
-          return { error: 13, more: false };
-        }
-        getNextPicture() {
-          return null;
-        }
-        delete() {}
-      },
+        Error: { ERROR_WAITING_FOR_INPUT_DATA: 13 },
+        isOk: (code: number) => code === 0,
+        Decoder: class {
+          pushNal(nal: Uint8Array, pts: bigint) {
+            pushes.push({ nal: Uint8Array.from(nal), pts });
+          }
+          pushEndOfFrame() {
+            endOfFrame++;
+          }
+          decode() {
+            return { error: 13, more: false };
+          }
+          getNextPicture() {
+            return null;
+          }
+          delete() {}
+        },
       }),
     }));
 

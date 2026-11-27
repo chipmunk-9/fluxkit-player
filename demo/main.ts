@@ -37,7 +37,8 @@ function appendLog(level: string, message: string): void {
 }
 
 function showError(err: unknown): void {
-  let message = err instanceof Error ? `${(err as { code?: string }).code ?? 'ERROR'}: ${err.message}` : String(err);
+  let message =
+    err instanceof Error ? `${(err as { code?: string }).code ?? 'ERROR'}: ${err.message}` : String(err);
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
     message +=
       '\n\n常见原因：\n' +
@@ -58,7 +59,8 @@ function formatBytes(bytes: number): string {
 
 function renderStats(stats: PlayerStats): void {
   $('#s-protocol').textContent = stats.protocol.toUpperCase();
-  $('#s-decoder').textContent = `${stats.decoder}${stats.hardwareAcceleration === 'preferred' ? ' · hw' : ''}`;
+  $('#s-decoder').textContent =
+    `${stats.decoder}${stats.hardwareAcceleration === 'preferred' ? ' · hw' : ''}`;
   $('#s-codec').textContent = [stats.videoCodec, stats.audioCodec].filter(Boolean).join(' / ') || '—';
   $('#s-resolution').textContent = stats.width && stats.height ? `${stats.width}×${stats.height}` : '—';
   $('#s-fps').textContent = stats.fps ? `${stats.fps.toFixed(1)} fps` : '—';
@@ -82,11 +84,7 @@ function renderStats(stats: PlayerStats): void {
   $('#s-astate').title = stats.audioState === 'suspended' ? '需要用户手势才能播放音频' : '';
 
   $('#s-apath').textContent =
-    stats.audioPath === 'mse'
-      ? 'MSE（浏览器解码）'
-      : stats.audioPath === 'webaudio'
-        ? 'Web Audio'
-        : '—';
+    stats.audioPath === 'mse' ? 'MSE（浏览器解码）' : stats.audioPath === 'webaudio' ? 'Web Audio' : '—';
 }
 
 player.on('log', ({ level, message }) => appendLog(level, message));

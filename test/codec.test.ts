@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildAudioSpecificConfig,
-  parseAdts,
-  parseAudioSpecificConfig,
-} from '../src/codec/aac';
+import { buildAudioSpecificConfig, parseAdts, parseAudioSpecificConfig } from '../src/codec/aac';
 import { avcCodecString, buildAvcC, nalsToAvcc, parseAvcSps, splitAnnexB } from '../src/codec/h264';
 import { buildHvcC, hevcCodecString, parseHevcSps } from '../src/codec/h265';
 

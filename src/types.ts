@@ -175,6 +175,8 @@ export class FluxKitError extends Error {
 export interface PlayerEvents {
   /** Tracks discovered and renderer attached. Playback can start. */
   ready: { tracks: Track[]; protocol: Protocol; decoder: string };
+  /** A load/seek/reconnect is in progress. */
+  loading: { loading: boolean; url?: string };
   /** First frames rendered. */
   loaded: { width: number; height: number };
   metadata: { width: number; height: number; duration?: number; live: boolean };
@@ -208,15 +210,17 @@ export interface FluxKitOptions {
    * Built-in overlay control bar (play/pause, stop, progress, volume,
    * screenshot, recording, fullscreen). Default false.
    */
-  controls?: boolean | {
-    /** Auto-hide delay in ms. Default 2500. */
-    autoHide?: number;
-    screenshot?: boolean;
-    record?: boolean;
-    fullscreen?: boolean;
-    /** Prefix for downloaded files. Default 'fluxkit'. */
-    downloadName?: string;
-  };
+  controls?:
+    | boolean
+    | {
+        /** Auto-hide delay in ms. Default 2500. */
+        autoHide?: number;
+        screenshot?: boolean;
+        record?: boolean;
+        fullscreen?: boolean;
+        /** Prefix for downloaded files. Default 'fluxkit'. */
+        downloadName?: string;
+      };
   /** Autoplay after the first frames arrive. */
   autoplay?: boolean;
   /** Start muted (required for most autoplay policies). */
