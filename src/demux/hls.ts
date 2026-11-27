@@ -22,6 +22,10 @@ export interface HlsRendition {
 export interface HlsKey {
   method: string;
   uri?: string;
+  /** Explicit `IV=0x...` (128-bit hex). */
+  iv?: string;
+  /** `KEYFORMAT`, defaulting to `identity` when omitted. */
+  keyformat?: string;
 }
 
 export interface HlsByteRange {
@@ -282,7 +286,12 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
       const attrs = parseAttributes(line.slice('#EXT-X-KEY:'.length));
       if (attrs.METHOD && attrs.METHOD !== 'NONE') {
         playlist.encrypted = true;
-        key = { method: attrs.METHOD, uri: attrs.URI ? resolveUrl(attrs.URI, baseUrl) : undefined };
+        key = {
+          method: attrs.METHOD,
+          uri: attrs.URI ? resolveUrl(attrs.URI, baseUrl) : undefined,
+          iv: attrs.IV,
+          keyformat: attrs.KEYFORMAT,
+        };
       } else {
         key = undefined;
       }

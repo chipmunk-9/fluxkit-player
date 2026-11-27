@@ -9,6 +9,7 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       include: [
         'src/codec/**/*.ts',
+        'src/crypto/**/*.ts',
         'src/demux/**/*.ts',
         'src/remux/**/*.ts',
         'src/pipeline/**/*.ts',

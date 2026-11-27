@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- HLS AES-128: WebCrypto AES-CBC/PKCS#7 decryption for Media Segments and
+  LL-HLS Partial Segments, key caching, explicit `IV` and media-sequence IV,
+  `KEYFORMAT=identity`.
 - LL-HLS: `EXT-X-PART-INF`, `EXT-X-PART`, blocking playlist reload
   (`_HLS_msn` / `_HLS_part`) and partial-segment playback; completed segments
   whose parts were already played are not fetched twice.
@@ -77,7 +80,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Known limitations
 
-- HLS AES-128 encryption is not implemented.
 - Software H.264 decoding is Baseline-only (h264bsd).
 - G.711 is decoded at 8 kHz; FLV header sample-rate fields are ignored.
 - Dolby `ac-3` / `ec-3` is not supported.

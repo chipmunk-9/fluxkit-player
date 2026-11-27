@@ -44,7 +44,7 @@ seg1.m4s
     const text = `#EXTM3U
 #EXT-X-TARGETDURATION:2
 #EXT-X-MEDIA-SEQUENCE:42
-#EXT-X-KEY:METHOD=AES-128,URI="key.bin"
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x000102030405060708090a0b0c0d0e0f,KEYFORMAT="identity"
 #EXTINF:2.0,
 a.ts
 #EXT-X-DISCONTINUITY
@@ -55,6 +55,8 @@ b.ts
     expect(playlist.endList).toBe(false);
     expect(playlist.encrypted).toBe(true);
     expect(playlist.segments[0].key?.uri).toBe('https://cdn.example.com/live/key.bin');
+    expect(playlist.segments[0].key?.iv).toBe('0x000102030405060708090a0b0c0d0e0f');
+    expect(playlist.segments[0].key?.keyformat).toBe('identity');
     expect(playlist.segments[1].discontinuity).toBe(true);
     expect(playlist.discontinuitySequence).toBe(0);
   });

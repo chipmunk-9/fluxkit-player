@@ -8,7 +8,7 @@
  * the DevTools protocol and waits until playback actually advances.
  */
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createCipheriv, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
@@ -20,6 +20,14 @@ const CDP_PORT = 9333;
 const CHROME = process.env.CHROME_BIN || process.env.CHROME_PATH || 'google-chrome';
 
 const FIXTURE_DIR = '/tmp/fluxkit-fmp4-fixture';
+const AES_KEY = Buffer.from('fluxkit-aes-key!'); // 16 bytes
+const AES_IV = Buffer.alloc(16);
+const AES_EXPLICIT_IV = Buffer.from('00112233445566778899aabbccddeeff', 'hex');
+
+function encryptAes(plain, iv) {
+  const cipher = createCipheriv('aes-128-cbc', AES_KEY, iv);
+  return Buffer.concat([cipher.update(plain), cipher.final()]);
+}
 
 /** Build a small fMP4 HLS stream (video + separate audio rendition). */
 async function prepareFmp4Fixture({ hevc1080 = false } = {}) {
@@ -114,7 +122,35 @@ ${b}
       firstSegment.subarray(i * partSize, (i + 1) * partSize),
     );
   }
-  await writeFile(join(FIXTURE_DIR, 'seg0-full.m4s'), firstSegment);
+  // AES-128 fixtures: standalone VOD playlist (implicit + explicit IV) and
+  // the LL-HLS parts encrypted independently with the segment-level IV.
+  await writeFile(join(FIXTURE_DIR, 'aes-key.bin'), AES_KEY);
+  await writeFile(join(FIXTURE_DIR, 'aes-key2.bin'), AES_KEY);
+  const v0 = await readFile(join(FIXTURE_DIR, 'v0.m4s'));
+  const v1 = await readFile(join(FIXTURE_DIR, 'v1.m4s'));
+  await writeFile(join(FIXTURE_DIR, 'enc-v0.m4s'), encryptAes(v0, AES_IV));
+  await writeFile(join(FIXTURE_DIR, 'enc-v1.m4s'), encryptAes(v1, AES_EXPLICIT_IV));
+  await writeFile(join(FIXTURE_DIR, 'seg0-full.m4s'), encryptAes(firstSegment, AES_IV));
+  for (let i = 0; i < partCount; i++) {
+    const path = join(FIXTURE_DIR, `llpart${i}.m4s`);
+    await writeFile(path, encryptAes(await readFile(path), AES_IV));
+  }
+  await writeFile(
+    join(FIXTURE_DIR, 'aes.m3u8'),
+    `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="vinit.m4s"
+#EXT-X-KEY:METHOD=AES-128,URI="aes-key2.bin"
+#EXTINF:6,
+enc-v0.m4s
+#EXT-X-KEY:METHOD=AES-128,URI="aes-key2.bin",IV=0x00112233445566778899aabbccddeeff
+#EXTINF:6,
+enc-v1.m4s
+#EXT-X-ENDLIST
+`,
+  );
 
   await writeFile(
     join(FIXTURE_DIR, 'master.m3u8'),
@@ -353,6 +389,29 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'hls-aes128',
+    url: `http://127.0.0.1:${PORT}/fixtures/aes.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      p.setPlaybackRate(4);
+      const started = performance.now();
+      while (p.currentTime < 6_500 && performance.now() - started < 12_000) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      p.setPlaybackRate(1);
+      const stats = await (await fetch('/fixtures/aes-stats')).json();
+      return {
+        ok: !window.__error && p.currentTime >= 6_500 && stats.keys === 1,
+        time: Math.round(p.currentTime),
+        duration: Math.round(p.duration),
+        keys: stats.keys,
+        error: window.__error,
+      };
+    })()`,
+  },
+  {
     name: 'ws-flv',
     url: `ws://127.0.0.1:${PORT}/live.flv`,
     decoder: 'mse',
@@ -439,6 +498,7 @@ function startServer() {
       total: 4,
       revealMs: 500,
     };
+    const aesKeyRequests = { llhls: 0, aes: 0 };
     const llhlsRevealed = () => {
       // Do not start the clock until the first part is actually requested, so
       // blocking reload is exercised even on slow machines.
@@ -474,9 +534,28 @@ function startServer() {
           res.on('close', () => clearInterval(timer));
           return;
         }
+        if (path === '/fixtures/aes-stats') {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ keys: aesKeyRequests.aes }));
+          return;
+        }
+        if (path === '/fixtures/aes-key.bin' || path === '/fixtures/aes-key2.bin') {
+          if (path === '/fixtures/aes-key.bin') aesKeyRequests.llhls += 1;
+          else aesKeyRequests.aes += 1;
+          res.writeHead(200, { 'content-type': 'application/octet-stream' });
+          res.end(AES_KEY);
+          return;
+        }
         if (path === '/fixtures/llhls-stats') {
           res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ parts: llhls.parts, full: llhls.full, blocked: llhls.blocked }));
+          res.end(
+            JSON.stringify({
+              parts: llhls.parts,
+              full: llhls.full,
+              blocked: llhls.blocked,
+              keys: aesKeyRequests.llhls,
+            }),
+          );
           return;
         }
         if (path === '/fixtures/llhls.m3u8') {
@@ -499,6 +578,7 @@ function startServer() {
 #EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=3
 #EXT-X-MEDIA-SEQUENCE:0
 #EXT-X-MAP:URI="vinit.m4s"
+#EXT-X-KEY:METHOD=AES-128,URI="aes-key.bin"
 `;
           for (let i = 0; i < revealed; i++) {
             playlist += `#EXT-X-PART:DURATION=1.5,URI="llpart${i}.m4s"\n`;
@@ -813,6 +893,7 @@ if (
       s.name === 'hls-fmp4' ||
       s.name === 'hls-discontinuity' ||
       s.name === 'llhls-parts' ||
+      s.name === 'hls-aes128' ||
       s.name.startsWith('hevc-'),
   )
 ) {
@@ -829,6 +910,7 @@ if (
         s.name !== 'hls-fmp4' &&
         s.name !== 'hls-discontinuity' &&
         s.name !== 'llhls-parts' &&
+        s.name !== 'hls-aes128' &&
         !s.name.startsWith('hevc-'),
     );
   }

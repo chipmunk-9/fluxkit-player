@@ -9,6 +9,7 @@ import {
   parseMediaRenditions,
   selectVariant,
   type HlsByteRange,
+  type HlsKey,
   type HlsMediaPlaylist,
   type HlsPart,
   type HlsSegment,
@@ -17,6 +18,7 @@ import {
 import { TsDemuxer } from '../demux/ts';
 import { Mp4Demuxer } from '../demux/mp4';
 import { sleep } from '../utils/async';
+import { decryptAes128, importAes128Key, ivForSegment } from '../crypto/hls-aes';
 
 interface HlsTrack {
   label: string;
@@ -41,6 +43,7 @@ export class HlsSource implements MediaSourceLike {
   private _live = false;
   private mediaDuration = 0;
   private audioOnly = false;
+  private readonly keyCache = new Map<string, Promise<CryptoKey>>();
 
   constructor(
     private readonly url: string,
@@ -209,9 +212,7 @@ export class HlsSource implements MediaSourceLike {
         }
 
         const segment = track.playlist.segments[track.index];
-        if (segment.key && segment.key.method !== 'NONE') {
-          throw new FluxKitError('HLS_ENCRYPTED', 'AES-128 encrypted HLS is not supported yet');
-        }
+        this.assertKeySupported(segment.key);
 
         // LL-HLS: play parts of an in-progress segment as soon as they appear.
         // A completed segment is fetched whole unless we already started its
@@ -228,7 +229,8 @@ export class HlsSource implements MediaSourceLike {
             }
             const part = segment.parts[track.partIndex++];
             if (!part.gap) {
-              const data = await this.fetchPart(part);
+              let data = await this.fetchPart(part);
+              if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
               if (this.stopped) return;
               this.ctx.onBytes?.(data.byteLength);
               track.demuxer.push(data);
@@ -261,7 +263,8 @@ export class HlsSource implements MediaSourceLike {
         }
         await this.refreshMap(track, segment);
 
-        const data = await this.fetchSegment(segment);
+        let data = await this.fetchSegment(segment);
+        if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
         if (this.stopped) return;
         this.ctx.onBytes?.(data.byteLength);
         track.demuxer.push(data);
@@ -301,6 +304,59 @@ export class HlsSource implements MediaSourceLike {
     track.demuxer.push(init);
     track.currentMap = map;
     track.currentMapByterange = range;
+  }
+
+  private assertKeySupported(key?: HlsKey): void {
+    if (!key || key.method === 'NONE') return;
+    if (key.method !== 'AES-128') {
+      throw new FluxKitError(
+        'HLS_ENCRYPTED',
+        `unsupported HLS encryption method ${key.method} (only AES-128 is supported)`,
+      );
+    }
+    if (key.keyformat && key.keyformat !== 'identity') {
+      throw new FluxKitError(
+        'HLS_ENCRYPTED',
+        `unsupported HLS KEYFORMAT ${key.keyformat} (only identity is supported)`,
+      );
+    }
+    if (!key.uri) {
+      throw new FluxKitError('HLS_KEY_FAILED', 'AES-128 EXT-X-KEY is missing its URI');
+    }
+  }
+
+  private async decrypt(data: Uint8Array, key: HlsKey, sequence: number): Promise<Uint8Array> {
+    const cryptoKey = await this.getKey(key);
+    return decryptAes128(cryptoKey, ivForSegment(key.iv, sequence), data);
+  }
+
+  private async getKey(key: HlsKey): Promise<CryptoKey> {
+    const uri = key.uri;
+    if (!uri) throw new FluxKitError('HLS_KEY_FAILED', 'AES-128 key URI is missing');
+    const cached = this.keyCache.get(uri);
+    if (cached) return cached;
+
+    const pending = (async () => {
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const raw = await fetchBytes(uri, {
+            headers: this.options.headers,
+            timeout: this.options.timeout,
+          });
+          return await importAes128Key(raw);
+        } catch (err) {
+          lastError = err;
+          if (attempt < 2) await sleep(300 * (attempt + 1));
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    })();
+    this.keyCache.set(uri, pending);
+    pending.catch(() => {
+      if (this.keyCache.get(uri) === pending) this.keyCache.delete(uri);
+    });
+    return pending;
   }
 
   private async fetchSegment(segment: HlsSegment): Promise<Uint8Array> {
