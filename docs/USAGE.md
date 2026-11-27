@@ -480,6 +480,9 @@ AES-128 CBC 加密已支持：
 - 给媒体源配 **有效 TLS 证书**，并设置正确的 CORS；
 - 低延迟直播优先 **HTTP-FLV / WS-FLV**，HLS 作为兼容兜底；
 - HLS 分片和播放列表失败会自动重试（3 次），直播 MSE 会裁剪 30s 之前的缓冲；
+- HLS 多码率主播放列表默认开启 ABR：缓冲低且吞吐不足时降码率，缓冲充足且吞吐
+  足够时升码率；可用 `player.setQuality(400_000)` 手动选择，`setQuality('auto')`
+  恢复自动；切换在分片边界完成，不会重新加载播放器；
 - HLS 的 `EXT-X-DISCONTINUITY` / `EXT-X-DISCONTINUITY-SEQUENCE` 会重排时间线，
   中途变化的 `EXT-X-MAP` 会重新加载，插播/广告切换不会造成时间戳回绕；
 - LL-HLS 支持 `EXT-X-PART` 与 blocking playlist reload（`_HLS_msn` / `_HLS_part`），

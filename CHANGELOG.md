@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- HLS ABR: automatic variant switching by buffer/throughput, manual
+  `player.setQuality(bandwidth | 'auto')`, `qualitychange` event and
+  `stats.variantBandwidth`; in-place switching at segment boundaries with MSE
+  reconfiguration (no reload). Live HLS starts at the live edge.
 - HLS AES-128: WebCrypto AES-CBC/PKCS#7 decryption for Media Segments and
   LL-HLS Partial Segments, key caching, explicit `IV` and media-sequence IV,
   `KEYFORMAT=identity`.
@@ -72,7 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 55 unit tests and 21 Chrome + 21 Firefox end-to-end scenarios.
+- 64 unit tests and 22 Chrome + 22 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 
