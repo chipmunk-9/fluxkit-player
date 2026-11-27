@@ -20,7 +20,13 @@ npm run build
 For UI / streaming changes also run:
 
 ```bash
-npm run test:e2e   # needs google-chrome + network
+npm run test:e2e   # needs Chrome + network
+```
+
+E2E uses `google-chrome` by default. Override it with `CHROME_BIN`:
+
+```bash
+CHROME_BIN=/usr/bin/chromium npm run test:e2e
 ```
 
 ## Style

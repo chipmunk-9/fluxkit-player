@@ -1,4 +1,5 @@
 import { FluxKit, type PlayerStats } from '../src/index';
+import SoftWorker from './soft-worker?worker';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => {
   const el = document.querySelector(selector);
@@ -20,6 +21,9 @@ const player = new FluxKit(stage, {
   logLevel: 'info',
   controls: true,
   softDecode: {
+    // The worker bundles the WASM loaders itself (dynamic import chunks),
+    // so no module URLs are needed here.
+    worker: () => new SoftWorker(),
     loaders: {
       hevc: () => import('@yume-chan/libde265'),
       avc: () => import('@yume-chan/h264bsd'),
@@ -83,6 +87,7 @@ function renderStats(stats: PlayerStats): void {
       : `${stats.audioState} · ${Math.round(stats.audioVolume * 100)}%`;
   $('#s-astate').title = stats.audioState === 'suspended' ? '需要用户手势才能播放音频' : '';
 
+  $('#s-worker').textContent = stats.decodeWorker ? 'Worker' : stats.decoder === 'software' ? '主线程' : '—';
   $('#s-apath').textContent =
     stats.audioPath === 'mse' ? 'MSE（浏览器解码）' : stats.audioPath === 'webaudio' ? 'Web Audio' : '—';
 }

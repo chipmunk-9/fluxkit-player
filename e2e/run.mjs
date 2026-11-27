@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const root = normalize(join(fileURLToPath(new URL('.', import.meta.url)), '..'));
 const PORT = 8123;
 const CDP_PORT = 9333;
+const CHROME = process.env.CHROME_BIN || process.env.CHROME_PATH || 'google-chrome';
 
 const FIXTURE_DIR = '/tmp/fluxkit-fmp4-fixture';
 
@@ -124,6 +125,31 @@ const scenarios = [
     worker: true,
     expect: { minTime: 0.4, minFrames: 3 },
     expectWorker: true,
+    probe: `(async () => {
+      const canvas = document.querySelector('#stage canvas');
+      const ctx = canvas && canvas.getContext('2d');
+      if (!ctx) return { ok: false, reason: 'no 2d canvas' };
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4 * 499) {
+        sum += data[i] + data[i + 1] + data[i + 2];
+        n += 3;
+      }
+      const avg = n ? sum / n : 0;
+      const shot = await window.__player.snapshot();
+      return { ok: avg > 8 && shot.size > 0, avg: Math.round(avg), shot: shot.size };
+    })()`,
+  },
+  {
+    name: 'hevc-umd-worker',
+    url: `http://127.0.0.1:${PORT}/fixtures/bbb-hevc.mp4`,
+    decoder: 'software',
+    soft: true,
+    worker: true,
+    umd: true,
+    expect: { minTime: 0.4, minFrames: 3 },
+    expectWorker: true,
   },
   {
     name: 'hevc-auto',
@@ -213,6 +239,7 @@ const mime = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.cjs': 'text/javascript; charset=utf-8',
   '.map': 'application/json',
   '.wasm': 'application/wasm',
 };
@@ -373,7 +400,7 @@ class Cdp {
 async function runScenario(scenario, index) {
   const userDataDir = `/tmp/fluxkit-e2e-${process.pid}-${index}`;
   const chrome = spawn(
-    'google-chrome',
+    CHROME,
     [
       '--headless=new',
       '--no-sandbox',
@@ -385,7 +412,7 @@ async function runScenario(scenario, index) {
       '--autoplay-policy=no-user-gesture-required',
       `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${CDP_PORT}`,
-      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}${scenario.worker ? '&worker=1' : ''}`,
+      `http://127.0.0.1:${PORT}/e2e/page.html?url=${encodeURIComponent(scenario.url)}&decoder=${scenario.decoder}${scenario.soft ? '&soft=1' : ''}${scenario.controls ? '&controls=1' : ''}${scenario.worker ? '&worker=1' : ''}${scenario.umd ? '&umd=1' : ''}`,
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );

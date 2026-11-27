@@ -243,8 +243,9 @@ export class SoftwareRenderer implements Renderer {
 
   private onWorkerMessage(message: SoftWorkerResponse): void {
     if (message.type === 'frames') {
-      this.workerInFlight = Math.max(0, this.workerInFlight - 1);
-      if (this.workerFlushPending && message.id === this.workerFlushId) this.workerFlushPending = false;
+      const isFlush = this.workerFlushPending && message.id === this.workerFlushId;
+      if (isFlush) this.workerFlushPending = false;
+      else this.workerInFlight = Math.max(0, this.workerInFlight - 1);
 
       for (const frame of message.frames) {
         this.decoded++;
@@ -261,7 +262,11 @@ export class SoftwareRenderer implements Renderer {
       return;
     }
     if (message.type === 'error') {
-      this.workerInFlight = Math.max(0, this.workerInFlight - 1);
+      if (this.workerFlushPending && message.id === this.workerFlushId) {
+        this.workerFlushPending = false;
+      } else {
+        this.workerInFlight = Math.max(0, this.workerInFlight - 1);
+      }
       this.options.onError?.(new Error(message.message));
     }
   }

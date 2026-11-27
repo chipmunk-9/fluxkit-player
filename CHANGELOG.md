@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Worker software decode uses fixed-point YUV→RGBA lookup tables and reuses the
+  `ImageData` buffer (~1.4× faster conversion, no per-frame 8 MB allocation).
 - Standardized tooling: ESLint + Prettier, coverage, CI and release workflows,
   third-party notices, security/contributing docs.
 

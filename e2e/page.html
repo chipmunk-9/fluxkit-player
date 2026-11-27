@@ -18,9 +18,22 @@
   <body>
     <div id="stage"></div>
     <script type="module">
-      import { FluxKit } from '/dist/fluxkit.js';
-
       const params = new URLSearchParams(location.search);
+      const useUmd = params.get('umd') === '1';
+      let FluxKit;
+      if (useUmd) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = '/dist/fluxkit.umd.cjs';
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('failed to load the UMD bundle'));
+          document.head.appendChild(script);
+        });
+        FluxKit = window.FluxKit.FluxKit;
+      } else {
+        ({ FluxKit } = await import('/dist/fluxkit.js'));
+      }
+
       const url = params.get('url');
       const decoder = params.get('decoder') ?? 'auto';
       const withSoft = params.get('soft') === '1';

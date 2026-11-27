@@ -98,6 +98,35 @@ const player = new FluxKit('#stage', {
 });
 ```
 
+### Software decode in a Worker (recommended)
+
+Software decoding runs on the main thread by default. For 720p/1080p, move it
+to a module worker:
+
+```js
+// soft-worker.js
+import { installSoftWorker } from 'fluxkit-player';
+installSoftWorker(self);
+```
+
+```ts
+const player = new FluxKit('#stage', {
+  decoder: 'software',
+  softDecode: {
+    worker: '/soft-worker.js', // or () => new Worker(...)
+    modules: {
+      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
+      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+    },
+  },
+});
+```
+
+Decoding and YUV→RGBA happen in the worker; the main thread only draws the
+transferred `ImageBitmap` frames on a 2D canvas, so screenshots and recording
+keep working. `stats.decodeWorker` reports whether the worker path is active.
+If worker startup fails, the player falls back to the main thread automatically.
+
 ## Built-in controls
 
 ```ts
@@ -113,6 +142,21 @@ spinner while loading and a toast on errors; keyboard: Space/K, arrows, M, F.
 const image = await player.snapshot(); // Blob
 player.startRecording();
 const video = await player.stopRecording(); // Blob | null
+```
+
+## Live reconnect
+
+Live streams reconnect automatically with exponential backoff
+(`retry.maxRetries`, `retry.delay`, `retry.maxDelay`). Disable it with
+`autoReconnect: false`; force VOD semantics (e.g. an FLV file over WS) with
+`live: false`. HTTP-FLV over a response with a finite `Content-Length` and HLS
+playlists with `ENDLIST` are detected as VOD automatically.
+
+```ts
+player.on('reconnecting', ({ attempt, max, delay }) => {
+  console.log(`reconnect ${attempt}/${max} in ${delay}ms`);
+});
+player.on('reconnected', () => console.log('live edge restored'));
 ```
 
 ## API summary
@@ -134,16 +178,16 @@ const video = await player.stopRecording(); // Blob | null
 | `on/once/off`                          | Typed events                                    |
 
 Options: `decoder`, `protocol`, `autoplay`, `muted`, `loop`, `volume`,
-`logLevel`, `allowNativeFallback`, `hardwareAcceleration`, `segmentDuration`,
-`liveBufferTarget`, `catchUp`, `retry`, `timeout`, `headers`, `hls`,
-`webcodecs`, `softDecode`.
+`controls`, `logLevel`, `allowNativeFallback`, `hardwareAcceleration`,
+`segmentDuration`, `liveBufferTarget`, `catchUp`, `retry`, `autoReconnect`,
+`live`, `timeout`, `headers`, `hls`, `webcodecs`, `softDecode`.
 
-Events: `ready`, `loaded`, `metadata`, `stats`, `error`, `ended`, `seeked`,
-`play`, `pause`, `log`.
+Events: `ready`, `loaded`, `loading`, `metadata`, `stats`, `error`, `ended`,
+`seeked`, `play`, `pause`, `reconnecting`, `reconnected`, `log`.
 
 Read-only: `currentTime`, `duration`, `paused`, `volume`, `isLive`,
-`currentProtocol`, `decoderMode`, `stats`, `videoElement`, `canvasElement`,
-`mediaTracks`.
+`isStopped`, `isLoading`, `playbackRate`, `currentProtocol`, `decoderMode`,
+`stats`, `videoElement`, `canvasElement`, `mediaTracks`.
 
 ## Live reconnect
 
