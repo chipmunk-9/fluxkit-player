@@ -10,6 +10,7 @@ import {
   selectVariant,
   type HlsByteRange,
   type HlsMediaPlaylist,
+  type HlsPart,
   type HlsSegment,
   type HlsVariant,
 } from '../demux/hls';
@@ -23,6 +24,8 @@ interface HlsTrack {
   playlist: HlsMediaPlaylist;
   demuxer: Demuxer;
   index: number;
+  /** Next LL-HLS part within the current segment. */
+  partIndex: number;
   ended: boolean;
   isAudio: boolean;
   currentMap?: string;
@@ -184,6 +187,7 @@ export class HlsSource implements MediaSourceLike {
       playlist,
       demuxer,
       index,
+      partIndex: 0,
       ended: false,
       isAudio,
       currentMap: playlist.map,
@@ -198,14 +202,57 @@ export class HlsSource implements MediaSourceLike {
         if (track.index >= track.playlist.segments.length) {
           if (track.playlist.endList) break;
           await sleep(Math.max(300, track.playlist.targetDuration * 500));
-          await this.reload(track);
+          const last = track.playlist.segments[track.playlist.segments.length - 1];
+          const msn = last ? last.sequence + 1 : track.playlist.mediaSequence;
+          await this.reload(track, { msn, part: 0 });
           continue;
         }
 
-        const segment = track.playlist.segments[track.index++];
+        const segment = track.playlist.segments[track.index];
         if (segment.key && segment.key.method !== 'NONE') {
           throw new FluxKitError('HLS_ENCRYPTED', 'AES-128 encrypted HLS is not supported yet');
         }
+
+        // LL-HLS: play parts of an in-progress segment as soon as they appear.
+        // A completed segment is fetched whole unless we already started its
+        // parts (then fetching it again would duplicate media).
+        const useParts = !segment.complete || track.partIndex > 0;
+        if (useParts) {
+          if (track.partIndex < segment.parts.length) {
+            if (track.partIndex === 0) {
+              if (segment.discontinuity) {
+                track.demuxer.flush();
+                this.ctx.onDiscontinuity?.();
+              }
+              await this.refreshMap(track, segment);
+            }
+            const part = segment.parts[track.partIndex++];
+            if (!part.gap) {
+              const data = await this.fetchPart(part);
+              if (this.stopped) return;
+              this.ctx.onBytes?.(data.byteLength);
+              track.demuxer.push(data);
+            }
+            if (track.playlist.endList) await this.waitForDemand();
+            else await this.paceLive();
+            continue;
+          }
+
+          if (segment.complete) {
+            track.index++;
+            track.partIndex = 0;
+            continue;
+          }
+
+          if (!track.playlist.canBlockReload) {
+            await sleep(Math.max(200, track.playlist.partTarget * 250));
+          }
+          await this.reload(track, { msn: segment.sequence, part: track.partIndex });
+          continue;
+        }
+
+        track.index++;
+        track.partIndex = 0;
         if (segment.discontinuity) {
           // Finish the previous GOP, then tell the timeline that the next
           // sample starts a new timestamp epoch.
@@ -257,14 +304,20 @@ export class HlsSource implements MediaSourceLike {
   }
 
   private async fetchSegment(segment: HlsSegment): Promise<Uint8Array> {
+    return this.fetchUri(segment.uri, segment.byterange);
+  }
+
+  private async fetchPart(part: HlsPart): Promise<Uint8Array> {
+    return this.fetchUri(part.uri, part.byterange);
+  }
+
+  private async fetchUri(uri: string, range?: HlsByteRange): Promise<Uint8Array> {
     const headers = { ...this.options.headers };
-    if (segment.byterange) {
-      headers.Range = `bytes=${segment.byterange.offset}-${segment.byterange.offset + segment.byterange.length - 1}`;
-    }
+    if (range) headers.Range = `bytes=${range.offset}-${range.offset + range.length - 1}`;
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        return await fetchBytes(segment.uri, { headers, timeout: this.options.timeout });
+        return await fetchBytes(uri, { headers, timeout: this.options.timeout });
       } catch (err) {
         lastError = err;
         if (attempt < 2) await sleep(300 * (attempt + 1));
@@ -273,18 +326,22 @@ export class HlsSource implements MediaSourceLike {
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 
-  private async reload(track: HlsTrack): Promise<void> {
+  private async reload(track: HlsTrack, wait?: { msn: number; part: number }): Promise<void> {
+    // LL-HLS blocking reload: the server holds the request until the part or
+    // segment is ready. Servers without support simply answer immediately.
+    const blocking = !!wait && track.playlist.canBlockReload;
+    const url = blocking ? this.blockingUrl(track.url, wait!) : track.url;
+
     // A flaky playlist fetch must not kill a live stream; retry and keep the
     // previous playlist when all attempts fail.
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const text = await fetchText(track.url, {
+        const text = await fetchText(url, {
           headers: this.options.headers,
           timeout: this.options.timeout,
         });
         const fresh = parseMediaPlaylist(text, track.url);
-        const known = new Set(track.playlist.segments.map((s) => s.sequence));
-        const added = fresh.segments.filter((s) => !known.has(s.sequence));
+        const { added, updated } = this.mergePlaylist(track, fresh);
 
         // Some encoders only bump EXT-X-DISCONTINUITY-SEQUENCE across a
         // discontinuity. Rebase at the first segment that becomes visible
@@ -299,15 +356,59 @@ export class HlsSource implements MediaSourceLike {
 
         track.playlist.endList = fresh.endList;
         track.playlist.targetDuration = fresh.targetDuration || track.playlist.targetDuration;
+        track.playlist.partTarget = fresh.partTarget || track.playlist.partTarget;
+        track.playlist.partHoldBack = fresh.partHoldBack ?? track.playlist.partHoldBack;
+        track.playlist.canBlockReload = fresh.canBlockReload;
         track.playlist.discontinuitySequence = fresh.discontinuitySequence;
-        track.playlist.segments.push(...added);
         this._live = this.tracks.some((t) => !t.playlist.endList);
         this.ctx.onLive?.(this._live);
+        if (blocking && added.length === 0 && updated === 0) await sleep(150);
         return;
       } catch {
         if (attempt < 2) await sleep(300 * (attempt + 1));
       }
     }
+  }
+
+  private blockingUrl(url: string, wait: { msn: number; part: number }): string {
+    try {
+      const parsed = new URL(url);
+      parsed.searchParams.set('_HLS_msn', String(wait.msn));
+      parsed.searchParams.set('_HLS_part', String(Math.max(0, wait.part)));
+      return parsed.href;
+    } catch {
+      return url;
+    }
+  }
+
+  /** Merge a fresh playlist into the live window, updating in-progress parts. */
+  private mergePlaylist(track: HlsTrack, fresh: HlsMediaPlaylist): { added: HlsSegment[]; updated: number } {
+    const bySequence = new Map(track.playlist.segments.map((s) => [s.sequence, s]));
+    const added: HlsSegment[] = [];
+    let updated = 0;
+    for (const segment of fresh.segments) {
+      const existing = bySequence.get(segment.sequence);
+      if (!existing) {
+        track.playlist.segments.push(segment);
+        bySequence.set(segment.sequence, segment);
+        added.push(segment);
+        continue;
+      }
+      if (existing.parts.length !== segment.parts.length || existing.complete !== segment.complete) {
+        updated++;
+      }
+      existing.parts = segment.parts;
+      existing.complete = segment.complete;
+      if (segment.uri) existing.uri = segment.uri;
+      if (segment.duration > 0) existing.duration = segment.duration;
+      if (segment.map) {
+        existing.map = segment.map;
+        existing.mapByterange = segment.mapByterange;
+      }
+      if (segment.key) existing.key = segment.key;
+      existing.discontinuity = existing.discontinuity || segment.discontinuity;
+    }
+    return { added, updated };
   }
 
   /** VOD: don't read the whole file into memory ahead of playback. */

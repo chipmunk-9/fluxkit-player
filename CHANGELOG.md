@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Player: `seekToLive()`, `setPlaybackRate()`, `togglePictureInPicture()`,
   `isStopped`, `isLoading`, `playbackRate`; `loading` event.
 - `stop()` followed by `play()` reloads the last URL.
+- LL-HLS: `EXT-X-PART-INF`, `EXT-X-PART`, blocking playlist reload
+  (`_HLS_msn` / `_HLS_part`) and partial-segment playback; completed segments
+  whose parts were already played are not fetched twice.
 - HLS `EXT-X-DISCONTINUITY` / `EXT-X-DISCONTINUITY-SEQUENCE`: timestamps are
   rebased at the discontinuity instead of jumping or collapsing; a changed
   `EXT-X-MAP` init segment is loaded mid-playlist.

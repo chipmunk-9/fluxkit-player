@@ -77,6 +77,54 @@ b.ts
     expect(playlist.segments[1].discontinuity).toBe(true);
   });
 
+  it('parses LL-HLS parts and server control tags', () => {
+    const text = `#EXTM3U
+#EXT-X-VERSION:9
+#EXT-X-TARGETDURATION:2
+#EXT-X-PART-INF:PART-TARGET=0.5
+#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.5
+#EXT-X-MEDIA-SEQUENCE:20
+#EXTINF:2,
+#EXT-X-PART:DURATION=0.5,URI="seg20.part0.ts",INDEPENDENT=YES
+#EXT-X-PART:DURATION=0.5,URI="seg20.part1.ts"
+seg20.ts
+#EXT-X-PART:DURATION=0.5,URI="seg21.part0.ts",INDEPENDENT=YES
+`;
+    const playlist = parseMediaPlaylist(text, BASE);
+    expect(playlist.partTarget).toBe(0.5);
+    expect(playlist.canBlockReload).toBe(true);
+    expect(playlist.partHoldBack).toBe(1.5);
+    expect(playlist.segments).toHaveLength(2);
+
+    const complete = playlist.segments[0];
+    expect(complete.complete).toBe(true);
+    expect(complete.sequence).toBe(20);
+    expect(complete.parts).toHaveLength(2);
+    expect(complete.parts[0].independent).toBe(true);
+    expect(complete.parts[1].uri).toBe('https://cdn.example.com/live/seg20.part1.ts');
+
+    const partial = playlist.segments[1];
+    expect(partial.complete).toBe(false);
+    expect(partial.sequence).toBe(21);
+    expect(partial.uri).toBe('');
+    expect(partial.duration).toBe(0.5);
+    expect(partial.parts).toHaveLength(1);
+  });
+
+  it('parses part byte ranges and gaps', () => {
+    const text = `#EXTM3U
+#EXT-X-TARGETDURATION:2
+#EXT-X-PART:DURATION=1,URI="all.ts",BYTERANGE="500@0"
+#EXT-X-PART:DURATION=1,URI="all.ts",BYTERANGE="500@500",GAP=YES
+`;
+    const playlist = parseMediaPlaylist(text, BASE);
+    const segment = playlist.segments[0];
+    expect(segment.complete).toBe(false);
+    expect(segment.parts[0].byterange).toEqual({ offset: 0, length: 500 });
+    expect(segment.parts[1].byterange).toEqual({ offset: 500, length: 500 });
+    expect(segment.parts[1].gap).toBe(true);
+  });
+
   it('handles byte ranges', () => {
     const text = `#EXTM3U
 #EXT-X-TARGETDURATION:4

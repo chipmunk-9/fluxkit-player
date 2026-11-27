@@ -102,6 +102,20 @@ ${b}
   ]);
   await writeFile(join(FIXTURE_DIR, 'video-only.mp4'), videoOnly);
 
+  // LL-HLS fixture: split the first 6s media segment into four parts that are
+  // concatenated by the demuxer. The playlist route below reveals them over
+  // time and emulates blocking reload.
+  const firstSegment = await readFile(join(FIXTURE_DIR, 'v0.m4s'));
+  const partCount = 4;
+  const partSize = Math.ceil(firstSegment.length / partCount);
+  for (let i = 0; i < partCount; i++) {
+    await writeFile(
+      join(FIXTURE_DIR, `llpart${i}.m4s`),
+      firstSegment.subarray(i * partSize, (i + 1) * partSize),
+    );
+  }
+  await writeFile(join(FIXTURE_DIR, 'seg0-full.m4s'), firstSegment);
+
   await writeFile(
     join(FIXTURE_DIR, 'master.m3u8'),
     `#EXTM3U
@@ -313,6 +327,32 @@ const scenarios = [
     })()`,
   },
   {
+    name: 'llhls-parts',
+    url: `http://127.0.0.1:${PORT}/fixtures/llhls.m3u8`,
+    decoder: 'mse',
+    expect: { minTime: 0.5, minFrames: 3 },
+    probe: `(async () => {
+      const p = window.__player;
+      let stats = null;
+      const started = performance.now();
+      while (performance.now() - started < 12_000) {
+        stats = await (await fetch('/fixtures/llhls-stats')).json();
+        if (stats.parts >= 4 && p.currentTime >= 1_000) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return {
+        ok:
+          !!stats &&
+          stats.parts >= 4 &&
+          stats.full === 0 &&
+          stats.blocked >= 1 &&
+          p.currentTime >= 1_000,
+        time: Math.round(p.currentTime),
+        ...stats,
+      };
+    })()`,
+  },
+  {
     name: 'ws-flv',
     url: `ws://127.0.0.1:${PORT}/live.flv`,
     decoder: 'mse',
@@ -384,15 +424,35 @@ const mime = {
   '.cjs': 'text/javascript; charset=utf-8',
   '.map': 'application/json',
   '.wasm': 'application/wasm',
+  '.m3u8': 'application/vnd.apple.mpegurl',
+  '.m4s': 'video/iso.segment',
 };
 
 function startServer() {
   return new Promise((resolve) => {
     let flvCache = null;
+    const llhls = {
+      startedAt: 0,
+      parts: 0,
+      full: 0,
+      blocked: 0,
+      total: 4,
+      revealMs: 500,
+    };
+    const llhlsRevealed = () => {
+      // Do not start the clock until the first part is actually requested, so
+      // blocking reload is exercised even on slow machines.
+      if (llhls.startedAt === 0) return 1;
+      return Math.min(
+        llhls.total,
+        1 + Math.floor((Date.now() - llhls.startedAt) / llhls.revealMs),
+      );
+    };
 
     const server = createServer(async (req, res) => {
       try {
-        const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        const requestUrl = new URL(req.url, 'http://x');
+        const path = decodeURIComponent(requestUrl.pathname);
         if (path === '/fixtures/flaky.flv') {
           // Stream a slice of the FLV with no Content-Length, then abruptly
           // close the socket: the player should reconnect.
@@ -413,6 +473,50 @@ function startServer() {
           }, 30);
           res.on('close', () => clearInterval(timer));
           return;
+        }
+        if (path === '/fixtures/llhls-stats') {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ parts: llhls.parts, full: llhls.full, blocked: llhls.blocked }));
+          return;
+        }
+        if (path === '/fixtures/llhls.m3u8') {
+          const requestedPart = requestUrl.searchParams.get('_HLS_part');
+          if (requestedPart !== null) {
+            const wanted = Number(requestedPart);
+            if (wanted > 0 && wanted >= llhlsRevealed() && llhlsRevealed() < llhls.total) {
+              llhls.blocked += 1;
+              while (wanted >= llhlsRevealed() && llhlsRevealed() < llhls.total) {
+                await new Promise((r) => setTimeout(r, 40));
+              }
+            }
+          }
+          const revealed = llhlsRevealed();
+          const complete = revealed >= llhls.total;
+          let playlist = `#EXTM3U
+#EXT-X-VERSION:9
+#EXT-X-TARGETDURATION:6
+#EXT-X-PART-INF:PART-TARGET=1.5
+#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=3
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-MAP:URI="vinit.m4s"
+`;
+          for (let i = 0; i < revealed; i++) {
+            playlist += `#EXT-X-PART:DURATION=1.5,URI="llpart${i}.m4s"\n`;
+          }
+          if (complete) {
+            playlist += '#EXTINF:6,\nseg0-full.m4s\n#EXT-X-ENDLIST\n';
+          }
+          res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' });
+          res.end(playlist);
+          return;
+        }
+        if (path === '/fixtures/seg0-full.m4s') {
+          llhls.full += 1;
+        } else if (/^\/fixtures\/llpart\d+\.m4s$/.test(path)) {
+          if (path === '/fixtures/llpart0.m4s' && llhls.startedAt === 0) {
+            llhls.startedAt = Date.now();
+          }
+          llhls.parts += 1;
         }
         if (path === '/fixtures/error.json') {
           res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
@@ -705,7 +809,11 @@ let selected = only.length > 0 ? scenarios.filter((s) => only.includes(s.name)) 
 
 if (
   selected.some(
-    (s) => s.name === 'hls-fmp4' || s.name === 'hls-discontinuity' || s.name.startsWith('hevc-'),
+    (s) =>
+      s.name === 'hls-fmp4' ||
+      s.name === 'hls-discontinuity' ||
+      s.name === 'llhls-parts' ||
+      s.name.startsWith('hevc-'),
   )
 ) {
   const wants1080 = selected.some((s) => s.name.includes('1080p'));
@@ -717,7 +825,11 @@ if (
   } catch (err) {
     console.warn(`skipping hls-fmp4: could not build the fixture (${err.message})`);
     selected = selected.filter(
-      (s) => s.name !== 'hls-fmp4' && s.name !== 'hls-discontinuity' && !s.name.startsWith('hevc-'),
+      (s) =>
+        s.name !== 'hls-fmp4' &&
+        s.name !== 'hls-discontinuity' &&
+        s.name !== 'llhls-parts' &&
+        !s.name.startsWith('hevc-'),
     );
   }
 }

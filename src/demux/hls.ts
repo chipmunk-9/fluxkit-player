@@ -29,11 +29,24 @@ export interface HlsByteRange {
   length: number;
 }
 
+/** LL-HLS partial segment (`EXT-X-PART`). */
+export interface HlsPart {
+  uri: string;
+  duration: number;
+  independent: boolean;
+  gap: boolean;
+  byterange?: HlsByteRange;
+}
+
 export interface HlsSegment {
   uri: string;
   duration: number;
   sequence: number;
   discontinuity: boolean;
+  /** True once the full segment URI is available. */
+  complete: boolean;
+  /** LL-HLS parts listed for this segment (possibly still growing). */
+  parts: HlsPart[];
   byterange?: HlsByteRange;
   map?: string;
   mapByterange?: HlsByteRange;
@@ -45,6 +58,12 @@ export interface HlsMediaPlaylist {
   mediaSequence: number;
   /** Monotonic count of discontinuities before this playlist window. */
   discontinuitySequence: number;
+  /** LL-HLS `PART-TARGET` in seconds. */
+  partTarget: number;
+  /** LL-HLS blocking playlist reload. */
+  canBlockReload: boolean;
+  /** LL-HLS `PART-HOLD-BACK` in seconds. */
+  partHoldBack?: number;
   segments: HlsSegment[];
   endList: boolean;
   map?: string;
@@ -155,6 +174,8 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
     targetDuration: 4,
     mediaSequence: 0,
     discontinuitySequence: 0,
+    partTarget: 1,
+    canBlockReload: false,
     segments: [],
     endList: false,
     encrypted: false,
@@ -163,6 +184,7 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
   let duration = 0;
   let discontinuity = false;
   let byterange: HlsByteRange | undefined;
+  let parts: HlsPart[] = [];
   let map: string | undefined;
   let mapByterange: HlsByteRange | undefined;
   let key: HlsKey | undefined;
@@ -180,6 +202,32 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
     }
     if (line.startsWith('#EXT-X-DISCONTINUITY-SEQUENCE:')) {
       playlist.discontinuitySequence = Number(line.slice('#EXT-X-DISCONTINUITY-SEQUENCE:'.length)) || 0;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-PART-INF:')) {
+      const attrs = parseAttributes(line.slice('#EXT-X-PART-INF:'.length));
+      const target = Number(attrs['PART-TARGET']);
+      if (Number.isFinite(target) && target > 0) playlist.partTarget = target;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-SERVER-CONTROL:')) {
+      const attrs = parseAttributes(line.slice('#EXT-X-SERVER-CONTROL:'.length));
+      playlist.canBlockReload = attrs['CAN-BLOCK-RELOAD'] === 'YES';
+      const holdBack = Number(attrs['PART-HOLD-BACK']);
+      if (Number.isFinite(holdBack) && holdBack > 0) playlist.partHoldBack = holdBack;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-PART:')) {
+      const attrs = parseAttributes(line.slice('#EXT-X-PART:'.length));
+      if (attrs.URI) {
+        parts.push({
+          uri: resolveUrl(attrs.URI, baseUrl),
+          duration: Number(attrs.DURATION) || 0,
+          independent: attrs.INDEPENDENT === 'YES',
+          gap: attrs.GAP === 'YES',
+          byterange: attrs.BYTERANGE ? parseByteRange(attrs.BYTERANGE, 0) : undefined,
+        });
+      }
       continue;
     }
     if (line === '#EXT-X-ENDLIST') {
@@ -233,6 +281,8 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
       duration,
       sequence: playlist.mediaSequence + playlist.segments.length,
       discontinuity,
+      complete: true,
+      parts,
       map: map ?? playlist.map,
       mapByterange: mapByterange ?? playlist.mapByterange,
       key,
@@ -247,6 +297,24 @@ export function parseMediaPlaylist(text: string, baseUrl: string): HlsMediaPlayl
     duration = 0;
     discontinuity = false;
     byterange = undefined;
+    parts = [];
+  }
+
+  // An LL-HLS playlist can end with parts of a segment that is still being
+  // produced (there is no EXTINF/URI yet). Expose it as an incomplete segment
+  // so the source can start fetching parts with low latency.
+  if (parts.length > 0) {
+    playlist.segments.push({
+      uri: '',
+      duration: parts.reduce((sum, part) => sum + part.duration, 0),
+      sequence: playlist.mediaSequence + playlist.segments.length,
+      discontinuity,
+      complete: false,
+      parts,
+      map: map ?? playlist.map,
+      mapByterange: mapByterange ?? playlist.mapByterange,
+      key,
+    });
   }
 
   return playlist;
