@@ -163,6 +163,27 @@ $('#mute').addEventListener('click', () => {
   muted = !muted;
   player.setMuted(muted);
   renderMute();
+
+// Independent 1 kHz beep: verifies speakers/browser audio without the stream.
+$('#tone').addEventListener('click', async () => {
+  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) {
+    appendLog('error', 'AudioContext is not available');
+    return;
+  }
+  const ctx = new Ctor();
+  await ctx.resume();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 1000;
+  gain.gain.value = 0.15;
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.8);
+  appendLog('info', '1 kHz test tone played (0.8s)');
+  window.setTimeout(() => void ctx.close(), 1200);
+});
 });
 
 $('#volume').addEventListener('input', (event) => {
@@ -172,10 +193,52 @@ $('#volume').addEventListener('input', (event) => {
     muted = false;
     player.setMuted(false);
     renderMute();
+
+// Independent 1 kHz beep: verifies speakers/browser audio without the stream.
+$('#tone').addEventListener('click', async () => {
+  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) {
+    appendLog('error', 'AudioContext is not available');
+    return;
+  }
+  const ctx = new Ctor();
+  await ctx.resume();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 1000;
+  gain.gain.value = 0.15;
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.8);
+  appendLog('info', '1 kHz test tone played (0.8s)');
+  window.setTimeout(() => void ctx.close(), 1200);
+});
   }
 });
 
 renderMute();
+
+// Independent 1 kHz beep: verifies speakers/browser audio without the stream.
+$('#tone').addEventListener('click', async () => {
+  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) {
+    appendLog('error', 'AudioContext is not available');
+    return;
+  }
+  const ctx = new Ctor();
+  await ctx.resume();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 1000;
+  gain.gain.value = 0.15;
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.8);
+  appendLog('info', '1 kHz test tone played (0.8s)');
+  window.setTimeout(() => void ctx.close(), 1200);
+});
 
 decoder.addEventListener('change', () => {
   player.setDecoderMode(decoder.value as 'auto' | 'mse' | 'webcodecs' | 'software' | 'native');
