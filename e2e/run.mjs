@@ -450,6 +450,7 @@ async function runScenario(scenario, index) {
       snapshot: last
         ? {
             currentTime: last.currentTime,
+            duration: last.duration,
             decoder: last.decoder,
             reconnects: last.reconnects,
             tracks: last.tracks,

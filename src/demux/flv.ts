@@ -104,6 +104,12 @@ export class FlvDemuxer implements Demuxer {
     this.handleTag(type, timestamp, data);
   }
 
+  /** Duration in seconds from onMetaData, when the stream is a VOD file. */
+  get duration(): number | undefined {
+    const value = this.meta.duration;
+    return typeof value === 'number' && value > 0 ? value : undefined;
+  }
+
   flush(): void {
     this.parser.flush();
   }

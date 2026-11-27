@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- HTTP-FLV VOD duration from `onMetaData` (progress bar works for FLV files).
 - Live reconnect: exponential backoff on mid-stream drops, `reconnecting` /
   `reconnected` events, `autoReconnect` and `live` options, finite
   Content-Length → VOD detection.
