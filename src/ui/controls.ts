@@ -235,7 +235,11 @@ export class ControlBar {
     };
 
     on(this.playButton, 'click', () => this.togglePlay());
-    on(this.stopButton, 'click', () => this.player.stop());
+    on(this.stopButton, 'click', () => {
+      this.player.stop();
+      this.updatePlayButton();
+      this.updateProgress();
+    });
     on(this.muteButton, 'click', () => {
       this.player.setMuted(!this.player.muted);
       this.updateVolume();

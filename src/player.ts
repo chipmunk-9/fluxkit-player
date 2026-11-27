@@ -328,6 +328,7 @@ export class FluxKit {
     this.stopInternal();
     this.stopped = false;
     this.lastUrl = url;
+    this.video.playbackRate = this.playbackRateValue;
     this.setLoading(true, url);
     this.url = url;
     this.startMs = options.startTime ?? 0;
@@ -827,6 +828,7 @@ export class FluxKit {
     }
 
     this.renderer = renderer;
+    if (renderer.mode === 'mse') this.video.playbackRate = this.playbackRateValue;
     this.showRenderer(renderer.mode);
 
     // Tracks may have arrived while the renderer was being created.
@@ -985,6 +987,7 @@ export class FluxKit {
     this.nativeMode = true;
     this.showRenderer('native');
     this.video.src = this.url;
+    this.video.playbackRate = this.playbackRateValue;
     this.video.load();
 
     await new Promise<void>((resolve, reject) => {
