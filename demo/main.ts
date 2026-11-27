@@ -80,7 +80,9 @@ function renderStats(stats: PlayerStats): void {
   $('#s-aframes').textContent = String(stats.decodedAudioFrames);
   const peak = stats.audioPeak * 100;
   $('#s-apeak').textContent =
-    stats.decodedAudioFrames > 0 ? `${peak.toFixed(1)}%${peak < 1 ? '（静音源？）' : ''}` : '—';
+    stats.decodedAudioFrames > 0
+      ? `${peak < 1 ? peak.toFixed(2) : peak.toFixed(1)}%${stats.audioPeak < 0.02 ? '（静音源？）' : ''}`
+      : '—';
   $('#s-astate').textContent =
     stats.audioPath === 'mse'
       ? 'MSE 内解码'
