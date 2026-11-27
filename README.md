@@ -79,7 +79,7 @@ await player.load('https://example.com/live/room1.flv');
 | HTTP-FMP4        | HTTP         |  ✅  | 流式解析 `moof` / `mdat`，首帧即播           |
 | HLS (TS)         | HTTP         |  ✅  | VOD + 直播、主播放列表、字节范围、不连续重排 |
 | HLS (fMP4)       | HTTP         |  ✅  | `EXT-X-MAP`（含中途切换）、独立音轨          |
-| HLS AES-128 加密 | —            |  🚧  | 计划中                                       |
+| HLS AES-128 加密 | HTTP         |  ✅  | WebCrypto CBC/PKCS#7，支持 KEY/IV 轮换       |
 | MPEG-DASH        | —            |  ❌  | 不在 v0.1 范围                               |
 
 ### 解码路径
@@ -439,7 +439,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 
 ## 已知限制
 
-- **HLS AES-128 加密**尚未实现（会抛 `HLS_ENCRYPTED`）。
+- **HLS AES-128** 依赖 WebCrypto 安全上下文（HTTPS 或 localhost）；非安全上下文会报
+  `HLS_DECRYPT_UNSUPPORTED`。
 - **MP4** 需要 faststart（`moov` 在 `mdat` 前）；否则自动回退原生播放。
 - **Dolby (ac-3 / ec-3)** 音轨不支持；HLS 会自动回退到同一主播放列表里的 AAC 音轨。
 - **G.711** 固定按 8 kHz 解码；部分摄像机 FLV 头里的采样率字段不可信，所以不采用它。
@@ -473,8 +474,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 50 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e   # 20 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test       # 55 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
+npm run test:e2e   # 21 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```

@@ -465,7 +465,13 @@ ZLMediaKit 常见原因：只开了 HTTP-FLV，`.live.mp4` / `.live.m3u8` 需要
 
 ### HLS 加密
 
-AES-128 加密暂不支持，会报 `HLS_ENCRYPTED`。
+AES-128 CBC 加密已支持：
+
+- 密钥 URI 会缓存，密钥轮换时按新 URI 重新获取；
+- `IV` 缺省时使用 media sequence number 推导（RFC 8216 §5.2）；
+- LL-HLS 的每个 PART 按独立 CBC 流解密，使用父分片的 IV；
+- 依赖 WebCrypto，非 HTTPS/localhost 页面会报 `HLS_DECRYPT_UNSUPPORTED`；
+- `SAMPLE-AES`、AES-256-GCM 暂不支持，会报 `HLS_ENCRYPTED`。
 
 ---
 
