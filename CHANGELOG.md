@@ -66,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 47 unit tests and 19 real-Chrome end-to-end scenarios.
+- 49 unit tests and 20 real-Chrome end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 

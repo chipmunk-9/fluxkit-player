@@ -1,6 +1,9 @@
 
  RUN  v5.1.2 /home/weichengmeng/project/kit
 
+ ✓ test/amf0.test.ts > AMF0 > round-trips primitives and objects 4ms
+ ✓ test/amf0.test.ts > AMF0 > encodes multiple command values 1ms
+ ✓ test/amf0.test.ts > AMF0 > encodes long strings with the 0x0c marker 0ms
  ✓ test/backlog.test.ts > planLiveResync > does nothing when the queue starts at the live edge 2ms
  ✓ test/backlog.test.ts > planLiveResync > does nothing for an empty queue 0ms
  ✓ test/backlog.test.ts > planLiveResync > keeps a keyframe just before now 0ms
@@ -8,30 +11,30 @@
  ✓ test/backlog.test.ts > planLiveResync > chooses the oldest keyframe at or after now 0ms
  ✓ test/backlog.test.ts > planLiveResync > waits for a keyframe when none is buffered 0ms
  ✓ test/backlog.test.ts > planLiveResync > honours a custom tolerance 0ms
+ ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 2ms
+ ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 1ms
+ ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 1ms
+ ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 8ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > builds ftyp + moov with a single avc1 track 5ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > builds an audio init segment with esds 1ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > writes moof + mdat with a correct data offset 1ms
+ ✓ test/fmp4.test.ts > fMP4 muxer > encodes composition offsets for B-frames 0ms
+ ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 3ms
+ ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 1ms
+ ✓ test/codec.test.ts > H.264 helpers > splits Annex-B and rebuilds AVCC 1ms
+ ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 1ms
+ ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 1ms
+ ✓ test/hevc.test.ts > HEVC > parses a 1280x720 Main profile SPS 2ms
+ ✓ test/hevc.test.ts > HEVC > builds an hvcC that round-trips 2ms
+ ✓ test/hevc.test.ts > HEVC > produces a valid RFC 6381 codec string 0ms
  ✓ test/hls.test.ts > HLS playlists > parses a master playlist and resolves relative URIs 3ms
  ✓ test/hls.test.ts > HLS playlists > parses a VOD media playlist with keyframes 1ms
  ✓ test/hls.test.ts > HLS playlists > parses live playlists with discontinuity and keys 0ms
  ✓ test/hls.test.ts > HLS playlists > parses the discontinuity sequence across playlist reloads 0ms
- ✓ test/hls.test.ts > HLS playlists > handles byte ranges 1ms
- ✓ test/fmp4.test.ts > fMP4 muxer > builds ftyp + moov with a single avc1 track 2ms
- ✓ test/fmp4.test.ts > fMP4 muxer > builds an audio init segment with esds 0ms
- ✓ test/fmp4.test.ts > fMP4 muxer > writes moof + mdat with a correct data offset 1ms
- ✓ test/fmp4.test.ts > fMP4 muxer > encodes composition offsets for B-frames 0ms
- ✓ test/g711.test.ts > G.711 > decodes A-law positive/negative zero 2ms
- ✓ test/g711.test.ts > G.711 > decodes A-law near full scale 0ms
- ✓ test/g711.test.ts > G.711 > decodes mu-law silence and full scale 0ms
- ✓ test/g711.test.ts > G.711 > returns normalized floats 0ms
- ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 4ms
- ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 2ms
- ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 2ms
- ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 7ms
- ✓ test/hevc.test.ts > HEVC > parses a 1280x720 Main profile SPS 2ms
- ✓ test/hevc.test.ts > HEVC > builds an hvcC that round-trips 2ms
- ✓ test/hevc.test.ts > HEVC > produces a valid RFC 6381 codec string 0ms
- ✓ test/amf0.test.ts > AMF0 > round-trips primitives and objects 3ms
- ✓ test/amf0.test.ts > AMF0 > encodes multiple command values 1ms
- ✓ test/amf0.test.ts > AMF0 > encodes long strings with the 0x0c marker 0ms
- ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 1ms
+ ✓ test/hls.test.ts > HLS playlists > parses LL-HLS parts and server control tags 1ms
+ ✓ test/hls.test.ts > HLS playlists > parses part byte ranges and gaps 1ms
+ ✓ test/hls.test.ts > HLS playlists > handles byte ranges 0ms
+ ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 2ms
  ✓ test/pipeline.test.ts > Timeline > supports a non-zero start time 0ms
  ✓ test/pipeline.test.ts > Timeline > rebases forward timestamp jumps at a discontinuity 0ms
  ✓ test/pipeline.test.ts > Timeline > rebases backward timestamp jumps at a discontinuity 0ms
@@ -40,18 +43,17 @@
  ✓ test/pipeline.test.ts > Timeline > clears discontinuity offsets on setStart 0ms
  ✓ test/pipeline.test.ts > Timeline > forces monotonic DTS 0ms
  ✓ test/pipeline.test.ts > Segmenter > cuts on video keyframes and computes durations 1ms
- ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 3ms
- ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 0ms
+ ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 5ms
+ ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 1ms
  ✓ test/flv.test.ts > FLV demuxer > handles Enhanced-RTMP HEVC fourCC tags 0ms
- ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 2ms
- ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 1ms
- ✓ test/codec.test.ts > H.264 helpers > splits Annex-B and rebuilds AVCC 1ms
- ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 1ms
- ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 0ms
+ ✓ test/g711.test.ts > G.711 > decodes A-law positive/negative zero 2ms
+ ✓ test/g711.test.ts > G.711 > decodes A-law near full scale 0ms
+ ✓ test/g711.test.ts > G.711 > decodes mu-law silence and full scale 0ms
+ ✓ test/g711.test.ts > G.711 > returns normalized floats 0ms
 
  Test Files  10 passed (10)
-      Tests  47 passed (47)
-   Start at  14:44:34
-   Duration  141ms (import 42%, tests 26%, transform 20%, worker 10%)
+      Tests  49 passed (49)
+   Start at  15:07:54
+   Duration  177ms (import 42%, tests 30%, transform 16%, worker 11%, environment 1%)
 
 exit:0

@@ -63,7 +63,7 @@ await player.load('https://example.com/live/room1.flv');
 | **低延迟**     | 边下边解，fMP4 分片可低至 200–500 ms；直播自动追帧                          |
 | **零依赖**     | 运行时无第三方依赖，全部自研（软解模块按需加载）                            |
 | **容错**       | MSE → WebCodecs → 软解 → 原生 `<video>` 自动降级；直播断线重连              |
-| **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播/VOD、断点重排               |
+| **HLS 完整性** | TS / fMP4、主播放列表、独立音轨、字节范围、直播/VOD、断点重排、LL-HLS PART  |
 | **内置控制条** | 播放/暂停、停止、进度、音量、截图、录制、全屏，一行配置开启                 |
 | **类型**       | 100% TypeScript，导出全部 demux/codec/软解工具                              |
 
@@ -473,8 +473,8 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test       # 47 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
-npm run test:e2e   # 19 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
+npm run test       # 49 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / AMF0 / G.711 / 软解 / 断点重排
+npm run test:e2e   # 20 个真实 Chrome 场景：FLV / WS-FLV / MP4 / FMP4 / HLS / HEVC 软解 / G.711
 npm run typecheck
 npm run build      # ESM + UMD + d.ts → dist/
 ```
