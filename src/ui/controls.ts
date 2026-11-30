@@ -33,6 +33,8 @@ const ICONS = {
   pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 2v10h16V7H4Zm9 4h5v5h-5v-5Z"/></svg>',
   exitFullscreen:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h2v5H6V7h3V4Zm4 0h2v3h3v2h-5V4ZM6 15h5v5H9v-3H6v-2Zm8 0h5v2h-3v3h-2v-5Z"/></svg>',
+  chevron:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 9.3a1 1 0 0 1 1.4 0L12 12.5l3.2-3.2a1 1 0 1 1 1.4 1.4l-3.9 3.9a1 1 0 0 1-1.4 0L7.4 10.7a1 1 0 0 1 0-1.4Z"/></svg>',
 } as const;
 
 const STYLE_ID = 'fluxkit-controls-style';
@@ -69,15 +71,27 @@ function injectStyles(): void {
 .fk-volume{display:flex;align-items:center;gap:3px}
 .fk-volume input{width:70px;accent-color:#5b8cff;height:14px;cursor:pointer}
 .fk-spacer{flex:1}
-.fk-rate{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:6px;font:11px/1.4 inherit;padding:2px 4px;cursor:pointer;outline:none}
-.fk-rate option{background:#121722;color:#fff}
+.fk-rate-wrap{position:relative;flex:none}
+.fk-rate-btn{height:28px;display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 10px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.92);font:600 11px/1 inherit;letter-spacing:.2px;cursor:pointer;outline:none;transition:background .15s ease,border-color .15s ease}
+.fk-rate-btn:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.26)}
+.fk-rate-btn:focus-visible{outline:2px solid #5b8cff;outline-offset:1px}
+.fk-rate-btn svg{width:12px;height:12px;fill:currentColor;opacity:.62;transition:transform .15s ease}
+.fk-rate-btn[aria-expanded="true"]{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+.fk-rate-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.fk-rate-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:50;display:none;min-width:88px;padding:4px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(18,23,34,.96);box-shadow:0 12px 32px rgba(0,0,0,.48);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.fk-rate-menu[data-open="true"]{display:block;animation:fk-menu-in .12s ease-out}
+.fk-rate-item{display:flex;align-items:center;justify-content:space-between;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:rgba(255,255,255,.82);font:11px/1 inherit;text-align:left;cursor:pointer;outline:none}
+.fk-rate-item:hover,.fk-rate-item:focus-visible{background:rgba(255,255,255,.12);color:#fff}
+.fk-rate-item[aria-checked="true"]{color:#fff;font-weight:700}
+.fk-rate-item[aria-checked="true"]::after{content:"";width:5px;height:9px;margin-left:10px;border:solid #5b8cff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+@keyframes fk-menu-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .fk-spinner{position:absolute;inset:0;display:none;place-items:center;z-index:26;pointer-events:none}
 .fk-spinner[data-show="true"]{display:grid}
 .fk-spinner::after{content:"";width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.22);border-top-color:#fff;animation:fk-spin .8s linear infinite}
 @keyframes fk-spin{to{transform:rotate(360deg)}}
 .fk-toast{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);max-width:82%;display:none;z-index:40;padding:8px 12px;border-radius:8px;background:rgba(18,23,34,.94);color:#ffd7de;font-size:12px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word}
 .fk-toast[data-show="true"]{display:block}
-@media (max-width:560px){.fk-rate,.fk-pip{display:none!important}}
+@media (max-width:560px){.fk-rate-wrap,.fk-pip{display:none!important}}
 @media (max-width:560px){.fk-volume input{width:46px}.fk-time{font-size:11px}.fk-controls{padding-left:8px;padding-right:8px}}
 @media (prefers-reduced-motion:reduce){.fk-controls{transition:none}}
 `;
@@ -129,7 +143,12 @@ export class ControlBar {
   private readonly recordButton: HTMLButtonElement | null = null;
   private readonly fullscreenButton: HTMLButtonElement | null = null;
   private readonly pipButton: HTMLButtonElement | null = null;
-  private readonly rateSelect: HTMLSelectElement | null = null;
+  private readonly rateWrap: HTMLDivElement | null = null;
+  private readonly rateButton: HTMLButtonElement | null = null;
+  private readonly rateMenu: HTMLDivElement | null = null;
+  private readonly rateItems: HTMLButtonElement[] = [];
+  private rateMenuOpen = false;
+  private lastRate = -1;
   private readonly spinner: HTMLDivElement;
   private readonly toast: HTMLDivElement;
   private toastTimer = 0;
@@ -170,14 +189,20 @@ export class ControlBar {
         <button class="fk-live" type="button" aria-label="跳到直播最新">LIVE</button>
         <span class="fk-spacer"></span>
         <span class="fk-rec-time"></span>
-        <select class="fk-rate" aria-label="播放速度">
-          <option value="0.5">0.5x</option>
-          <option value="0.75">0.75x</option>
-          <option value="1" selected>1x</option>
-          <option value="1.25">1.25x</option>
-          <option value="1.5">1.5x</option>
-          <option value="2">2x</option>
-        </select>
+        <div class="fk-rate-wrap">
+          <button class="fk-rate-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="播放速度">
+            <span class="fk-rate-label">1×</span>
+            ${ICONS.chevron}
+          </button>
+          <div class="fk-rate-menu" role="menu" aria-label="播放速度">
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="false" data-rate="0.5">0.5×</button>
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="false" data-rate="0.75">0.75×</button>
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="true" data-rate="1">1×</button>
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="false" data-rate="1.25">1.25×</button>
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="false" data-rate="1.5">1.5×</button>
+            <button class="fk-rate-item" type="button" role="menuitemradio" aria-checked="false" data-rate="2">2×</button>
+          </div>
+        </div>
         ${document.pictureInPictureEnabled ? `<button class="fk-btn fk-pip" data-action="pip" aria-label="画中画">${ICONS.pip}</button>` : ''}
         ${this.options.screenshot ? `<button class="fk-btn" data-action="shot" aria-label="截图">${ICONS.camera}</button>` : ''}
         ${this.options.record ? `<button class="fk-btn fk-rec" data-action="record" aria-label="录制">${ICONS.record}</button>` : ''}
@@ -199,7 +224,12 @@ export class ControlBar {
     this.recordButton = this.root.querySelector('[data-action="record"]');
     this.fullscreenButton = this.root.querySelector('[data-action="fullscreen"]');
     this.pipButton = this.root.querySelector('[data-action="pip"]');
-    this.rateSelect = this.root.querySelector('.fk-rate');
+    this.rateWrap = this.root.querySelector('.fk-rate-wrap');
+    this.rateButton = this.root.querySelector('.fk-rate-btn');
+    this.rateMenu = this.root.querySelector('.fk-rate-menu');
+    if (this.rateMenu) {
+      this.rateItems = [...this.rateMenu.querySelectorAll<HTMLButtonElement>('.fk-rate-item')];
+    }
 
     this.spinner = document.createElement('div');
     this.spinner.className = 'fk-spinner';
@@ -281,9 +311,26 @@ export class ControlBar {
     if (this.pipButton) {
       on(this.pipButton, 'click', () => void this.player.togglePictureInPicture());
     }
-    if (this.rateSelect) {
-      on(this.rateSelect, 'change', () => {
-        this.player.setPlaybackRate(Number(this.rateSelect!.value));
+    if (this.rateButton && this.rateMenu) {
+      on(this.rateButton, 'click', () => this.setRateMenu(!this.rateMenuOpen));
+      on(this.rateButton, 'keydown', (event) => {
+        const key = (event as KeyboardEvent).key;
+        if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
+        event.preventDefault();
+        this.setRateMenu(true);
+      });
+      for (const item of this.rateItems) {
+        on(item, 'click', () => {
+          this.player.setPlaybackRate(Number(item.dataset.rate));
+          this.setRateMenu(false);
+          this.rateButton?.focus();
+        });
+      }
+      on(this.rateMenu, 'keydown', (event) => this.onRateMenuKeyDown(event as KeyboardEvent));
+      on(document, 'pointerdown', (event) => {
+        if (!this.rateMenuOpen) return;
+        if (this.rateWrap?.contains(event.target as Node)) return;
+        this.setRateMenu(false);
       });
     }
 
@@ -340,6 +387,7 @@ export class ControlBar {
       if (this.destroyed) return;
       this.updateProgress();
       this.updateRecordTimer();
+      this.syncRate();
     }, 250);
     this.updateFullscreenButton();
   }
@@ -505,13 +553,64 @@ export class ControlBar {
     this.recTime.textContent = `REC ${formatTime(seconds * 1000)}`;
   }
 
+  private setRateMenu(open: boolean): void {
+    if (!this.rateMenu || !this.rateButton) return;
+    this.rateMenuOpen = open;
+    this.rateMenu.dataset.open = String(open);
+    this.rateButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.show(false);
+      this.syncRate();
+      const selected =
+        this.rateItems.find((item) => item.getAttribute('aria-checked') === 'true') ?? this.rateItems[0];
+      selected?.focus();
+      return;
+    }
+    if (!this.player.paused) this.scheduleHide();
+  }
+
+  private onRateMenuKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.setRateMenu(false);
+      this.rateButton?.focus();
+      return;
+    }
+    if (event.key === 'Tab') {
+      this.setRateMenu(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const index = this.rateItems.indexOf(document.activeElement as HTMLButtonElement);
+    const last = this.rateItems.length - 1;
+    let next = index;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    else if (event.key === 'ArrowDown') next = index >= last ? 0 : index + 1;
+    else next = index <= 0 ? last : index - 1;
+    this.rateItems[next]?.focus();
+  }
+
+  private syncRate(): void {
+    const rate = this.player.playbackRate;
+    if (rate === this.lastRate) return;
+    this.lastRate = rate;
+    const label = this.rateButton?.querySelector('.fk-rate-label');
+    if (label) label.textContent = `${rate}×`;
+    for (const item of this.rateItems) {
+      item.setAttribute('aria-checked', String(Number(item.dataset.rate) === rate));
+    }
+  }
+
   private updateRateVisibility(): void {
-    if (!this.rateSelect) return;
+    if (!this.rateWrap) return;
     const mode = this.player.decoderMode;
     const allowed = mode !== 'none';
-    this.rateSelect.style.display = allowed ? '' : 'none';
+    this.rateWrap.style.display = allowed ? '' : 'none';
     if (this.pipButton) this.pipButton.style.display = allowed ? '' : 'none';
-    this.rateSelect.value = String(this.player.playbackRate);
+    if (!allowed) this.setRateMenu(false);
+    this.syncRate();
   }
 
   private updatePipButton(): void {
@@ -547,9 +646,9 @@ export class ControlBar {
 
   private scheduleHide(): void {
     if (this.hideTimer) window.clearTimeout(this.hideTimer);
-    if (this.player.paused) return;
+    if (this.player.paused || this.rateMenuOpen) return;
     this.hideTimer = window.setTimeout(() => {
-      if (this.dragging || this.player.paused) return;
+      if (this.dragging || this.player.paused || this.rateMenuOpen) return;
       this.root.dataset.visible = 'false';
     }, this.options.autoHide);
   }

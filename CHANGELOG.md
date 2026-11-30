@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Interactive GitHub Pages demo at <https://chipmunk-9.github.io/fluxkit-player/>,
   built with `npm run build:demo`; supports `?url=` and `?decoder=` deep links.
 
+### Changed
+
+- The playback-rate control is now a compact accessible menu with keyboard
+  navigation instead of a native `<select>`.
+
 ## [0.1.1] — 2026-11-30
 
 ### Added
