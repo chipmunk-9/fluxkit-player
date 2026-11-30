@@ -88,7 +88,7 @@ export class AudioOutput {
     }
 
     const Ctor = g.AudioDecoder;
-    if (!Ctor || !track.codecPrivate) return;
+    if (!Ctor || (track.codec === 'aac' && !track.codecPrivate)) return;
     try {
       this.decoder = new Ctor({
         output: (data: any) => this.onData(data),
@@ -96,12 +96,13 @@ export class AudioOutput {
           this.options.onError?.(new Error(`audio decoder: ${err?.message ?? err}`));
         },
       });
-      this.decoder.configure({
-        codec: aacCodecString(track.codecPrivate),
+      const config: Record<string, unknown> = {
+        codec: track.codec === 'mp3' ? 'mp3' : aacCodecString(track.codecPrivate),
         sampleRate: track.sampleRate,
         numberOfChannels: track.channels,
-        description: track.codecPrivate,
-      });
+      };
+      if (track.codec === 'aac' && track.codecPrivate) config.description = track.codecPrivate;
+      this.decoder.configure(config);
     } catch (err) {
       this.decoder = null;
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));

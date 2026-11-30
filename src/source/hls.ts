@@ -86,6 +86,7 @@ export class HlsSource implements MediaSourceLike {
     private readonly ctx: SourceContext,
     private readonly startMs = 0,
     preferredAudioId?: string,
+    private readonly preferredBandwidth?: number,
   ) {
     this.preferredAudioId = preferredAudioId;
   }
@@ -160,6 +161,15 @@ export class HlsSource implements MediaSourceLike {
       this.variants = variants;
       variant = selectVariant(variants, this.options.hls.maxBandwidth);
       if (!variant) throw new FluxKitError('HLS_NO_VARIANTS', 'master playlist has no playable variant');
+      if (this.preferredBandwidth) {
+        const cap = this.options.hls.maxBandwidth;
+        const pool = variants
+          .filter((entry) => entry.bandwidth > 0 && (!cap || entry.bandwidth <= cap))
+          .sort((a, b) => a.bandwidth - b.bandwidth);
+        const preferred = pool.filter((entry) => entry.bandwidth <= this.preferredBandwidth!).pop();
+        variant = preferred ?? pool[0] ?? variant;
+        this.manualBandwidth = this.preferredBandwidth;
+      }
       mainUrl = variant.uri;
     }
 
@@ -359,6 +369,7 @@ export class HlsSource implements MediaSourceLike {
           if (segment.complete) {
             track.index++;
             track.partIndex = 0;
+            this.prunePlaylist(track);
             this.maybeAdapt(track);
             continue;
           }
@@ -372,6 +383,7 @@ export class HlsSource implements MediaSourceLike {
 
         track.index++;
         track.partIndex = 0;
+        this.prunePlaylist(track);
         if (segment.discontinuity) {
           // Finish the previous GOP, then tell the timeline that the next
           // sample starts a new timestamp epoch.
@@ -403,6 +415,15 @@ export class HlsSource implements MediaSourceLike {
   }
 
   /** Fetch a new `EXT-X-MAP` init segment when it changes (fMP4 HLS). */
+  /** Keep only a small window of played segments so long live streams do not grow forever. */
+  private prunePlaylist(track: HlsTrack): void {
+    if (track.index <= 60) return;
+    const drop = track.index - 30;
+    if (drop <= 0) return;
+    track.playlist.segments.splice(0, drop);
+    track.index -= drop;
+  }
+
   private async refreshMap(track: HlsTrack, segment: HlsSegment): Promise<void> {
     const map = segment.map;
     if (!map) return;
@@ -435,13 +456,13 @@ export class HlsSource implements MediaSourceLike {
     }
     if (!Number.isFinite(bandwidth) || bandwidth <= 0) return;
     this.manualBandwidth = bandwidth;
-    const pool = this.abrPool();
+    const main = this.tracks.find((track) => !track.isAudio);
+    const pool = this.abrPool(main);
     if (pool.length === 0) return;
     let target = pool[0];
     for (const variant of pool) {
       if (variant.bandwidth <= bandwidth && variant.bandwidth >= target.bandwidth) target = variant;
     }
-    const main = this.tracks.find((track) => !track.isAudio);
     if (main?.variant?.uri === target.uri) {
       this.switchTarget = null;
       return;
@@ -449,10 +470,12 @@ export class HlsSource implements MediaSourceLike {
     this.switchTarget = target;
   }
 
-  private abrPool(): HlsVariant[] {
+  private abrPool(track?: HlsTrack): HlsVariant[] {
     const cap = this.options.hls.maxBandwidth;
+    const family = videoCodecFamily(track?.variant?.codecs);
     return this.variants
       .filter((variant) => variant.bandwidth > 0 && (!cap || variant.bandwidth <= cap))
+      .filter((variant) => !family || !variant.codecs || videoCodecFamily(variant.codecs) === family)
       .sort((a, b) => a.bandwidth - b.bandwidth);
   }
 
@@ -469,7 +492,7 @@ export class HlsSource implements MediaSourceLike {
     const mode = this.ctx.getRendererMode?.();
     if (mode && mode !== 'mse') return;
 
-    const pool = this.abrPool();
+    const pool = this.abrPool(track);
     if (pool.length < 2 || !track.variant) return;
 
     const now = performance.now();
@@ -496,6 +519,9 @@ export class HlsSource implements MediaSourceLike {
     if (this.stopped || track.isAudio || track.variant?.uri === target.uri) return;
     const mode = this.ctx.getRendererMode?.();
     if (mode && mode !== 'mse') return;
+    const currentFamily = videoCodecFamily(track.variant?.codecs);
+    const targetFamily = videoCodecFamily(target.codecs);
+    if (currentFamily && targetFamily && currentFamily !== targetFamily) return;
 
     try {
       const text = await fetchText(target.uri, {
@@ -714,7 +740,8 @@ export class HlsSource implements MediaSourceLike {
         existing.map = segment.map;
         existing.mapByterange = segment.mapByterange;
       }
-      if (segment.key) existing.key = segment.key;
+      existing.key = segment.key;
+      existing.byterange = segment.byterange;
       existing.discontinuity = existing.discontinuity || segment.discontinuity;
     }
     return { added, updated };
@@ -744,6 +771,14 @@ export class HlsSource implements MediaSourceLike {
   stop(): void {
     this.stopped = true;
   }
+}
+
+function videoCodecFamily(codecs?: string): string | null {
+  const first = codecs?.split(',')[0]?.trim().toLowerCase();
+  if (!first) return null;
+  if (first.startsWith('avc1') || first.startsWith('avc3')) return 'avc';
+  if (first.startsWith('hvc1') || first.startsWith('hev1')) return 'hevc';
+  return first.split('.')[0];
 }
 
 function relabelAudio(track: Track): Track {

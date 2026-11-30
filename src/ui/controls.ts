@@ -471,7 +471,10 @@ export class ControlBar {
     try {
       if (this.player.isRecording) {
         const blob = await this.player.stopRecording();
-        if (blob) download(blob, `${this.options.downloadName}-${stamp()}.webm`);
+        if (blob) {
+          const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+          download(blob, `${this.options.downloadName}-${stamp()}.${extension}`);
+        }
         this.updateRecordButton();
         return;
       }
@@ -505,7 +508,7 @@ export class ControlBar {
   private updateRateVisibility(): void {
     if (!this.rateSelect) return;
     const mode = this.player.decoderMode;
-    const allowed = mode === 'mse' || mode === 'native';
+    const allowed = mode !== 'none';
     this.rateSelect.style.display = allowed ? '' : 'none';
     if (this.pipButton) this.pipButton.style.display = allowed ? '' : 'none';
     this.rateSelect.value = String(this.player.playbackRate);
@@ -513,7 +516,7 @@ export class ControlBar {
 
   private updatePipButton(): void {
     if (!this.pipButton) return;
-    const active = document.pictureInPictureElement === this.player.videoElement;
+    const active = !!document.pictureInPictureElement;
     this.pipButton.innerHTML = ICONS.pip;
     this.pipButton.setAttribute('aria-label', active ? '退出画中画' : '画中画');
     this.pipButton.style.opacity = active ? '0.65' : '';

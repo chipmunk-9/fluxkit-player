@@ -151,14 +151,20 @@ function descriptor(tag: number, payload: Uint8Array): Uint8Array {
 
 function makeEsds(track: AudioTrack): Uint8Array {
   const w = new ByteWriter();
-  w.u8(0x40); // MPEG-4 audio
+  if (track.codec === 'mp3') {
+    // MPEG-1/2 audio (MP3) in an MP4 `mp4a` sample entry uses object type
+    // indication 0x6B and no DecoderSpecificInfo.
+    w.u8(0x6b);
+  } else {
+    w.u8(0x40); // MPEG-4 audio
+  }
   w.u8(0x15); // audio stream
   w.u24(0); // bufferSizeDB
   w.u32(track.sampleRate * track.channels * 2); // maxBitrate
   w.u32(track.sampleRate * track.channels * 2); // avgBitrate
 
-  const asc = track.codecPrivate ?? Uint8Array.of(0x11, 0x90);
-  const dsi = descriptor(0x05, asc);
+  const dsi =
+    track.codec === 'mp3' ? undefined : descriptor(0x05, track.codecPrivate ?? Uint8Array.of(0x11, 0x90));
   const dcd = descriptor(0x04, concatBytes(w.toUint8Array(), dsi));
 
   const es = new ByteWriter();
@@ -228,6 +234,7 @@ export function audioMimeType(track: AudioTrack): string {
   if (track.codec === 'g711a') return 'audio/mp4; codecs="alaw"';
   if (track.codec === 'g711u') return 'audio/mp4; codecs="ulaw"';
   if (track.codec === 'opus') return 'audio/mp4; codecs="opus"';
+  if (track.codec === 'mp3') return 'audio/mp4; codecs="mp4a.6B"';
   const codec = track.codec === 'aac' ? aacCodecString(track.codecPrivate) : 'mp4a.40.34';
   return `audio/mp4; codecs="${codec}"`;
 }

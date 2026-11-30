@@ -88,6 +88,8 @@ export function parseWebVtt(text: string, baseOffsetMs = 0): SubtitleCue[] {
 
 export interface SubtitleRendererOptions {
   getTime: () => number;
+  live?: boolean;
+  timeout?: number;
   onError?: (err: Error) => void;
 }
 
@@ -101,6 +103,7 @@ export class SubtitleRenderer {
   private generation = 0;
   private destroyed = false;
   private current = '';
+  private lastPrune = 0;
 
   constructor(
     container: HTMLElement,
@@ -129,22 +132,44 @@ export class SubtitleRenderer {
     this.current = '';
     this.label.textContent = '';
     this.host.style.display = 'none';
+    this.lastPrune = 0;
 
-    try {
-      for (;;) {
+    let reported = false;
+    let retryDelay = 500;
+    for (;;) {
+      try {
         if (this.destroyed || generation !== this.generation) return;
-        const text = await fetchText(playlistUrl, { headers });
+        const text = await this.fetchWithRetry(playlistUrl, headers);
         const playlist = parseMediaPlaylist(text, playlistUrl);
         await this.loadSegments(playlist, generation, headers);
         this.cues.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
         if (playlist.endList) return;
+        retryDelay = 500;
         await sleep(Math.max(500, playlist.targetDuration * 500));
-      }
-    } catch (err) {
-      if (generation === this.generation) {
-        this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
+      } catch (err) {
+        if (this.destroyed || generation !== this.generation) return;
+        if (!reported) {
+          reported = true;
+          this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+        if (!this.options.live) return;
+        await sleep(retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 5000);
       }
     }
+  }
+
+  private async fetchWithRetry(url: string, headers?: Record<string, string>): Promise<string> {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await fetchText(url, { headers, timeout: this.options.timeout });
+      } catch (err) {
+        lastError = err;
+        if (attempt < 2) await sleep(300 * (attempt + 1));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 
   private async loadSegments(
@@ -155,14 +180,14 @@ export class SubtitleRenderer {
     for (const segment of playlist.segments) {
       if (this.destroyed || generation !== this.generation) return;
       if (this.seen.has(segment.sequence)) continue;
-      this.seen.add(segment.sequence);
       const segmentHeaders = { ...headers };
       if (segment.byterange) {
         const { offset, length } = segment.byterange;
         segmentHeaders.Range = `bytes=${offset}-${offset + length - 1}`;
       }
-      const text = await fetchText(segment.uri, { headers: segmentHeaders });
+      const text = await this.fetchWithRetry(segment.uri, segmentHeaders);
       if (this.destroyed || generation !== this.generation) return;
+      this.seen.add(segment.sequence);
       this.cues.push(...parseWebVtt(text));
     }
   }
@@ -170,6 +195,10 @@ export class SubtitleRenderer {
   private tick = (): void => {
     if (this.destroyed) return;
     const now = this.options.getTime();
+    if (this.options.live && now - this.lastPrune > 5000) {
+      this.lastPrune = now;
+      this.cues = this.cues.filter((cue) => cue.endMs >= now - 60_000);
+    }
     const text = this.cues
       .filter((cue) => now >= cue.startMs && now < cue.endMs)
       .map((cue) => cue.text)

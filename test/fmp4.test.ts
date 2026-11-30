@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInitSegment, Fmp4Muxer } from '../src/remux/fmp4';
+import { buildInitSegment, Fmp4Muxer, mimeTypeFor } from '../src/remux/fmp4';
 import { buildAvcC, parseAvcSps } from '../src/codec/h264';
 import { buildAudioSpecificConfig } from '../src/codec/aac';
 import type { AudioTrack, Sample, VideoTrack } from '../src/types';
@@ -102,6 +102,24 @@ describe('fMP4 muxer', () => {
     const text = Buffer.from(moov.payload).toString('latin1');
     expect(text).toContain('mp4a');
     expect(text).toContain('esds');
+  });
+
+  it('builds an MP3 audio init segment with the MPEG audio object type', () => {
+    const track: AudioTrack = {
+      kind: 'audio',
+      id: 2,
+      codec: 'mp3',
+      timescale: 1000,
+      sampleRate: 44100,
+      channels: 2,
+    };
+    expect(mimeTypeFor(track)).toBe('audio/mp4; codecs="mp4a.6B"');
+    const init = buildInitSegment(track);
+    const moov = boxes(init).find((b) => b.type === 'moov')!;
+    const text = Buffer.from(moov.payload).toString('latin1');
+    expect(text).toContain('mp4a');
+    expect(text).toContain('esds');
+    expect(text).toContain('\x6b');
   });
 
   it('writes moof + mdat with a correct data offset', () => {

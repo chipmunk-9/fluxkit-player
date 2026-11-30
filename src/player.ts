@@ -186,6 +186,7 @@ export class FluxKit {
   private playbackRateValue = 1;
   private hasStarted = false;
   private preferredAudioId?: string;
+  private preferredBandwidth: number | null = null;
   private activeSubtitleId: string | null = null;
   private subtitleRenderer: SubtitleRenderer | null = null;
   private pipVideo: HTMLVideoElement | null = null;
@@ -284,6 +285,7 @@ export class FluxKit {
   /** Duration in milliseconds; Infinity for live streams. */
   get duration(): number {
     if (this.stopped) return this.lastDuration;
+    if (this.live) return Infinity;
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       const mediaDuration = this.video.duration;
       if (Number.isFinite(mediaDuration)) return mediaDuration * 1000;
@@ -357,6 +359,8 @@ export class FluxKit {
   async load(url: string, options: LoadOptions = {}): Promise<void> {
     if (this.destroyed) throw new FluxKitError('DESTROYED', 'this player has been destroyed');
 
+    // A new stream invalidates any canvas PiP capture stream.
+    this.cleanupPip();
     const loadId = ++this.loadId;
     const sameUrl = url === this.url;
     if (!sameUrl) {
@@ -364,6 +368,7 @@ export class FluxKit {
       this.reconnectAttempts = 0;
       this.hasStarted = false;
       this.preferredAudioId = undefined;
+      this.preferredBandwidth = null;
       this.activeSubtitleId = null;
       this.subtitleRenderer?.destroy();
       this.subtitleRenderer = null;
@@ -396,9 +401,17 @@ export class FluxKit {
     this.logger.info(`loading ${this.protocol} ${url}`);
 
     if (this.shouldUseNative()) {
-      await this.startNative(loadId);
+      try {
+        await this.startNative(loadId);
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        this.setLoading(false);
+        this.emitter.emit('error', error);
+        this.readyDeferred?.reject(error);
+        throw error;
+      }
     } else {
-      this.source = this.createSource(this.protocol, this.startMs);
+      this.source = this.createSource(this.protocol, this.startMs, loadId);
       this.live = this.source.live;
       this.lastStats.live = this.live;
       try {
@@ -635,6 +648,8 @@ export class FluxKit {
     if (track?.uri) {
       const renderer = new SubtitleRenderer(this.stage.container, {
         getTime: () => this.currentTime,
+        live: this.live,
+        timeout: this.options.timeout,
         onError: (err) =>
           this.emitter.emit('error', new FluxKitError('SUBTITLES_FAILED', 'subtitle playlist failed', err)),
       });
@@ -650,6 +665,7 @@ export class FluxKit {
    * The switch happens on a segment boundary for HLS; other protocols are a no-op.
    */
   setQuality(bandwidth: number | 'auto'): void {
+    this.preferredBandwidth = bandwidth === 'auto' ? null : bandwidth;
     if (!this.source?.setQuality) {
       this.emitter.emit(
         'error',
@@ -808,6 +824,8 @@ export class FluxKit {
     this.subtitleRenderer?.destroy();
     this.subtitleRenderer = null;
     this.stopInternal();
+    this.readyDeferred?.reject(new FluxKitError('DESTROYED', 'this player has been destroyed'));
+    this.readyDeferred = null;
     this.controlsUI?.destroy();
     this.controlsUI = null;
     this.emitter.removeAll();
@@ -823,11 +841,18 @@ export class FluxKit {
     return this.protocol === 'hls' && this.options.hls.mode === 'native';
   }
 
-  private createSource(protocol: Protocol, startMs: number): MediaSourceLike {
-    const ctx = this.buildSourceContext();
+  private createSource(protocol: Protocol, startMs: number, loadId = this.loadId): MediaSourceLike {
+    const ctx = this.buildSourceContext(loadId);
     switch (protocol) {
       case 'hls':
-        return new HlsSource(this.url, this.options, ctx, startMs, this.preferredAudioId);
+        return new HlsSource(
+          this.url,
+          this.options,
+          ctx,
+          startMs,
+          this.preferredAudioId,
+          this.preferredBandwidth ?? undefined,
+        );
       default:
         return new StreamSource(protocol, this.url, this.options, ctx, this.options.live);
     }
@@ -1048,16 +1073,23 @@ export class FluxKit {
     this.renderer?.endOfStream?.();
 
     if ((this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') && !this.live) {
+      const loadId = this.loadId;
+      const renderer = this.renderer;
+      const started = Date.now();
       const check = window.setInterval(() => {
+        if (this.destroyed || this.stopped || this.loadId !== loadId || this.renderer !== renderer) {
+          window.clearInterval(check);
+          return;
+        }
         const pending =
-          this.renderer instanceof WebCodecsRenderer
-            ? this.renderer.framesPending
-            : this.renderer instanceof SoftwareRenderer
-              ? this.renderer.framesPending
+          renderer instanceof WebCodecsRenderer
+            ? renderer.framesPending
+            : renderer instanceof SoftwareRenderer
+              ? renderer.framesPending
               : 0;
-        if (pending > 0) return;
+        if (pending > 0 && Date.now() - started < 10_000) return;
         window.clearInterval(check);
-        if (!this.destroyed) this.emitter.emit('ended', undefined);
+        this.emitter.emit('ended', undefined);
       }, 200);
     }
   }
@@ -1106,6 +1138,10 @@ export class FluxKit {
         err.code === 'NO_DECODER' ||
         err.code === 'MP4_MOOV_AT_END' ||
         err.code === 'HLS_ENCRYPTED' ||
+        err.code === 'HLS_KEY_FAILED' ||
+        err.code === 'HLS_KEY_INVALID' ||
+        err.code === 'HLS_DECRYPT_FAILED' ||
+        err.code === 'HLS_DECRYPT_UNSUPPORTED' ||
         err.code === 'HLS_AUDIO_FAILED' ||
         err.code === 'UNSUPPORTED_AUDIO' ||
         err.code === 'SOFT_PROFILE_UNSUPPORTED'
@@ -1188,7 +1224,9 @@ export class FluxKit {
     if (!recoverable) return false;
 
     this.logger.warn(`decoder failed (${code}); falling back to native playback`);
-    void this.startNative(this.loadId);
+    void this.startNative(this.loadId).catch((fallbackErr) => {
+      this.onSourceError(fallbackErr instanceof Error ? fallbackErr : new Error(String(fallbackErr)));
+    });
     return true;
   }
 
@@ -1200,7 +1238,7 @@ export class FluxKit {
     this.timeline.setStart(this.startMs);
     this.readyDeferred = deferred<void>();
     this.protocol = protocol;
-    this.source = this.createSource(protocol, this.startMs);
+    this.source = this.createSource(protocol, this.startMs, loadId);
     this.live = this.source.live;
     try {
       await this.source.start();
@@ -1212,6 +1250,7 @@ export class FluxKit {
 
   private async restartAt(ms: number, seek = true): Promise<void> {
     const loadId = this.loadId;
+    this.cleanupPip();
     this.stopPipeline();
     this.tracks.clear();
     this.preBuffer = [];
@@ -1221,7 +1260,14 @@ export class FluxKit {
     this.lastWidth = 0;
     this.lastHeight = 0;
 
-    this.source = new HlsSource(this.url, this.options, this.buildSourceContext(), ms, this.preferredAudioId);
+    this.source = new HlsSource(
+      this.url,
+      this.options,
+      this.buildSourceContext(loadId),
+      ms,
+      this.preferredAudioId,
+      this.preferredBandwidth ?? undefined,
+    );
     this.live = this.source.live;
     try {
       await this.source.start();
@@ -1236,24 +1282,37 @@ export class FluxKit {
     }
   }
 
-  private buildSourceContext(): SourceContext {
+  private buildSourceContext(loadId = this.loadId): SourceContext {
+    const current = (): boolean => loadId === this.loadId && !this.destroyed;
     return {
-      onTracks: (tracks) => this.onTracks(tracks),
-      onSample: (sample) => this.onSample(sample),
-      onEnd: () => this.onSourceEnd(),
-      onError: (err) => this.onSourceError(err),
-      onDiscontinuity: () => this.timeline.markDiscontinuity(),
+      onTracks: (tracks) => {
+        if (current()) this.onTracks(tracks);
+      },
+      onSample: (sample) => {
+        if (current()) this.onSample(sample);
+      },
+      onEnd: () => {
+        if (current()) this.onSourceEnd();
+      },
+      onError: (err) => {
+        if (current()) this.onSourceError(err);
+      },
+      onDiscontinuity: () => {
+        if (current()) this.timeline.markDiscontinuity();
+      },
       getRendererMode: () => this.renderer?.mode ?? 'none',
       onVariantChange: (bandwidth) => {
+        if (!current()) return;
         this.logger.info(`HLS variant: ${Math.round(bandwidth / 1000)} kbps`);
         this.emitter.emit('qualitychange', { bandwidth });
       },
       getBufferAhead: () => this.bufferAhead,
       getCurrentTime: () => this.currentTime / 1000,
       onBytes: (bytes) => {
-        this.bytes += bytes;
+        if (current()) this.bytes += bytes;
       },
       onLive: (live) => {
+        if (!current()) return;
         this.live = live;
         this.lastStats.live = live;
       },

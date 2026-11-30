@@ -131,8 +131,8 @@ export class MseRenderer implements Renderer {
 
   /** Swap the muxer/init segment for an existing SourceBuffer (HLS ABR). */
   private reconfigure(track: Track, previous: Track): void {
-    this.trackList.set(track.id, track);
     if (this.fallbackTracks.has(track.id)) {
+      this.trackList.set(track.id, track);
       if (track.kind === 'audio') this.ensureFallbackAudio().configure(track);
       return;
     }
@@ -145,6 +145,7 @@ export class MseRenderer implements Renderer {
       );
       return;
     }
+    this.trackList.set(track.id, track);
     const sb = this.buffers.get(track.id);
     if (!sb) {
       this.addTrack(track);

@@ -1,7 +1,7 @@
 /**
  * WASM software renderer.
  *
- * Decodes H.265 (libde265) or Baseline H.264 (h264bsd) on the CPU, converts
+ * Decodes H.265 (libde265) or H.264 (h264bsd/OpenH264) on the CPU, converts
  * YUV420 to RGB on the GPU (WebGL) and presents frames against the audio clock.
  * This is the last-resort path for browsers without a platform HEVC decoder.
  */
@@ -26,7 +26,7 @@ export interface SoftwareOptions {
   loaders?: SoftLoaders;
   /** Worker URL or factory for off-main-thread decode. */
   worker?: string | (() => Worker);
-  modules?: { avc?: string; hevc?: string };
+  modules?: { avc?: string; openh264?: string; hevc?: string };
   onError?: (err: Error) => void;
   onFirstFrame?: (width: number, height: number) => void;
 }
