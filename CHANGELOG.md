@@ -51,6 +51,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   instead of growing without limit.
 - Recording falls back to MP4 mime types on browsers without WebM.
 
+### Fixed
+
+- HLS live playlist/cue memory pruning for long-running streams.
+- Source generation guards so callbacks from an old load cannot mutate a new stream.
+- Native-fallback failures now surface as player errors instead of unhandled rejections.
+- PiP capture is cleaned up on load/restart; canvas rate/PiP controls are visible.
+- ABR skips variants with a different video codec family; removed HLS keys are cleared.
+- Permanent AES/key/decrypt errors no longer trigger reconnect loops.
+- Canvas VOD `ended` detection is load-scoped and bounded.
+- Subtitles retry/timeout on live playlists and prune old cues.
+- MP3 fMP4 `esds`/mime and WebCodecs audio configuration corrected.
+- MSE track reconfiguration no longer updates state before codec compatibility checks.
+
 ### Changed
 
 - Cross-browser E2E: Chrome (CDP) and Firefox 158 (geckodriver / WebDriver),
@@ -86,7 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 69 unit tests and 28 Chrome + 28 Firefox end-to-end scenarios.
+- 71 unit tests and 28 Chrome + 28 Firefox end-to-end scenarios.
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 

@@ -6,7 +6,7 @@
 | [USAGE.md](./USAGE.md) | 面向业务的使用指南：协议、React/Vue、音频、排错 |
 | [../README.en.md](../README.en.md) | English README |
 | [architecture.md](./architecture.md) | 分层架构、fMP4 封装、时间线、解码协商、WASM 软解 |
-| [TEST-REPORT.md](./TEST-REPORT.md) | 全量测试报告（69 单元 / 28 E2E） |
+| [TEST-REPORT.md](./TEST-REPORT.md) | 全量测试报告（71 单元 / 28 E2E） |
 | [test-logs/](./test-logs/) | 测试原始日志与环境探测结果 |
 | [PUBLISHING.md](./PUBLISHING.md) | npm 发布流程与包名说明 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
