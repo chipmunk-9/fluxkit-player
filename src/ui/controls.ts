@@ -93,7 +93,7 @@ function injectStyles(): void {
 .fk-toast[data-show="true"]{display:block}
 @media (max-width:560px){.fk-rate-wrap,.fk-pip{display:none!important}}
 @media (max-width:560px){.fk-volume input{width:46px}.fk-time{font-size:11px}.fk-controls{padding-left:8px;padding-right:8px}}
-@media (prefers-reduced-motion:reduce){.fk-controls{transition:none}}
+@media (prefers-reduced-motion:reduce){.fk-controls{transition:none}.fk-rate-menu[data-open="true"]{animation:none}.fk-rate-btn svg{transition:none}}
 `;
   document.head.appendChild(style);
 }
