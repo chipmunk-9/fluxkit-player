@@ -168,3 +168,16 @@ $('#softDecode').addEventListener('change', (event) => {
 });
 
 appendLog('info', 'FluxKit demo ready — paste a stream URL or pick a preset');
+
+// Shareable demo links: /?url=https://…/index.m3u8&decoder=mse
+const params = new URLSearchParams(location.search);
+const initialUrl = params.get('url');
+const initialDecoder = params.get('decoder');
+if (initialDecoder && ['auto', 'mse', 'webcodecs', 'software', 'native'].includes(initialDecoder)) {
+  decoder.value = initialDecoder;
+  player.setDecoderMode(initialDecoder as 'auto' | 'mse' | 'webcodecs' | 'software' | 'native');
+}
+if (initialUrl) {
+  urlInput.value = initialUrl;
+  void start();
+}

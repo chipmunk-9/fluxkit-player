@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/fluxkit-player.svg)](./LICENSE)
 [![bundle](https://img.shields.io/bundlephobia/minzip/fluxkit-player.svg)](https://bundlephobia.com/package/fluxkit-player)
 
-[English](./README.en.md) · [使用指南](./docs/USAGE.md) · [架构](./docs/architecture.md) · [测试报告](./docs/TEST-REPORT.md)
+[English](./README.en.md) · [在线演示](https://chipmunk-9.github.io/fluxkit-player/) · [使用指南](./docs/USAGE.md) · [架构](./docs/architecture.md) · [测试报告](./docs/TEST-REPORT.md)
 
 > **一个播放器，所有流媒体。**
 > 在浏览器里播放 HTTP-FLV、WS-FLV、MP4、HTTP-FMP4、HLS，H.264 / H.265 优先走硬件解码，失败时自动回退到 WASM 软解。
@@ -19,6 +19,8 @@
 - ESM / UMD 双格式，完整 TypeScript 类型
 - Chrome 154 / Firefox 158 真实浏览器矩阵，各 28 个 E2E 场景
 - 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
+
+[![FluxKit 在线演示](docs/assets/demo.jpg)](https://chipmunk-9.github.io/fluxkit-player/)
 
 ---
 

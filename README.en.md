@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml/badge.svg)](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml)
 
-[中文](./README.md) · [Usage guide](./docs/USAGE.md) · [Architecture](./docs/architecture.md) · [Test report](./docs/TEST-REPORT.md)
+[中文](./README.md) · [Live demo](https://chipmunk-9.github.io/fluxkit-player/) · [Usage guide](./docs/USAGE.md) · [Architecture](./docs/architecture.md) · [Test report](./docs/TEST-REPORT.md)
 
 > **One player for every stream.** Low-latency web playback for HTTP-FLV,
 > WS-FLV, MP4, HTTP-FMP4 and HLS, with H.264/H.265 hardware decoding and a
@@ -16,6 +16,8 @@ software decoder** — and only then falls back to a plain `<video>`.
 - Package: **`fluxkit-player`** · Class / global: `FluxKit`
 - ESM + UMD + full TypeScript types
 - Tested in Chrome 154 and Firefox 158 (28 E2E scenarios each)
+
+[![FluxKit live demo](docs/assets/demo.jpg)](https://chipmunk-9.github.io/fluxkit-player/)
 
 ---
 

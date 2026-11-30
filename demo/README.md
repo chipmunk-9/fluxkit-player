@@ -1,18 +1,27 @@
 # FluxKit Demo
 
 ```bash
-npm run dev      # http://localhost:5173
+npm run dev        # http://localhost:5173
+npm run build:demo # 静态构建到 demo-dist/
+```
+
+在线演示：<https://chipmunk-9.github.io/fluxkit-player/>
+
+也支持分享链接直接加载流：
+
+```text
+https://chipmunk-9.github.io/fluxkit-player/?url=https://example.com/live.m3u8&decoder=mse
 ```
 
 ## 预设
 
-| 预设 | 说明 |
-|---|---|
-| HLS · H.264 (mux) | HLS TS + AAC |
-| HLS · fMP4 | fMP4 分片 + 独立音轨 |
-| MP4 · H.264 | 普通 MP4 |
+| 预设                    | 说明                                   |
+| ----------------------- | -------------------------------------- |
+| HLS · H.264 (mux)       | HLS TS + AAC                           |
+| HLS · fMP4              | fMP4 分片 + 独立音轨                   |
+| MP4 · H.264             | 普通 MP4                               |
 | HEVC · 720p（软解测试） | H.265，本地文件，用来观察 MSE/软解切换 |
-| HTTP-FLV · 360p | 公开 FLV 点播 |
+| HTTP-FLV · 360p         | 公开 FLV 点播                          |
 
 ## 画面内控制条
 
