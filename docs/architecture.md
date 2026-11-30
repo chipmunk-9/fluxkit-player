@@ -165,8 +165,8 @@ AVCC sample ──avccToAnnexB──► Annex-B AU
   解码与展示解耦，避免一次性吃掉整部 VOD。
 - **背压**：`backlogSeconds` 上报给播放器，播放器在 VOD 下暂停 HTTP 读取，
   避免软解跟不上时内存暴涨。
-- **H.264 限制**：h264bsd 只支持 Baseline；High/Main 抛
-  `SOFT_PROFILE_UNSUPPORTED`，随后尝试原生播放。
+- **H.264**：Baseline 走 h264bsd；Main/High 走 OpenH264（`@enaium/openh264-kmp`）；
+  High 10-bit / 4:2:2 等扩展 profile 仍可能不支持。
 
 ## 7. 音频
 

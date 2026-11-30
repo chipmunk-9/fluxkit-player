@@ -198,7 +198,8 @@ const player = new FluxKit(document.querySelector('video')!, options);
                                               │ 都不支持
                                        ┌──────▼────────────────────┐
                                        │ Software Renderer (WASM)  │
-                                       │ libde265 / h264bsd        │
+                                       │ libde265 / h264bsd /      │
+                                       │ OpenH264                  │
                                        │ YUV → WebGL → canvas      │
                                        └───────────────────────────┘
 ```
@@ -527,8 +528,8 @@ e2e/                   无头 Chrome 端到端脚本
 
 ## 质量
 
-- **34** 个单元测试（codec / demux / remux / pipeline / soft / G.711）
-- **13** 个真实 Chrome E2E 场景（MSE / WebCodecs / WASM / 控制条 / 音频）
+- **71** 个单元测试（codec / demux / remux / pipeline / soft / G.711 / ABR / 字幕）
+- **28** 个真实 Chrome / Firefox E2E 场景（MSE / WebCodecs / WASM / HLS / 控制条 / 音频）
 - ESLint + Prettier，覆盖率阈值（statements 40% / branches 25%）
 - GitHub Actions：typecheck + lint + test + build + E2E；Release 自动发布
 - 详情见 [测试报告](docs/TEST-REPORT.md)

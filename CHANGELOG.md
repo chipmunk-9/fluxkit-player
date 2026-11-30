@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-11-30
+
 ### Added
 
 - Software decode in a module Worker (`softDecode.worker` + `softDecode.modules`):
@@ -67,12 +69,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Cross-browser E2E: Chrome (CDP) and Firefox 158 (geckodriver / WebDriver),
-  21 scenarios each, including MSE/WebCodecs, WASM software decode, LL-HLS,
+  28 scenarios each, including MSE/WebCodecs, WASM software decode, LL-HLS,
   AES-128, controls, reconnect and 1080p benchmarks.
 - Worker software decode uses fixed-point YUV→RGBA lookup tables and reuses the
   `ImageData` buffer (~1.4× faster conversion, no per-frame 8 MB allocation).
 - Standardized tooling: ESLint + Prettier, coverage, CI and release workflows,
   third-party notices, security/contributing docs.
+
+### Known limitations
+
+- HLS `SAMPLE-AES` and DRM (Widevine / FairPlay / PlayReady) are not implemented.
+- Dolby `ac-3` / `ec-3` audio is not supported.
+- MP4 requires faststart (`moov` before `mdat`) for the MSE path.
+- HLS AES-128 / AES-256-GCM require a WebCrypto secure context.
+- OpenH264 covers 8-bit H.264 Main/High; High 10-bit / 4:2:2 may be rejected.
+- G.711 is decoded at 8 kHz; FLV header sample-rate fields are ignored.
 
 ## [0.1.0] — 2026-11-26
 
@@ -99,7 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   volume, screenshot, WebM recording and fullscreen, with keyboard shortcuts.
 - Public `snapshot()`, `startRecording()`, `stopRecording()`,
   `toggleFullscreen()`, `isRecording`, `muted`.
-- 71 unit tests and 28 Chrome + 28 Firefox end-to-end scenarios.
+- 34 unit tests and 13 Chrome end-to-end scenarios (release 0.1.0).
 - Audio diagnostics: `stats.audioPeak` / `audioState` / `audioVolume` / `audioPath`
   (peak scan is alias-free and held for 3 s), plus a 1 kHz G.711 E2E fixture.
 
@@ -107,10 +118,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - RTSP / RTMP support and the WebSocket tunnel example. Browsers cannot open raw
   TCP sockets; the supported low-latency HTTP/WS path is HTTP-FLV / WS-FLV.
-
-### Known limitations
-
-- Software H.264 decoding is Baseline-only (h264bsd).
-- G.711 is decoded at 8 kHz; FLV header sample-rate fields are ignored.
-- Dolby `ac-3` / `ec-3` is not supported.
-- MP4 requires faststart (`moov` before `mdat`) for the MSE path.

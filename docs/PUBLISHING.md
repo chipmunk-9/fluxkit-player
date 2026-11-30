@@ -16,7 +16,7 @@ fluxkit-player
 npm run typecheck
 npm test
 npm run build
-npm pack --dry-run     # 确认只包含 dist / README / CHANGELOG / LICENSE
+npm pack --dry-run     # 确认包内容与 docs/PUBLISHING.md 的说明一致
 ```
 
 `prepublishOnly` 会自动再跑一遍 typecheck、单元测试和构建。
@@ -45,14 +45,14 @@ npm publish
 
 ```bash
 npm view fluxkit-player --registry=https://registry.npmjs.org
-npm i fluxkit-player@0.1.0 --registry=https://registry.npmjs.org
+npm i fluxkit-player@0.1.1 --registry=https://registry.npmjs.org
 ```
 
 ## 版本
 
 ```bash
-npm version patch   # 0.1.0 -> 0.1.1
-npm version minor   # 0.1.0 -> 0.2.0
+npm version patch   # 0.1.1 -> 0.1.2
+npm version minor   # 0.1.1 -> 0.2.0
 npm publish
 ```
 
@@ -66,16 +66,19 @@ npm publish
 
 ## 发布内容
 
-`package.json` 的 `files` 仅包含：
+`package.json` 的 `files` 包含：
 
 ```
 dist/          ESM + UMD + d.ts
-README.md
+docs/          使用指南、架构、测试报告与发布说明
+examples/      React / Vue / Worker 示例
+README.md / README.en.md
 CHANGELOG.md
+THIRD-PARTY-NOTICES.md
 LICENSE
 ```
 
-`demo/`、`e2e/`、`docs/`、测试与源码不会进入 npm 包。
+`demo/`、`e2e/`、`test/`、`src/` 不会进入 npm 包；`docs/test-logs/` 会随文档一起发布。
 
 ## GitHub Actions 自动发布
 
@@ -95,7 +98,7 @@ git tag v0.1.1 && git push origin v0.1.1
 npm 允许在 72 小时内 unpublish：
 
 ```bash
-npm unpublish fluxkit-player@0.1.0
+npm unpublish fluxkit-player@0.1.1
 ```
 
 更推荐发布一个修复版本（`npm version patch && npm publish`），不要依赖 unpublish。

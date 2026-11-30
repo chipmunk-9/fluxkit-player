@@ -11,7 +11,7 @@
 | [PUBLISHING.md](./PUBLISHING.md) | npm 发布流程与包名说明 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
 | [../SECURITY.md](../SECURITY.md) | 安全策略 |
-| [../THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) | 第三方许可证（LGPL/Apache/CC-BY） |
+| [../THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) | 第三方许可证（LGPL/Apache/BSD/CC-BY） |
 
 ## 一分钟上手
 
@@ -29,7 +29,7 @@ await player.load('https://example.com/live/room1.flv');
 软解是可选的：
 
 ```bash
-npm install @yume-chan/libde265 @yume-chan/h264bsd
+npm install @yume-chan/libde265 @yume-chan/h264bsd @enaium/openh264-kmp
 ```
 
 ## 包结构
