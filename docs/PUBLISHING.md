@@ -115,7 +115,8 @@ npx vite preview --config vite.demo.config.ts
 - 需要仓库 Secret `NPM_TOKEN`（Granular Token，带 **Bypass 2FA**）；
 - 使用 `npm publish --provenance --access public`，并生成供应链 provenance；
 - 发布前会检查该版本是否已存在于 npm，已存在则跳过 `npm publish`，
-  因此给已发布版本补建 GitHub Release 不会让 workflow 失败。
+  因此给已发布版本补建 GitHub Release 不会让 workflow 失败；
+- 没有配置 `NPM_TOKEN` 时也会跳过发布并给出 warning，而不是让 workflow 报错。
 
 ```bash
 git tag v0.1.1 && git push origin v0.1.1
