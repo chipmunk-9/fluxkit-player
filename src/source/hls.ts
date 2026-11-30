@@ -578,7 +578,7 @@ export class HlsSource implements MediaSourceLike {
       this._live = this.tracks.some((t) => !t.playlist.endList);
       this.ctx.onLive?.(this._live);
       this.ctx.onVariantChange?.(target.bandwidth);
-    } catch (err) {
+    } catch {
       // A failed switch must not interrupt the current variant.
     }
   }

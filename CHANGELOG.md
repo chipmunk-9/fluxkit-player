@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Interactive GitHub Pages demo at <https://chipmunk-9.github.io/fluxkit-player/>,
+  built with `npm run build:demo`; supports `?url=` and `?decoder=` deep links.
+
 ## [0.1.1] — 2026-11-30
 
 ### Added

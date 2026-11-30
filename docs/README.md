@@ -3,6 +3,7 @@
 | 文档 | 内容 |
 |---|---|
 | [../README.md](../README.md) | 安装、快速开始、API、协议/解码矩阵 |
+| [在线演示](https://chipmunk-9.github.io/fluxkit-player/) | 浏览器直接播放 HLS / FLV / MP4 / HEVC |
 | [USAGE.md](./USAGE.md) | 面向业务的使用指南：协议、React/Vue、音频、排错 |
 | [../README.en.md](../README.en.md) | English README |
 | [architecture.md](./architecture.md) | 分层架构、fMP4 封装、时间线、解码协商、WASM 软解 |

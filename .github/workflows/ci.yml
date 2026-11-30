@@ -40,11 +40,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Chrome for Testing (installed by setup-chrome) does not ship the
+      # proprietary H.264/AAC codecs used by the MSE scenarios, so install
+      # the branded Google Chrome stable build instead.
       - if: matrix.browser == 'chrome'
-        uses: browser-actions/setup-chrome@v1
-        id: chrome
+        run: |
+          curl -sSLo /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get install -y /tmp/google-chrome.deb
       - if: matrix.browser == 'firefox'
         uses: browser-actions/setup-firefox@v1
+      # Firefox on Linux decodes H.264 through the system FFmpeg libraries.
+      - if: matrix.browser == 'firefox'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: matrix.browser == 'firefox'
         run: |
           curl -sL https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz | tar -xz
@@ -52,9 +59,9 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - run: npm run build
       - if: matrix.browser == 'chrome'
-        run: node e2e/run.mjs
-        env:
-          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          google-chrome --version
+          node e2e/run.mjs
       - if: matrix.browser == 'firefox'
         run: node e2e/run.mjs --browser=firefox
         env:

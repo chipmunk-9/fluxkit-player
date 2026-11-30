@@ -92,6 +92,21 @@ git push -u origin main --tags
 首次发布后，在 GitHub 仓库的 **Releases** 里用 `v0.1.1` 标签创建 Release，
 发布说明可直接复制 `CHANGELOG.md` 的 `[0.1.1]` 小节。
 
+## GitHub Pages 演示
+
+`main` 分支每次推送都会触发 `.github/workflows/pages.yml`：
+
+1. `npm run build:demo` 构建 `demo-dist/`；
+2. 上传为 Pages artifact；
+3. 部署到 <https://chipmunk-9.github.io/fluxkit-player/>。
+
+本地预览静态构建：
+
+```bash
+npm run build:demo
+npx vite preview --config vite.demo.config.ts
+```
+
 ## GitHub Actions 自动发布
 
 仓库包含 `.github/workflows/publish.yml`：
