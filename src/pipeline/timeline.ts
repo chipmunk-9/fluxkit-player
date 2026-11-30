@@ -52,7 +52,6 @@ export class Timeline {
       dts += shift;
       pts += shift;
     }
-    if (pts < dts) pts = dts;
     this.lastDts.set(track.id, dts);
 
     return { ...sample, dts, pts };

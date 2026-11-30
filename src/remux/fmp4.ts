@@ -316,6 +316,7 @@ function makeMoof(
  */
 export class Fmp4Muxer {
   private sequence = 1;
+  private ptsReliable = true;
   private readonly fallbackDuration: number;
 
   constructor(readonly track: Track) {
@@ -328,6 +329,7 @@ export class Fmp4Muxer {
 
   reset(): void {
     this.sequence = 1;
+    this.ptsReliable = true;
   }
 
   /** Build one moof+mdat segment from samples sorted by dts. */
@@ -336,11 +338,19 @@ export class Fmp4Muxer {
     const normalized = this.normalize(samples);
     const baseTime = normalized[0].dts;
 
+    // Some HLS encoders emit duplicate presentation timestamps. MSE then
+    // coalesces or drops frames, which looks like judder. Once a duplicate is
+    // seen, fall back to decode order (CTS = 0) for this track, matching the
+    // conservative behavior of mature HLS players.
+    if (this.ptsReliable && new Set(normalized.map((s) => s.pts)).size !== normalized.length) {
+      this.ptsReliable = false;
+    }
+
     const entries: TrunEntry[] = normalized.map((s) => ({
       duration: s.duration > 0 ? Math.round(s.duration) : this.fallbackDuration,
       size: s.data.length,
       flags: s.keyframe ? 0x02000000 : 0x01010000,
-      cts: Math.round(s.pts - s.dts),
+      cts: this.ptsReliable ? Math.round(s.pts - s.dts) : 0,
     }));
 
     const seq = this.sequence++;

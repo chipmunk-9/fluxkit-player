@@ -54,6 +54,15 @@ describe('Timeline', () => {
     expect(a1.dts).toBe(0);
   });
 
+  it('preserves negative composition offsets', () => {
+    const tracks = new Map<number, Track>([[1, track(1, 'video', 90000)]]);
+    const timeline = new Timeline(tracks);
+    const input = { ...sample(1, 'video', 90000, true, 3750), pts: 86250 };
+    const first = timeline.normalize(input);
+    expect(first.dts).toBe(0);
+    expect(first.pts).toBe(-3750);
+  });
+
   it('supports a non-zero start time', () => {
     const tracks = new Map<number, Track>([[1, track(1, 'video', 1000)]]);
     const timeline = new Timeline(tracks);

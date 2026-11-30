@@ -123,7 +123,7 @@ describe('MPEG-TS demuxer', () => {
 
     const firstPts = 900000;
     const firstDts = 898000;
-    const secondPts = 903000;
+    const secondPts = 901000;
     const secondDts = 901500;
     const firstAu = annexB(sps, pps, Uint8Array.of(0x65, 0x88, 0x84, 0x00));
     const secondAu = annexB(Uint8Array.of(0x41, 0x9a, 0x22, 0x00));
@@ -153,9 +153,6 @@ describe('MPEG-TS demuxer', () => {
     expect(tracks[0]).toMatchObject({ kind: 'video', codec: 'avc', id: 1 });
     expect(samples).toHaveLength(2);
     expect(samples[0]).toMatchObject({ dts: firstDts, pts: firstPts, keyframe: true });
-    // A couple of ticks may be lost to the 33-bit timestamp encoding fixture.
-    expect(Math.abs(samples[1].dts - secondDts)).toBeLessThanOrEqual(2);
-    expect(Math.abs(samples[1].pts - secondPts)).toBeLessThanOrEqual(2);
-    expect(samples[1].keyframe).toBe(false);
+    expect(samples[1]).toMatchObject({ dts: secondDts, pts: secondPts, keyframe: false });
   });
 });

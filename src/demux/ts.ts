@@ -342,7 +342,6 @@ export class TsDemuxer implements Demuxer {
     if (rawDts >= 0) {
       dts = this.unwrap(state, rawDts);
       pts = rawPts >= 0 ? rawPts + state.wrapOffset : dts;
-      if (pts < dts) pts = dts;
     } else {
       dts = state.auDts || 0;
       pts = dts;
@@ -358,8 +357,11 @@ export class TsDemuxer implements Demuxer {
       return raw;
     }
     const delta = raw - state.lastRawDts;
-    if (delta < -(1 << 32)) state.wrapOffset += 1 << 33;
-    else if (delta > 1 << 32) state.wrapOffset -= 1 << 33;
+    // `1 << 32` is 1 in JavaScript (shift counts wrap at 32), so use the
+    // actual 33-bit MPEG-TS range. The old shift silently moved every
+    // timestamp by -2 ticks and scrambled B-frame presentation times.
+    if (delta < -0x100000000) state.wrapOffset += 0x200000000;
+    else if (delta > 0x100000000) state.wrapOffset -= 0x200000000;
     state.lastRawDts = raw;
     return raw + state.wrapOffset;
   }

@@ -45,14 +45,14 @@ npm publish
 
 ```bash
 npm view fluxkit-player --registry=https://registry.npmjs.org
-npm i fluxkit-player@0.1.3 --registry=https://registry.npmjs.org
+npm i fluxkit-player@0.1.4 --registry=https://registry.npmjs.org
 ```
 
 ## 版本
 
 ```bash
-npm version patch   # 0.1.3 -> 0.1.4
-npm version minor   # 0.1.3 -> 0.2.0
+npm version patch   # 0.1.4 -> 0.1.5
+npm version minor   # 0.1.4 -> 0.2.0
 npm publish
 ```
 
@@ -89,8 +89,8 @@ git remote add origin git@github.com:chipmunk-9/fluxkit-player.git
 git push -u origin main --tags
 ```
 
-首次发布后，在 GitHub 仓库的 **Releases** 里用 `v0.1.3` 标签创建 Release，
-发布说明可直接复制 `CHANGELOG.md` 的 `[0.1.3]` 小节。
+首次发布后，在 GitHub 仓库的 **Releases** 里用 `v0.1.4` 标签创建 Release，
+发布说明可直接复制 `CHANGELOG.md` 的 `[0.1.4]` 小节。
 
 ## GitHub Pages 演示
 
@@ -119,7 +119,7 @@ npx vite preview --config vite.demo.config.ts
 - 没有配置 `NPM_TOKEN` 时也会跳过发布并给出 warning，而不是让 workflow 报错。
 
 ```bash
-git tag v0.1.3 && git push origin v0.1.3
+git tag v0.1.4 && git push origin v0.1.4
 # GitHub → Releases → Draft a new release → Publish
 ```
 
@@ -128,7 +128,7 @@ git tag v0.1.3 && git push origin v0.1.3
 npm 允许在 72 小时内 unpublish：
 
 ```bash
-npm unpublish fluxkit-player@0.1.3
+npm unpublish fluxkit-player@0.1.4
 ```
 
 更推荐发布一个修复版本（`npm version patch && npm publish`），不要依赖 unpublish。

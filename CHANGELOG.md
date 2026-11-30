@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] — 2026-11-30
+
+### Fixed
+
+- Preserve H.264 negative composition offsets (`PTS < DTS`) instead of
+  clamping them to the decode time. B-frame HLS TS streams (for example the
+  Unified Streaming Tears of Steel sample) no longer judder or drop frames.
+- Use the real 33-bit MPEG-TS wrap constants (`0x100000000` /
+  `0x200000000`) instead of `1 << 32` / `1 << 33`, which JavaScript treats as
+  `1` / `2` and which shifted timestamps by two ticks on every PES.
+
 ## [0.1.3] — 2026-11-30
 
 ### Fixed
