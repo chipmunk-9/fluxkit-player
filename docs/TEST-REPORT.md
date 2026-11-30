@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
-- **日期**：2026-11-27
-- **被测代码**：`v0.1.1`（代码审查修复、H.264 Main/High 软解、AES-256-GCM、ABR、字幕）
+- **日期**：2026-11-30
+- **被测代码**：`v0.1.2`（GitHub Pages 演示、新版倍速菜单、代码审查修复）
 - **结论**：**通过**。静态检查、构建、71 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -13,9 +13,9 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 207.56 kB（gzip 55.03 kB）/ UMD 167.54 kB（gzip 49.78 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 212.40 kB（gzip 56.14 kB）/ UMD 172.02 kB（gzip 50.89 kB）+ `.d.ts` |
 | 单元测试 | ✅ **71 / 71** | 13 个文件；逻辑模块行覆盖率 47.1% |
-| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 71 s；Firefox 158 59 s |
+| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 73 s；Firefox 158 59 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -120,7 +120,7 @@ dist/types/*.d.ts
 ## 5. 端到端测试（Chrome，28 / 28）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。Chrome 总墙钟时间 **71 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
+音频峰值」。Chrome 总墙钟时间 **73 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|

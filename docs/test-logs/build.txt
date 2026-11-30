@@ -1,5 +1,5 @@
 
-> fluxkit-player@0.1.1 build
+> fluxkit-player@0.1.2 build
 > vite build && tsc -p tsconfig.build.json
 
 vite v8.3.8 building client environment for production...
@@ -7,13 +7,13 @@ transforming...
 ✓ 46 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/fluxkit.js  207.56 kB │ gzip: 55.03 kB │ map: 568.39 kB
+dist/fluxkit.js  212.40 kB │ gzip: 56.14 kB │ map: 576.20 kB
 
 transforming...
 ✓ 46 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/fluxkit.umd.cjs  167.54 kB │ gzip: 49.78 kB │ map: 565.41 kB
+dist/fluxkit.umd.cjs  172.02 kB │ gzip: 50.89 kB │ map: 573.19 kB
 
-✓ built in 154ms
+✓ built in 124ms
 exit:0
