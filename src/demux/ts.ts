@@ -365,6 +365,11 @@ export class TsDemuxer implements Demuxer {
   }
 
   private handleVideoPes(state: StreamState, payload: Uint8Array, pts: number, dts: number): void {
+    // A pending access unit belongs to the *previous* PES. Flush it before
+    // replacing the PES timestamps, otherwise every frame is stamped with the
+    // next frame's PTS/DTS and B-frame reordering is scrambled.
+    if (state.auHasVcl) this.flushAu(state);
+
     state.curPesPts = pts;
     state.curPesDts = dts;
     state.auIndex = 0;

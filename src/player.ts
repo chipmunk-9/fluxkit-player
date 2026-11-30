@@ -188,6 +188,9 @@ export class FluxKit {
   private preferredAudioId?: string;
   private preferredBandwidth: number | null = null;
   private activeSubtitleId: string | null = null;
+  private seekShield: HTMLDivElement | null = null;
+  private seekShieldUrl: string | null = null;
+  private seekShieldTimer = 0;
   private subtitleRenderer: SubtitleRenderer | null = null;
   private pipVideo: HTMLVideoElement | null = null;
   private pipStream: MediaStream | null = null;
@@ -782,13 +785,16 @@ export class FluxKit {
       }
       if (!this.live && this.protocol === 'hls') {
         this.pendingSeek = ms;
+        void this.showSeekShield();
         await this.restartAt(ms);
         return;
       }
     } else if (!this.live && this.protocol === 'hls') {
       // WebCodecs / software canvas: restart the HLS source at the target time.
       this.pendingSeek = ms;
+      void this.showSeekShield();
       await this.restartAt(ms);
+      this.hideSeekShield();
       this.emitter.emit('seeked', { time: ms });
       return;
     }
@@ -1096,6 +1102,7 @@ export class FluxKit {
 
   private onSourceError(err: Error): void {
     if (this.destroyed) return;
+    this.hideSeekShield();
 
     if (err instanceof FluxKitError && err.code === 'SWITCH_PROTOCOL') {
       const detail = err.detail as { protocol?: Protocol } | undefined;
@@ -1495,6 +1502,7 @@ export class FluxKit {
             // A restart can put the first sample a few ms after the requested
             // time; seeking before buffered.start() leaves the video stalled.
             this.video.currentTime = Math.max(start + 0.01, Math.min(target, end - 0.02));
+            this.hideSeekShield();
             this.emitter.emit('seeked', { time: this.pendingSeek });
             this.pendingSeek = null;
             break;
@@ -1594,7 +1602,50 @@ export class FluxKit {
     this.nativeMode = false;
   }
 
+  /** Keep the last decoded frame visible while an HLS seek reloads the source. */
+  private async showSeekShield(): Promise<void> {
+    if (this.seekShield || this.destroyed) return;
+    try {
+      const blob = await this.snapshot('image/jpeg', 0.85);
+      if (this.destroyed || this.seekShield) return;
+      const url = URL.createObjectURL(blob);
+      const shield = document.createElement('div');
+      shield.className = 'fk-seek-shield';
+      shield.setAttribute('aria-hidden', 'true');
+      shield.style.cssText =
+        'position:absolute;inset:0;z-index:25;background:#000 center/contain no-repeat;pointer-events:none;opacity:1;transition:opacity .18s ease';
+      shield.style.backgroundImage = `url("${url}")`;
+      this.stage.container.appendChild(shield);
+      this.seekShield = shield;
+      this.seekShieldUrl = url;
+      this.seekShieldTimer = window.setTimeout(() => this.hideSeekShield(), 15_000);
+    } catch {
+      // No frame to freeze (for example before the first decoded frame).
+    }
+  }
+
+  private hideSeekShield(): void {
+    if (this.seekShieldTimer) {
+      window.clearTimeout(this.seekShieldTimer);
+      this.seekShieldTimer = 0;
+    }
+    const shield = this.seekShield;
+    const url = this.seekShieldUrl;
+    this.seekShield = null;
+    this.seekShieldUrl = null;
+    if (shield) {
+      shield.style.opacity = '0';
+      window.setTimeout(() => {
+        shield.remove();
+        if (url) URL.revokeObjectURL(url);
+      }, 200);
+    } else if (url) {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   private stopInternal(): void {
+    this.hideSeekShield();
     this.stopPipeline();
     this.segmenter.flush();
   }

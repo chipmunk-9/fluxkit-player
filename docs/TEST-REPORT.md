@@ -1,8 +1,8 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-30
-- **被测代码**：`v0.1.2`（GitHub Pages 演示、新版倍速菜单、代码审查修复）
-- **结论**：**通过**。静态检查、构建、71 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
+- **被测代码**：`v0.1.3`（MPEG-TS 时间戳修复、拖拽 seek、HLS seek 冻结帧）
+- **结论**：**通过**。静态检查、构建、72 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
 
@@ -13,9 +13,9 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 212.40 kB（gzip 56.14 kB）/ UMD 172.02 kB（gzip 50.89 kB）+ `.d.ts` |
-| 单元测试 | ✅ **71 / 71** | 13 个文件；逻辑模块行覆盖率 47.1% |
-| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 73 s；Firefox 158 59 s |
+| 库构建 | ✅ | ESM 214.47 kB（gzip 56.61 kB）/ UMD 173.85 kB（gzip 51.32 kB）+ `.d.ts` |
+| 单元测试 | ✅ **72 / 72** | 14 个文件；逻辑模块行覆盖率 55.3% |
+| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 72 s；Firefox 158 59 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -95,21 +95,24 @@ dist/types/*.d.ts
 
 ---
 
-## 4. 单元测试（71 / 71）
+## 4. 单元测试（72 / 72）
 
 | 文件 | 用例 | 结果 |
 |---|---|:--:|
 | `amf0.test.ts` | 基础类型/对象往返、多命令值编码、长字符串 0x0c 标记 | 3/3 ✅ |
 | `codec.test.ts` | ASC 往返、ADTS 头解析、Annex-B↔AVCC、avcC/hvcC codec string | 5/5 ✅ |
 | `flv.test.ts` | AVC+AAC 配置与关键帧、G.711 A-law 识别、Enhanced-RTMP HEVC tag | 3/3 ✅ |
-| `fmp4.test.ts` | 视频 init（avc1）、音频 init（esds）、moof/mdat data_offset、B 帧 cts | 4/4 ✅ |
+| `fmp4.test.ts` | 视频 init（avc1）、AAC/MP3 esds、moof/mdat data_offset、B 帧 cts | 5/5 ✅ |
 | `g711.test.ts` | A-law ±0、接近满幅、μ-law、归一化浮点 | 4/4 ✅ |
 | `hevc.test.ts` | 1280×720 Main SPS、hvcC 往返、RFC 6381 codec string | 3/3 ✅ |
 | `hls.test.ts` | master、VOD、直播/断点/加密标记、字节范围、断点序列、LL-HLS PART | 8/8 ✅ |
 | `pipeline.test.ts` | Timeline 归零/起始偏移/单调 DTS/断点重排、Segmenter 关键帧切分与时长 | 9/9 ✅ |
 | `soft.test.ts` | High profile 拒绝、Baseline 参数集注入、libde265 参数集、模块缺失错误 | 4/4 ✅ |
 | `backlog.test.ts` | 直播落后重同步：保留关键帧、整 GOP 丢弃、无关键帧等待 | 7/7 ✅ |
-| `hls-aes.test.ts` | AES-128 往返/PKCS#7、错误密钥、隐式与显式 IV、密钥长度 | 5/5 ✅ |
+| `hls-aes.test.ts` | AES-128 往返/PKCS#7、错误密钥、隐式与显式 IV、AES-256-GCM | 7/7 ✅ |
+| `subtitles.test.ts` | WebVTT cue、X-TIMESTAMP-MAP、异常块 | 3/3 ✅ |
+| `abr.test.ts` | AVC/HEVC 分组、码率阶梯、缓冲滞回、直播阈值 | 10/10 ✅ |
+| `ts.test.ts` | MPEG-TS PES 的 PTS/DTS 必须归属当前访问单元 | 1/1 ✅ |
 | `abr.test.ts` | ABR 缓冲滞回、降码率、升码率、吞吐不足、直播阈值、单码率 | 9/9 ✅ |
 | `subtitles.test.ts` | WebVTT cue、X-TIMESTAMP-MAP、标记清理、非法 cue | 3/3 ✅ |
 
@@ -120,7 +123,7 @@ dist/types/*.d.ts
 ## 5. 端到端测试（Chrome，28 / 28）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。Chrome 总墙钟时间 **73 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
+音频峰值」。Chrome 总墙钟时间 **72 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
@@ -183,10 +186,10 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 | 指标 | 结果 | 阈值 |
 |---|---:|---:|
-| Statements | 45.23% | 40% |
-| Branches | 32.46% | 25% |
-| Functions | 47.67% | 40% |
-| Lines | 47.05% | 40% |
+| Statements | 52.81% | 40% |
+| Branches | 39.23% | 25% |
+| Functions | 54.36% | 40% |
+| Lines | 55.33% | 40% |
 
 ### 5.2 音频链路
 
@@ -343,7 +346,7 @@ cd /home/weichengmeng/project/kit
 
 npm ci
 npm run typecheck          # 静态类型
-npm test                   # 71 个单元测试
+npm test                   # 72 个单元测试
 npm run build              # ESM + UMD + d.ts
 npm run lint               # ESLint
 npm run format:check       # Prettier

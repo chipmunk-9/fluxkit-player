@@ -1,13 +1,13 @@
-Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
+Firefox 5b8dfd61-79e6-4efe-be7b-2e165c221406
 
 === hls-mse (mse) ===
 {
   "name": "hls-mse",
   "ok": true,
-  "elapsedMs": 1632,
+  "elapsedMs": 1641,
   "probe": null,
   "snapshot": {
-    "currentTime": 1091.82,
+    "currentTime": 1165.89,
     "duration": 634567,
     "decoder": "mse",
     "reconnects": 0,
@@ -38,9 +38,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 1920,
       "height": 1080,
-      "fps": 53,
-      "kbps": 200032,
-      "frames": 53,
+      "fps": 56.4,
+      "kbps": 305258,
+      "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -48,7 +48,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 28.95
+      "bufferAhead": 36.95
     },
     "error": null
   },
@@ -62,10 +62,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "flv-mse",
   "ok": true,
-  "elapsedMs": 1209,
+  "elapsedMs": 1213,
   "probe": null,
   "snapshot": {
-    "currentTime": 1128.98,
+    "currentTime": 1091.33,
     "duration": 90120,
     "decoder": "mse",
     "reconnects": 0,
@@ -96,9 +96,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 640,
       "height": 360,
-      "fps": 22.7,
-      "kbps": 43536,
-      "frames": 23,
+      "fps": 21.8,
+      "kbps": 43622,
+      "frames": 22,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -120,10 +120,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "mp4-mse",
   "ok": true,
-  "elapsedMs": 1613,
+  "elapsedMs": 1616,
   "probe": null,
   "snapshot": {
-    "currentTime": 1333.63,
+    "currentTime": 1372.26,
     "duration": 5071.733,
     "decoder": "mse",
     "reconnects": 0,
@@ -154,9 +154,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 26.3,
-      "kbps": 8781,
-      "frames": 27,
+      "fps": 27.4,
+      "kbps": 8841,
+      "frames": 28,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -178,237 +178,13 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hevc-software",
   "ok": true,
-  "elapsedMs": 1241,
+  "elapsedMs": 1250,
   "probe": {
     "ok": true,
-    "shot": 516003
+    "shot": 516114
   },
   "snapshot": {
-    "currentTime": 1224.67,
-    "duration": 10000,
-    "decoder": "software",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "hevc"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 640,
-      "height": 360,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "mp4",
-      "decoder": "software",
-      "videoCodec": "HEVC",
-      "width": 1280,
-      "height": 720,
-      "fps": 33,
-      "kbps": 8475,
-      "frames": 33,
-      "dropped": 0,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 1,
-      "audioPath": "none",
-      "decodeWorker": false,
-      "bufferAhead": 8.57
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
-    "info: decoder: software (libde265)"
-  ]
-}
-
-=== h264-high-software (software) ===
-{
-  "name": "h264-high-software",
-  "ok": true,
-  "elapsedMs": 1252,
-  "probe": {
-    "ok": true,
-    "shot": 32032,
-    "avg": 229
-  },
-  "snapshot": {
-    "currentTime": 1261.67,
-    "duration": "inf",
-    "decoder": "software",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "avc"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 640,
-      "height": 360,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "mp4",
-      "decoder": "software",
-      "videoCodec": "H.264",
-      "width": 960,
-      "height": 540,
-      "fps": 65.5,
-      "kbps": 23960,
-      "frames": 66,
-      "dropped": 8,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 1,
-      "audioPath": "none",
-      "decodeWorker": false,
-      "bufferAhead": 10.63
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading mp4 http://127.0.0.1:8123/fixtures/video-only.mp4",
-    "info: decoder: software (OpenH264)"
-  ]
-}
-
-=== h264-high-worker (software) ===
-{
-  "name": "h264-high-worker",
-  "ok": true,
-  "elapsedMs": 1212,
-  "probe": null,
-  "snapshot": {
-    "currentTime": 1232.67,
-    "duration": "inf",
-    "decoder": "software",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "avc"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 640,
-      "height": 360,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "mp4",
-      "decoder": "software",
-      "videoCodec": "H.264",
-      "width": 960,
-      "height": 540,
-      "fps": 65.4,
-      "kbps": 23936,
-      "frames": 66,
-      "dropped": 2,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 1,
-      "audioPath": "none",
-      "decodeWorker": true,
-      "bufferAhead": 10.63
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading mp4 http://127.0.0.1:8123/fixtures/video-only.mp4",
-    "info: decoder: software (OpenH264)"
-  ]
-}
-
-=== hevc-software-worker (software) ===
-{
-  "name": "hevc-software-worker",
-  "ok": true,
-  "elapsedMs": 1230,
-  "probe": {
-    "ok": true,
-    "avg": 83,
-    "shot": 491525
-  },
-  "snapshot": {
-    "currentTime": 1213.67,
-    "duration": 10000,
-    "decoder": "software",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "hevc"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 640,
-      "height": 360,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "mp4",
-      "decoder": "software",
-      "videoCodec": "HEVC",
-      "width": 1280,
-      "height": 720,
-      "fps": 33,
-      "kbps": 8467,
-      "frames": 33,
-      "dropped": 0,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 1,
-      "audioPath": "none",
-      "decodeWorker": true,
-      "bufferAhead": 8.58
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
-    "info: decoder: software (libde265)"
-  ]
-}
-
-=== hevc-umd-worker (software) ===
-{
-  "name": "hevc-umd-worker",
-  "ok": true,
-  "elapsedMs": 1215,
-  "probe": null,
-  "snapshot": {
-    "currentTime": 1205.67,
+    "currentTime": 1230.67,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -436,7 +212,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "width": 1280,
       "height": 720,
       "fps": 32.9,
-      "kbps": 8458,
+      "kbps": 8450,
       "frames": 33,
       "dropped": 0,
       "audioFrames": 0,
@@ -444,8 +220,232 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioState": "none",
       "audioVolume": 1,
       "audioPath": "none",
+      "decodeWorker": false,
+      "bufferAhead": 8.57
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
+    "info: decoder: software (libde265)"
+  ]
+}
+
+=== h264-high-software (software) ===
+{
+  "name": "h264-high-software",
+  "ok": true,
+  "elapsedMs": 1257,
+  "probe": {
+    "ok": true,
+    "shot": 34093,
+    "avg": 223
+  },
+  "snapshot": {
+    "currentTime": 1245.67,
+    "duration": "inf",
+    "decoder": "software",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 64.9,
+      "kbps": 24128,
+      "frames": 65,
+      "dropped": 9,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 1,
+      "audioPath": "none",
+      "decodeWorker": false,
+      "bufferAhead": 10.64
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/video-only.mp4",
+    "info: decoder: software (OpenH264)"
+  ]
+}
+
+=== h264-high-worker (software) ===
+{
+  "name": "h264-high-worker",
+  "ok": true,
+  "elapsedMs": 1217,
+  "probe": null,
+  "snapshot": {
+    "currentTime": 1236.67,
+    "duration": "inf",
+    "decoder": "software",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 65,
+      "kbps": 23771,
+      "frames": 66,
+      "dropped": 2,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 1,
+      "audioPath": "none",
       "decodeWorker": true,
-      "bufferAhead": 8.58
+      "bufferAhead": 10.62
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/video-only.mp4",
+    "info: decoder: software (OpenH264)"
+  ]
+}
+
+=== hevc-software-worker (software) ===
+{
+  "name": "hevc-software-worker",
+  "ok": true,
+  "elapsedMs": 1235,
+  "probe": {
+    "ok": true,
+    "avg": 83,
+    "shot": 491525
+  },
+  "snapshot": {
+    "currentTime": 1219.67,
+    "duration": 10000,
+    "decoder": "software",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "hevc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "HEVC",
+      "width": 1280,
+      "height": 720,
+      "fps": 33.7,
+      "kbps": 8165,
+      "frames": 35,
+      "dropped": 0,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 1,
+      "audioPath": "none",
+      "decodeWorker": true,
+      "bufferAhead": 8.54
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
+    "info: decoder: software (libde265)"
+  ]
+}
+
+=== hevc-umd-worker (software) ===
+{
+  "name": "hevc-umd-worker",
+  "ok": true,
+  "elapsedMs": 1221,
+  "probe": null,
+  "snapshot": {
+    "currentTime": 1212.67,
+    "duration": 10000,
+    "decoder": "software",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "hevc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "HEVC",
+      "width": 1280,
+      "height": 720,
+      "fps": 32.7,
+      "kbps": 8157,
+      "frames": 34,
+      "dropped": 0,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 1,
+      "audioPath": "none",
+      "decodeWorker": true,
+      "bufferAhead": 8.54
     },
     "error": null
   },
@@ -459,17 +459,17 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hevc-1080p-main",
   "ok": true,
-  "elapsedMs": 5224,
+  "elapsedMs": 5234,
   "probe": {
     "ok": true,
-    "fps": 30.3,
+    "fps": 30.2,
     "frames": 153,
     "dropped": 0,
-    "maxGap": 92,
+    "maxGap": 94,
     "maxBacklog": 8.5
   },
   "snapshot": {
-    "currentTime": 1197.67,
+    "currentTime": 1196.67,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -497,7 +497,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "width": 1920,
       "height": 1080,
       "fps": 32,
-      "kbps": 16805,
+      "kbps": 16788,
       "frames": 32,
       "dropped": 0,
       "audioFrames": 0,
@@ -520,17 +520,17 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hevc-1080p-worker",
   "ok": true,
-  "elapsedMs": 5221,
+  "elapsedMs": 5220,
   "probe": {
     "ok": true,
-    "fps": 29.8,
-    "frames": 154,
+    "fps": 30,
+    "frames": 155,
     "dropped": 0,
-    "maxGap": 53,
+    "maxGap": 56,
     "maxBacklog": 8.5
   },
   "snapshot": {
-    "currentTime": 1168.67,
+    "currentTime": 1166.67,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -557,10 +557,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "HEVC",
       "width": 1920,
       "height": 1080,
-      "fps": 32,
-      "kbps": 15347,
+      "fps": 32.1,
+      "kbps": 15432,
       "frames": 35,
-      "dropped": 1,
+      "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
       "audioState": "none",
@@ -581,15 +581,15 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "software-rate",
   "ok": true,
-  "elapsedMs": 3232,
+  "elapsedMs": 3234,
   "probe": {
     "ok": true,
     "ratio": 2,
-    "media": 4.02,
+    "media": 4.03,
     "elapsed": 2.01
   },
   "snapshot": {
-    "currentTime": 1229.67,
+    "currentTime": 1223.67,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -640,15 +640,15 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "canvas-seek",
   "ok": true,
-  "elapsedMs": 1627,
+  "elapsedMs": 1625,
   "probe": {
     "ok": true,
-    "time": 6377,
+    "time": 6457,
     "decoder": "webcodecs",
     "frames": 0
   },
   "snapshot": {
-    "currentTime": 1239.67,
+    "currentTime": 1237.67,
     "duration": 12000,
     "decoder": "webcodecs",
     "reconnects": 0,
@@ -679,9 +679,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 65.7,
-      "kbps": 25980,
-      "frames": 66,
+      "fps": 66.3,
+      "kbps": 25826,
+      "frames": 67,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0.7114844918251038,
@@ -689,7 +689,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 1,
       "audioPath": "webaudio",
       "decodeWorker": false,
-      "bufferAhead": 0.16
+      "bufferAhead": 0.13
     },
     "error": null
   },
@@ -703,10 +703,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hevc-auto",
   "ok": true,
-  "elapsedMs": 1215,
+  "elapsedMs": 1219,
   "probe": null,
   "snapshot": {
-    "currentTime": 1175.1,
+    "currentTime": 1175.09,
     "duration": 10066.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -733,8 +733,8 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "HEVC",
       "width": 1280,
       "height": 720,
-      "fps": 26.4,
-      "kbps": 8285,
+      "fps": 27,
+      "kbps": 8475,
       "frames": 27,
       "dropped": 0,
       "audioFrames": 0,
@@ -743,7 +743,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "none",
       "decodeWorker": false,
-      "bufferAhead": 9.09
+      "bufferAhead": 9.14
     },
     "error": null
   },
@@ -757,10 +757,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "mp4-webcodecs",
   "ok": true,
-  "elapsedMs": 1214,
+  "elapsedMs": 1212,
   "probe": null,
   "snapshot": {
-    "currentTime": 1186.73,
+    "currentTime": 1182.73,
     "duration": 5055,
     "decoder": "webcodecs",
     "reconnects": 0,
@@ -815,10 +815,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-fmp4",
   "ok": true,
-  "elapsedMs": 1217,
+  "elapsedMs": 1214,
   "probe": null,
   "snapshot": {
-    "currentTime": 1132.69,
+    "currentTime": 1170.4,
     "duration": 12060.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -849,9 +849,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 52.7,
-      "kbps": 25955,
-      "frames": 53,
+      "fps": 54.9,
+      "kbps": 26058,
+      "frames": 55,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -859,7 +859,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 11.13
+      "bufferAhead": 11.09
     },
     "error": null
   },
@@ -873,7 +873,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-tracks",
   "ok": true,
-  "elapsedMs": 2940,
+  "elapsedMs": 2935,
   "probe": {
     "ok": true,
     "audio": [
@@ -903,11 +903,11 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       }
     ],
     "text": "Hello from FluxKit",
-    "time": 1886,
+    "time": 1887,
     "audioOk": true
   },
   "snapshot": {
-    "currentTime": 1126.98,
+    "currentTime": 1131.61,
     "duration": 12060.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -938,8 +938,8 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 53.7,
-      "kbps": 25955,
+      "fps": 53.6,
+      "kbps": 25903,
       "frames": 54,
       "dropped": 0,
       "audioFrames": 0,
@@ -962,7 +962,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-abr",
   "ok": true,
-  "elapsedMs": 3031,
+  "elapsedMs": 3043,
   "probe": {
     "ok": true,
     "changes": [
@@ -970,10 +970,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       2000000
     ],
     "bandwidth": 2000000,
-    "time": 2963
+    "time": 2997
   },
   "snapshot": {
-    "currentTime": 1181.38,
+    "currentTime": 1170.85,
     "duration": 192000,
     "decoder": "mse",
     "reconnects": 0,
@@ -1001,7 +1001,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "width": 960,
       "height": 540,
       "fps": 57,
-      "kbps": 108648,
+      "kbps": 132794,
       "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
@@ -1010,7 +1010,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "none",
       "decodeWorker": false,
-      "bufferAhead": 52.8
+      "bufferAhead": 64.76
     },
     "error": null
   },
@@ -1024,15 +1024,15 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-discontinuity",
   "ok": true,
-  "elapsedMs": 4229,
+  "elapsedMs": 4233,
   "probe": {
     "ok": true,
-    "time": 13237.51,
+    "time": 13238.95,
     "duration": 24016.67,
     "error": null
   },
   "snapshot": {
-    "currentTime": 1174.3,
+    "currentTime": 1171.59,
     "duration": 24016.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -1083,17 +1083,17 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "llhls-parts",
   "ok": true,
-  "elapsedMs": 1637,
+  "elapsedMs": 1636,
   "probe": {
     "ok": true,
-    "time": 1613,
+    "time": 1614,
     "parts": 4,
     "full": 0,
     "blocked": 3,
     "keys": 1
   },
   "snapshot": {
-    "currentTime": 1171.04,
+    "currentTime": 1171.21,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1120,9 +1120,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 57.2,
-      "kbps": 5949,
-      "frames": 58,
+      "fps": 58.3,
+      "kbps": 5960,
+      "frames": 59,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1144,16 +1144,16 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-aes128",
   "ok": true,
-  "elapsedMs": 2624,
+  "elapsedMs": 2631,
   "probe": {
     "ok": true,
-    "time": 6812,
+    "time": 6835,
     "duration": 12039,
     "keys": 1,
     "error": null
   },
   "snapshot": {
-    "currentTime": 1169.22,
+    "currentTime": 1169.37,
     "duration": 12039.283,
     "decoder": "mse",
     "reconnects": 0,
@@ -1180,8 +1180,8 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 57.1,
-      "kbps": 36264,
+      "fps": 56.9,
+      "kbps": 36156,
       "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
@@ -1204,7 +1204,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-aes256",
   "ok": true,
-  "elapsedMs": 2624,
+  "elapsedMs": 2628,
   "probe": {
     "ok": true,
     "time": 6818,
@@ -1213,7 +1213,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
     "error": null
   },
   "snapshot": {
-    "currentTime": 1179.88,
+    "currentTime": 1166.67,
     "duration": 12016.666000000001,
     "decoder": "mse",
     "reconnects": 0,
@@ -1240,9 +1240,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 56.9,
-      "kbps": 24122,
-      "frames": 57,
+      "fps": 58,
+      "kbps": 24146,
+      "frames": 58,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1250,7 +1250,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "none",
       "decodeWorker": false,
-      "bufferAhead": 11.08
+      "bufferAhead": 11.05
     },
     "error": null
   },
@@ -1264,10 +1264,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "ws-flv",
   "ok": true,
-  "elapsedMs": 1214,
+  "elapsedMs": 1212,
   "probe": null,
   "snapshot": {
-    "currentTime": 1163.07,
+    "currentTime": 1177.96,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1298,8 +1298,8 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 640,
       "height": 360,
-      "fps": 21.5,
-      "kbps": 16400,
+      "fps": 22,
+      "kbps": 16253,
       "frames": 22,
       "dropped": 0,
       "audioFrames": 0,
@@ -1308,7 +1308,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 25.26
+      "bufferAhead": 24.67
     },
     "error": null
   },
@@ -1322,10 +1322,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "http-fmp4",
   "ok": true,
-  "elapsedMs": 1221,
+  "elapsedMs": 1223,
   "probe": null,
   "snapshot": {
-    "currentTime": 1172.56,
+    "currentTime": 1167.15,
     "duration": 12016.666000000001,
     "decoder": "mse",
     "reconnects": 0,
@@ -1352,9 +1352,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 58.2,
-      "kbps": 23818,
-      "frames": 59,
+      "fps": 57,
+      "kbps": 24152,
+      "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1376,10 +1376,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "g711-tone",
   "ok": true,
-  "elapsedMs": 1218,
+  "elapsedMs": 1233,
   "probe": null,
   "snapshot": {
-    "currentTime": 1163.56,
+    "currentTime": 1204.21,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1410,17 +1410,17 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 640,
       "height": 360,
-      "fps": 22.8,
-      "kbps": 43665,
-      "frames": 23,
+      "fps": 21.7,
+      "kbps": 43536,
+      "frames": 22,
       "dropped": 0,
-      "audioFrames": 2531,
+      "audioFrames": 3230,
       "audioPeak": 0.4921875,
       "audioState": "running",
       "audioVolume": 0,
       "audioPath": "webaudio",
       "decodeWorker": false,
-      "bufferAhead": 57.87
+      "bufferAhead": 89.15
     },
     "error": null
   },
@@ -1434,16 +1434,16 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "controls",
   "ok": true,
-  "elapsedMs": 2447,
+  "elapsedMs": 2448,
   "probe": {
     "ok": true,
     "hasBar": true,
-    "shot": 693131,
-    "rec": 303783,
+    "shot": 695495,
+    "rec": 304872,
     "rate": 1.5
   },
   "snapshot": {
-    "currentTime": 1091.05,
+    "currentTime": 1052.68,
     "duration": 5071.733,
     "decoder": "mse",
     "reconnects": 0,
@@ -1474,9 +1474,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 27,
-      "kbps": 9018,
-      "frames": 27,
+      "fps": 26,
+      "kbps": 9027,
+      "frames": 26,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1484,7 +1484,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 4.1
+      "bufferAhead": 4.14
     },
     "error": null
   },
@@ -1498,10 +1498,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "reconnect",
   "ok": true,
-  "elapsedMs": 2020,
+  "elapsedMs": 2023,
   "probe": null,
   "snapshot": {
-    "currentTime": 1930.05,
+    "currentTime": 1929.15,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 1,
@@ -1532,8 +1532,8 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 640,
       "height": 360,
-      "fps": 19.6,
-      "kbps": 3283,
+      "fps": 19.7,
+      "kbps": 3293,
       "frames": 20,
       "dropped": 0,
       "audioFrames": 0,
@@ -1558,7 +1558,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "error-json",
   "ok": true,
-  "elapsedMs": 2,
+  "elapsedMs": 3,
   "probe": null,
   "snapshot": {
     "currentTime": 0,
@@ -1610,10 +1610,10 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
 {
   "name": "hls-auto",
   "ok": true,
-  "elapsedMs": 1619,
+  "elapsedMs": 1646,
   "probe": null,
   "snapshot": {
-    "currentTime": 1254.25,
+    "currentTime": 1289.52,
     "duration": 634567,
     "decoder": "mse",
     "reconnects": 0,
@@ -1644,9 +1644,9 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "videoCodec": "H.264",
       "width": 1920,
       "height": 1080,
-      "fps": 53,
-      "kbps": 362802,
-      "frames": 53,
+      "fps": 56.7,
+      "kbps": 306777,
+      "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1654,7 +1654,7 @@ Firefox 66596468-da49-43a1-af80-dd4dbd2f4cf2
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 45.66
+      "bufferAhead": 38.7
     },
     "error": null
   },

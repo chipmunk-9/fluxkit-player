@@ -157,6 +157,8 @@ export class ControlBar {
   private timer = 0;
   private hideTimer = 0;
   private dragging = false;
+  private dragTimeMs = 0;
+  private pendingSeekMs: number | null = null;
   private recordStartedAt = 0;
   private destroyed = false;
 
@@ -287,7 +289,7 @@ export class ControlBar {
       if (this.dragging) this.onPointerMove(event as PointerEvent);
     });
     on(this.progress, 'pointerup', (event) => this.onPointerUp(event as PointerEvent));
-    on(this.progress, 'pointercancel', (event) => this.onPointerUp(event as PointerEvent));
+    on(this.progress, 'pointercancel', (event) => this.onPointerCancel(event as PointerEvent));
     on(this.progress, 'keydown', (event) => {
       if (this.player.isLive) return;
       const key = (event as KeyboardEvent).key;
@@ -371,8 +373,14 @@ export class ControlBar {
       ),
       this.player.on('reconnected', () => this.showToast('已重新连接')),
       this.player.on('ready', () => {
+        this.pendingSeekMs = null;
         this.updateRateVisibility();
         this.updatePipButton();
+        this.updateProgress();
+      }),
+      this.player.on('seeked', () => {
+        this.pendingSeekMs = null;
+        this.updateProgress();
       }),
     );
 
@@ -443,18 +451,44 @@ export class ControlBar {
 
   private onPointerDown(event: PointerEvent): void {
     if (this.player.isLive) return;
+    const target = this.pointerToTime(event);
+    if (target === null) return;
     this.dragging = true;
+    this.dragTimeMs = target;
     this.progress.setPointerCapture?.(event.pointerId);
-    this.seekToPointer(event);
+    this.updateProgress();
   }
 
   private onPointerMove(event: PointerEvent): void {
-    if (this.dragging) this.seekToPointer(event);
+    if (!this.dragging) return;
+    const target = this.pointerToTime(event);
+    if (target === null) return;
+    this.dragTimeMs = target;
+    this.updateProgress();
   }
 
   private onPointerUp(event: PointerEvent): void {
     if (!this.dragging) return;
     this.dragging = false;
+    this.releasePointer(event);
+    const target = this.dragTimeMs;
+    this.pendingSeekMs = target;
+    void this.player.seek(target).catch(() => {
+      this.pendingSeekMs = null;
+      this.updateProgress();
+    });
+    this.updateProgress();
+  }
+
+  private onPointerCancel(event: PointerEvent): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    this.pendingSeekMs = null;
+    this.releasePointer(event);
+    this.updateProgress();
+  }
+
+  private releasePointer(event: PointerEvent): void {
     try {
       this.progress.releasePointerCapture?.(event.pointerId);
     } catch {
@@ -462,12 +496,12 @@ export class ControlBar {
     }
   }
 
-  private seekToPointer(event: PointerEvent): void {
+  private pointerToTime(event: PointerEvent): number | null {
     const duration = this.player.duration;
-    if (!Number.isFinite(duration) || duration <= 0) return;
+    if (!Number.isFinite(duration) || duration <= 0) return null;
     const rect = this.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
-    void this.player.seek(ratio * duration);
+    return ratio * duration;
   }
 
   private bufferedEndMs(): number {
@@ -496,12 +530,13 @@ export class ControlBar {
       return;
     }
 
-    const ratio = Math.min(1, Math.max(0, this.player.currentTime / duration));
+    const now = this.dragging ? this.dragTimeMs : (this.pendingSeekMs ?? this.player.currentTime);
+    const ratio = Math.min(1, Math.max(0, now / duration));
     this.playedBar.style.width = `${ratio * 100}%`;
     this.thumb.style.left = `${ratio * 100}%`;
     const buffered = Math.min(1, Math.max(0, this.bufferedEndMs() / duration));
     this.bufferBar.style.width = `${buffered * 100}%`;
-    this.timeLabel.textContent = `${formatTime(this.player.currentTime)} / ${formatTime(duration)}`;
+    this.timeLabel.textContent = `${formatTime(now)} / ${formatTime(duration)}`;
     this.progress.setAttribute('aria-disabled', 'false');
     this.progress.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
   }

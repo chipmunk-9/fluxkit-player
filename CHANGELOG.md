@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] — 2026-11-30
+
+### Fixed
+
+- MPEG-TS video access units were stamped with the next PES packet's
+  PTS/DTS, which scrambled B-frame timing and caused steady frame drops
+  (visible as 60 fps judder) on HLS TS streams.
+- Dragging the progress bar no longer restarts the HLS source on every
+  `pointermove`; the seek is committed once on release.
+- HLS VOD seeks now freeze the last decoded frame over the player while the
+  new segment loads, instead of showing a black screen.
+
 ## [0.1.2] — 2026-11-30
 
 ### Added
