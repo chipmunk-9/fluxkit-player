@@ -2,6 +2,14 @@
   "name": "fluxkit-player",
   "version": "0.1.1",
   "description": "One player for every stream — H.264/H.265 hardware-accelerated playback plus WASM software fallback for HTTP-FLV, WS-FLV, MP4, HTTP-FMP4 and HLS on the web.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chipmunk-9/fluxkit-player.git"
+  },
+  "homepage": "https://github.com/chipmunk-9/fluxkit-player#readme",
+  "bugs": {
+    "url": "https://github.com/chipmunk-9/fluxkit-player/issues"
+  },
   "keywords": [
     "video",
     "player",

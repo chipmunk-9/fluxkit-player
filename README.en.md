@@ -1,5 +1,7 @@
 # FluxKit
 
+[![CI](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml/badge.svg)](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml)
+
 [中文](./README.md) · [Usage guide](./docs/USAGE.md) · [Architecture](./docs/architecture.md) · [Test report](./docs/TEST-REPORT.md)
 
 > **One player for every stream.** Low-latency web playback for HTTP-FLV,

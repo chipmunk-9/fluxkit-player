@@ -80,6 +80,18 @@ LICENSE
 
 `demo/`、`e2e/`、`test/`、`src/` 不会进入 npm 包；`docs/test-logs/` 会随文档一起发布。
 
+## 推送到 GitHub
+
+默认分支为 `main`，仓库地址：
+
+```bash
+git remote add origin git@github.com:chipmunk-9/fluxkit-player.git
+git push -u origin main --tags
+```
+
+首次发布后，在 GitHub 仓库的 **Releases** 里用 `v0.1.1` 标签创建 Release，
+发布说明可直接复制 `CHANGELOG.md` 的 `[0.1.1]` 小节。
+
 ## GitHub Actions 自动发布
 
 仓库包含 `.github/workflows/publish.yml`：

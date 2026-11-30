@@ -1,6 +1,7 @@
 # FluxKit · 流光
 
 [![npm](https://img.shields.io/npm/v/fluxkit-player.svg)](https://www.npmjs.com/package/fluxkit-player)
+[![CI](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml/badge.svg)](https://github.com/chipmunk-9/fluxkit-player/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/fluxkit-player.svg)](./LICENSE)
 [![bundle](https://img.shields.io/bundlephobia/minzip/fluxkit-player.svg)](https://bundlephobia.com/package/fluxkit-player)
 
