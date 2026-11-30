@@ -33,7 +33,7 @@ import {
   importAes256GcmKey,
   ivForSegment,
 } from '../crypto/hls-aes';
-import { chooseAbrVariant } from './abr';
+import { chooseAbrVariant, videoCodecFamily } from './abr';
 
 interface RenditionEntry {
   id: string;
@@ -771,14 +771,6 @@ export class HlsSource implements MediaSourceLike {
   stop(): void {
     this.stopped = true;
   }
-}
-
-function videoCodecFamily(codecs?: string): string | null {
-  const first = codecs?.split(',')[0]?.trim().toLowerCase();
-  if (!first) return null;
-  if (first.startsWith('avc1') || first.startsWith('avc3')) return 'avc';
-  if (first.startsWith('hvc1') || first.startsWith('hev1')) return 'hevc';
-  return first.split('.')[0];
 }
 
 function relabelAudio(track: Track): Track {

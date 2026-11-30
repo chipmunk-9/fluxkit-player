@@ -42,3 +42,12 @@ export function chooseAbrVariant(input: AbrDecisionInput): HlsVariant | null {
   }
   return null;
 }
+
+/** Normalize an HLS CODECS attribute to a switchable video codec family. */
+export function videoCodecFamily(codecs?: string): string | null {
+  const first = codecs?.split(',')[0]?.trim().toLowerCase();
+  if (!first) return null;
+  if (first.startsWith('avc1') || first.startsWith('avc3')) return 'avc';
+  if (first.startsWith('hvc1') || first.startsWith('hev1')) return 'hevc';
+  return first.split('.')[0];
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAbrVariant } from '../src/source/abr';
+import { chooseAbrVariant, videoCodecFamily } from '../src/source/abr';
 import type { HlsVariant } from '../src/demux/hls';
 
 const variants: HlsVariant[] = [
@@ -17,6 +17,16 @@ const base = {
   lowBuffer: 2,
   highBuffer: 8,
 };
+
+describe('videoCodecFamily', () => {
+  it('groups AVC and HEVC codec strings', () => {
+    expect(videoCodecFamily('avc1.640020,mp4a.40.2')).toBe('avc');
+    expect(videoCodecFamily('avc3.4d401e')).toBe('avc');
+    expect(videoCodecFamily('hvc1.1.6.L93.B0')).toBe('hevc');
+    expect(videoCodecFamily('hev1.1.6.L93.B0')).toBe('hevc');
+    expect(videoCodecFamily(undefined)).toBeNull();
+  });
+});
 
 describe('chooseAbrVariant', () => {
   it('keeps the current variant in the hysteresis band', () => {
