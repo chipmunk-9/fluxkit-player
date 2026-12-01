@@ -1,63 +1,35 @@
 
  RUN  v5.1.2 /home/weichengmeng/project/kit
 
- ✓ test/hls-aes.test.ts > HLS AES-128 > round-trips a non-block-aligned segment and removes PKCS#7 padding 5ms
- ✓ test/hls-aes.test.ts > HLS AES-128 > rejects a wrong key 1ms
- ✓ test/hls-aes.test.ts > HLS AES-128 > builds the implicit IV from the media sequence number 0ms
- ✓ test/hls-aes.test.ts > HLS AES-128 > parses explicit IVs and falls back to the sequence IV 1ms
- ✓ test/hls-aes.test.ts > HLS AES-128 > rejects keys that are not 16 bytes 0ms
- ✓ test/hls-aes.test.ts > HLS AES-256-GCM > decrypts IV || ciphertext || tag 1ms
- ✓ test/hls-aes.test.ts > HLS AES-256-GCM > rejects a tampered tag and a 16-byte key 0ms
- ✓ test/ts.test.ts > MPEG-TS demuxer > stamps each video access unit with its own PES PTS/DTS 5ms
- ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 2ms
- ✓ test/pipeline.test.ts > Timeline > preserves negative composition offsets 0ms
- ✓ test/pipeline.test.ts > Timeline > supports a non-zero start time 0ms
- ✓ test/pipeline.test.ts > Timeline > rebases forward timestamp jumps at a discontinuity 0ms
- ✓ test/pipeline.test.ts > Timeline > rebases backward timestamp jumps at a discontinuity 0ms
- ✓ test/pipeline.test.ts > Timeline > keeps the discontinuity offset for every later sample 0ms
- ✓ test/pipeline.test.ts > Timeline > rebases each track independently 0ms
- ✓ test/pipeline.test.ts > Timeline > clears discontinuity offsets on setStart 0ms
- ✓ test/pipeline.test.ts > Timeline > forces monotonic DTS 0ms
- ✓ test/pipeline.test.ts > Segmenter > cuts on video keyframes and computes durations 2ms
- ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 2ms
- ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 1ms
- ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 1ms
- ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 11ms
- ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 5ms
- ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 1ms
- ✓ test/flv.test.ts > FLV demuxer > handles Enhanced-RTMP HEVC fourCC tags 1ms
- ✓ test/amf0.test.ts > AMF0 > round-trips primitives and objects 3ms
- ✓ test/amf0.test.ts > AMF0 > encodes multiple command values 1ms
- ✓ test/amf0.test.ts > AMF0 > encodes long strings with the 0x0c marker 0ms
+ ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 2ms
+ ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 1ms
+ ✓ test/codec.test.ts > H.264 helpers > splits Annex-B and rebuilds AVCC 1ms
+ ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 1ms
+ ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 1ms
+ ✓ test/hls.test.ts > HLS playlists > parses a master playlist and resolves relative URIs 2ms
+ ✓ test/hls.test.ts > HLS playlists > parses a VOD media playlist with keyframes 0ms
+ ✓ test/hls.test.ts > HLS playlists > parses live playlists with discontinuity and keys 0ms
+ ✓ test/hls.test.ts > HLS playlists > parses the discontinuity sequence across playlist reloads 0ms
+ ✓ test/hls.test.ts > HLS playlists > parses LL-HLS parts and server control tags 0ms
+ ✓ test/hls.test.ts > HLS playlists > parses part byte ranges and gaps 0ms
+ ✓ test/hls.test.ts > HLS playlists > handles part byte-range offsets and URI-less gap parts 0ms
+ ✓ test/hls.test.ts > HLS playlists > handles byte ranges 0ms
  ✓ test/fmp4.test.ts > fMP4 muxer > builds ftyp + moov with a single avc1 track 2ms
  ✓ test/fmp4.test.ts > fMP4 muxer > builds an audio init segment with esds 0ms
  ✓ test/fmp4.test.ts > fMP4 muxer > builds an MP3 audio init segment with the MPEG audio object type 0ms
  ✓ test/fmp4.test.ts > fMP4 muxer > writes moof + mdat with a correct data offset 1ms
  ✓ test/fmp4.test.ts > fMP4 muxer > encodes composition offsets for B-frames 0ms
- ✓ test/backlog.test.ts > planLiveResync > does nothing when the queue starts at the live edge 2ms
- ✓ test/backlog.test.ts > planLiveResync > does nothing for an empty queue 0ms
- ✓ test/backlog.test.ts > planLiveResync > keeps a keyframe just before now 0ms
- ✓ test/backlog.test.ts > planLiveResync > drops whole GOPs up to the next usable keyframe 0ms
- ✓ test/backlog.test.ts > planLiveResync > chooses the oldest keyframe at or after now 0ms
- ✓ test/backlog.test.ts > planLiveResync > waits for a keyframe when none is buffered 0ms
- ✓ test/backlog.test.ts > planLiveResync > honours a custom tolerance 0ms
- ✓ test/hls.test.ts > HLS playlists > parses a master playlist and resolves relative URIs 3ms
- ✓ test/hls.test.ts > HLS playlists > parses a VOD media playlist with keyframes 1ms
- ✓ test/hls.test.ts > HLS playlists > parses live playlists with discontinuity and keys 0ms
- ✓ test/hls.test.ts > HLS playlists > parses the discontinuity sequence across playlist reloads 0ms
- ✓ test/hls.test.ts > HLS playlists > parses LL-HLS parts and server control tags 1ms
- ✓ test/hls.test.ts > HLS playlists > parses part byte ranges and gaps 1ms
- ✓ test/hls.test.ts > HLS playlists > handles part byte-range offsets and URI-less gap parts 1ms
- ✓ test/hls.test.ts > HLS playlists > handles byte ranges 0ms
- ✓ test/g711.test.ts > G.711 > decodes A-law positive/negative zero 1ms
- ✓ test/g711.test.ts > G.711 > decodes A-law near full scale 0ms
- ✓ test/g711.test.ts > G.711 > decodes mu-law silence and full scale 0ms
- ✓ test/g711.test.ts > G.711 > returns normalized floats 0ms
- ✓ test/codec.test.ts > AAC helpers > round-trips AudioSpecificConfig 1ms
- ✓ test/codec.test.ts > AAC helpers > parses an ADTS header 0ms
- ✓ test/codec.test.ts > H.264 helpers > splits Annex-B and rebuilds AVCC 1ms
- ✓ test/codec.test.ts > H.264 helpers > builds an avcC and a codec string 0ms
- ✓ test/codec.test.ts > H.265 helpers > builds hvcC and a correct codec string 0ms
+ ✓ test/soft.test.ts > software decoders > rejects High profile H.264 with a clear error 4ms
+ ✓ test/soft.test.ts > software decoders > accepts Baseline and injects SPS/PPS before a keyframe 2ms
+ ✓ test/soft.test.ts > software decoders > feeds libde265 parameter sets from hvcC on keyframes 2ms
+ ✓ test/soft.test.ts > software decoders > reports a missing module as SOFT_DECODER_MISSING 12ms
+ ✓ test/hls-aes.test.ts > HLS AES-128 > round-trips a non-block-aligned segment and removes PKCS#7 padding 8ms
+ ✓ test/hls-aes.test.ts > HLS AES-128 > rejects a wrong key 1ms
+ ✓ test/hls-aes.test.ts > HLS AES-128 > builds the implicit IV from the media sequence number 0ms
+ ✓ test/hls-aes.test.ts > HLS AES-128 > parses explicit IVs and falls back to the sequence IV 1ms
+ ✓ test/hls-aes.test.ts > HLS AES-128 > rejects keys that are not 16 bytes 0ms
+ ✓ test/hls-aes.test.ts > HLS AES-256-GCM > decrypts IV || ciphertext || tag 2ms
+ ✓ test/hls-aes.test.ts > HLS AES-256-GCM > rejects a tampered tag and a 16-byte key 0ms
  ✓ test/abr.test.ts > videoCodecFamily > groups AVC and HEVC codec strings 1ms
  ✓ test/abr.test.ts > chooseAbrVariant > keeps the current variant in the hysteresis band 0ms
  ✓ test/abr.test.ts > chooseAbrVariant > steps down when the buffer is low 0ms
@@ -71,13 +43,43 @@
  ✓ test/hevc.test.ts > HEVC > parses a 1280x720 Main profile SPS 1ms
  ✓ test/hevc.test.ts > HEVC > builds an hvcC that round-trips 1ms
  ✓ test/hevc.test.ts > HEVC > produces a valid RFC 6381 codec string 0ms
+ ✓ test/ts.test.ts > MPEG-TS demuxer > stamps each video access unit with its own PES PTS/DTS 3ms
+ ✓ test/pipeline.test.ts > Timeline > normalizes the first sample to zero and maps other tracks onto it 1ms
+ ✓ test/pipeline.test.ts > Timeline > preserves negative composition offsets 0ms
+ ✓ test/pipeline.test.ts > Timeline > supports a non-zero start time 0ms
+ ✓ test/pipeline.test.ts > Timeline > rebases forward timestamp jumps at a discontinuity 0ms
+ ✓ test/pipeline.test.ts > Timeline > rebases backward timestamp jumps at a discontinuity 0ms
+ ✓ test/pipeline.test.ts > Timeline > keeps the discontinuity offset for every later sample 0ms
+ ✓ test/pipeline.test.ts > Timeline > rebases each track independently 0ms
+ ✓ test/pipeline.test.ts > Timeline > clears discontinuity offsets on setStart 0ms
+ ✓ test/pipeline.test.ts > Timeline > forces monotonic DTS 0ms
+ ✓ test/pipeline.test.ts > Segmenter > cuts on video keyframes and computes durations 1ms
+ ✓ test/backlog.test.ts > planLiveResync > does nothing when the queue starts at the live edge 1ms
+ ✓ test/backlog.test.ts > planLiveResync > does nothing for an empty queue 0ms
+ ✓ test/backlog.test.ts > planLiveResync > keeps a keyframe just before now 0ms
+ ✓ test/backlog.test.ts > planLiveResync > drops whole GOPs up to the next usable keyframe 0ms
+ ✓ test/backlog.test.ts > planLiveResync > chooses the oldest keyframe at or after now 0ms
+ ✓ test/backlog.test.ts > planLiveResync > waits for a keyframe when none is buffered 0ms
+ ✓ test/backlog.test.ts > planLiveResync > honours a custom tolerance 0ms
  ✓ test/subtitles.test.ts > WebVTT parser > parses cues, ids/notes and strips markup 2ms
  ✓ test/subtitles.test.ts > WebVTT parser > applies the X-TIMESTAMP-MAP offset 0ms
  ✓ test/subtitles.test.ts > WebVTT parser > ignores malformed cue blocks 0ms
+ ✓ test/config.test.ts > resolveOptions > keeps first-frame preview disabled by default 1ms
+ ✓ test/config.test.ts > resolveOptions > enables first-frame preview when requested 0ms
+ ✓ test/amf0.test.ts > AMF0 > round-trips primitives and objects 2ms
+ ✓ test/amf0.test.ts > AMF0 > encodes multiple command values 0ms
+ ✓ test/amf0.test.ts > AMF0 > encodes long strings with the 0x0c marker 0ms
+ ✓ test/flv.test.ts > FLV demuxer > parses AVC + AAC configuration and keyframes 2ms
+ ✓ test/flv.test.ts > FLV demuxer > detects G.711 A-law audio from IP cameras 0ms
+ ✓ test/flv.test.ts > FLV demuxer > handles Enhanced-RTMP HEVC fourCC tags 0ms
+ ✓ test/g711.test.ts > G.711 > decodes A-law positive/negative zero 1ms
+ ✓ test/g711.test.ts > G.711 > decodes A-law near full scale 0ms
+ ✓ test/g711.test.ts > G.711 > decodes mu-law silence and full scale 0ms
+ ✓ test/g711.test.ts > G.711 > returns normalized floats 0ms
 
- Test Files  14 passed (14)
-      Tests  73 passed (73)
-   Start at  10:35:45
-   Duration  144ms (import 40%, tests 29%, transform 21%, worker 10%, environment 1%)
+ Test Files  15 passed (15)
+      Tests  75 passed (75)
+   Start at  12:01:20
+   Duration  143ms (import 42%, tests 30%, transform 17%, worker 11%, environment 1%)
 
 exit:0

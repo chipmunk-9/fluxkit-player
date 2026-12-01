@@ -270,6 +270,11 @@ export interface FluxKitOptions {
   live?: boolean;
   /** Autoplay after the first frames arrive. */
   autoplay?: boolean;
+  /**
+   * Decode and display the first frame, then remain paused. Useful for
+   * preview/thumbnail players. Implies no autoplay for the initial load.
+   */
+  previewFirstFrame?: boolean;
   /** Start muted (required for most autoplay policies). */
   muted?: boolean;
   loop?: boolean;
@@ -347,4 +352,6 @@ export interface LoadOptions {
   startTime?: number;
   /** Do not autoplay this load. */
   autoplay?: boolean;
+  /** Show the first frame without starting playback for this load. */
+  previewFirstFrame?: boolean;
 }

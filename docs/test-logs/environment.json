@@ -1,6 +1,6 @@
 {
   "date": "2026-11-27",
-  "commit": "v0.1.4",
+  "commit": "v0.1.5",
   "os": "Ubuntu 24.04.5 LTS, Linux 7.0.0-34-generic x86_64, 32 cores",
   "node": "v24.22.1",
   "npm": "11.19.1",
@@ -46,7 +46,7 @@
     "webgl": true
   },
   "e2eScenarios": 28,
-  "unitTests": 73,
+  "unitTests": 75,
   "coverage": {
     "statements": 52.79,
     "branches": 39.31,
@@ -58,5 +58,5 @@
     "HeadlessChrome 154.0.8037.57",
     "Firefox 158.0 (geckodriver/WebDriver)"
   ],
-  "version": "0.1.4"
+  "version": "0.1.5"
 }

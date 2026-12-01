@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] — 2026-12-01
+
+### Added
+
+- `previewFirstFrame` option and per-load `load(url, { previewFirstFrame: true })`:
+  decode and display the first frame, then stay paused without emitting a
+  `play` event or starting audio. Works for MSE, native, WebCodecs and
+  software renderers.
+
+### Fixed
+
+- `load(url, { autoplay: false })` is now honored; the per-load option was
+  previously ignored in favor of the constructor setting.
+
 ## [0.1.4] — 2026-11-30
 
 ### Fixed

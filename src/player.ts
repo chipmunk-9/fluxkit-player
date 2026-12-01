@@ -188,6 +188,10 @@ export class FluxKit {
   private preferredAudioId?: string;
   private preferredBandwidth: number | null = null;
   private activeSubtitleId: string | null = null;
+  private previewPending = false;
+  private previewDeferred: Deferred<void> | null = null;
+  private primingPreview = false;
+  private autoplayForLoad = true;
   private seekShield: HTMLDivElement | null = null;
   private seekShieldUrl: string | null = null;
   private seekShieldTimer = 0;
@@ -381,6 +385,9 @@ export class FluxKit {
     this.stopInternal();
     this.stopped = false;
     this.lastUrl = url;
+    this.autoplayForLoad = options.autoplay ?? this.options.autoplay;
+    this.previewPending = options.previewFirstFrame ?? this.options.previewFirstFrame;
+    this.previewDeferred = this.previewPending ? deferred<void>() : null;
     this.video.playbackRate = this.playbackRateValue;
     this.setLoading(true, url);
     this.url = url;
@@ -431,13 +438,16 @@ export class FluxKit {
     } catch (err) {
       if (loadId === this.loadId) throw err;
     }
+
+    if (this.previewPending && loadId === this.loadId) {
+      await this.showFirstFramePreview();
+    }
   }
 
   async play(): Promise<void> {
     if (this.destroyed) return;
     if (this.stopped) {
-      if (this.lastUrl) await this.load(this.lastUrl);
-      return;
+      if (this.lastUrl) await this.load(this.lastUrl, { autoplay: false, previewFirstFrame: false });
     }
     if (this.nativeMode || this.renderer?.mode === 'mse') {
       this.renderer?.setPaused?.(false);
@@ -470,7 +480,7 @@ export class FluxKit {
     if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') {
       this.wcPaused = true;
       this.renderer.setPaused?.(true);
-      this.emitter.emit('pause', undefined);
+      if (!this.primingPreview) this.emitter.emit('pause', undefined);
     }
   }
 
@@ -973,7 +983,7 @@ export class FluxKit {
               fit: this.options.webcodecs.fit,
               volume: this.options.volume,
               onError: (err) => this.emitter.emit('error', err),
-              onFirstFrame: (width, height) => this.emitter.emit('loaded', { width, height }),
+              onFirstFrame: (width, height) => this.onFirstFrame(width, height),
             },
             this.canvas,
           );
@@ -1002,7 +1012,7 @@ export class FluxKit {
               worker: this.options.softDecode.worker,
               modules: this.options.softDecode.modules,
               onError: (err) => this.emitter.emit('error', err),
-              onFirstFrame: (width, height) => this.emitter.emit('loaded', { width, height }),
+              onFirstFrame: (width, height) => this.onFirstFrame(width, height),
             },
             this.canvas,
           );
@@ -1059,7 +1069,7 @@ export class FluxKit {
     this.readyDeferred?.resolve();
     this.startStats();
 
-    if (this.options.autoplay) this.safeAutoplay();
+    if (this.autoplayForLoad && !this.previewPending) this.safeAutoplay();
   }
 
   private onSample(sample: Sample): void {
@@ -1366,7 +1376,7 @@ export class FluxKit {
     });
     this.readyDeferred?.resolve();
     this.startStats();
-    if (this.options.autoplay) this.safeAutoplay();
+    if (this.autoplayForLoad && !this.previewPending) this.safeAutoplay();
   }
 
   private safeAutoplay(): void {
@@ -1525,8 +1535,12 @@ export class FluxKit {
   }
 
   private bindVideoEvents(): void {
-    this.video.addEventListener('play', () => this.emitter.emit('play', undefined));
-    this.video.addEventListener('pause', () => this.emitter.emit('pause', undefined));
+    this.video.addEventListener('play', () => {
+      if (!this.primingPreview) this.emitter.emit('play', undefined);
+    });
+    this.video.addEventListener('pause', () => {
+      if (!this.primingPreview) this.emitter.emit('pause', undefined);
+    });
     this.video.addEventListener('ended', () => {
       if (this.options.loop && !this.live) {
         this.video.currentTime = 0;
@@ -1644,8 +1658,90 @@ export class FluxKit {
     }
   }
 
+  private onFirstFrame(width: number, height: number): void {
+    this.emitter.emit('loaded', { width, height });
+    if (!this.previewPending) return;
+    this.previewPending = false;
+    this.primingPreview = true;
+    try {
+      this.pause();
+    } finally {
+      this.primingPreview = false;
+    }
+    this.previewDeferred?.resolve();
+    this.previewDeferred = null;
+  }
+
+  /**
+   * MSE/native need a short muted play to force the compositor to present the
+   * first frame; pause as soon as the first frame callback arrives.
+   */
+  private async showFirstFramePreview(): Promise<void> {
+    const loadId = this.loadId;
+    if (this.renderer?.mode === 'webcodecs' || this.renderer?.mode === 'software') {
+      try {
+        if (this.previewDeferred) {
+          await withTimeout(this.previewDeferred.promise, 5000, 'first frame preview');
+        }
+      } catch {
+        this.previewPending = false;
+      }
+      return;
+    }
+    if (!this.nativeMode && this.renderer?.mode !== 'mse') {
+      this.previewPending = false;
+      return;
+    }
+
+    const video = this.video;
+    const wasMuted = video.muted;
+    this.primingPreview = true;
+    try {
+      video.muted = true;
+      await video.play();
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve();
+        };
+        const timer = window.setTimeout(finish, 1000);
+        const callback = (
+          video as HTMLVideoElement & {
+            requestVideoFrameCallback?: (cb: () => void) => number;
+          }
+        ).requestVideoFrameCallback;
+        if (callback) callback.call(video, finish);
+        else window.setTimeout(finish, 80);
+      });
+      // Let the compositor present the frame before pausing; pausing in the
+      // requestVideoFrameCallback can leave the video element black.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
+      video.pause();
+    } catch {
+      try {
+        video.pause();
+      } catch {
+        // ignore
+      }
+    } finally {
+      video.muted = wasMuted;
+      this.primingPreview = false;
+      if (loadId === this.loadId) {
+        this.previewPending = false;
+        this.previewDeferred?.resolve();
+        this.previewDeferred = null;
+      }
+    }
+  }
+
   private stopInternal(): void {
     this.hideSeekShield();
+    this.previewPending = false;
+    this.previewDeferred?.resolve();
+    this.previewDeferred = null;
     this.stopPipeline();
     this.segmenter.flush();
   }

@@ -1,5 +1,5 @@
 
-> fluxkit-player@0.1.4 test:coverage
+> fluxkit-player@0.1.5 test:coverage
 > vitest run --coverage
 
 
@@ -7,10 +7,10 @@
       Coverage enabled with v8
 
 
- Test Files  14 passed (14)
-      Tests  73 passed (73)
-   Start at  10:35:47
-   Duration  244ms (worker 41%, import 28%, tests 18%, transform 13%)
+ Test Files  15 passed (15)
+      Tests  75 passed (75)
+   Start at  12:01:22
+   Duration  238ms (worker 45%, import 27%, tests 17%, transform 11%)
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------

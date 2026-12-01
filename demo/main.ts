@@ -17,6 +17,7 @@ const logEl = $('#log');
 const player = new FluxKit(stage, {
   decoder: 'auto',
   autoplay: true,
+  previewFirstFrame: new URLSearchParams(location.search).get('preview') === '1',
   muted: true,
   logLevel: 'info',
   controls: true,

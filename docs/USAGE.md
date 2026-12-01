@@ -324,12 +324,37 @@ await player.seekToLive();                      // 直播回到最新
 player.setPlaybackRate(1.5);                    // MSE / native
 ```
 
+### 首帧预览（不播放）
+
+只需要显示第一帧、点播放后才真正开始播放时：
+
+```ts
+const player = new FluxKit('#stage', {
+  previewFirstFrame: true,
+  muted: true,
+});
+
+await player.load(url);
+console.log(player.paused); // true
+// 用户点击后：
+await player.play();
+```
+
+也可以只对某一次加载生效：
+
+```ts
+await player.load(url, { previewFirstFrame: true });
+```
+
+预览模式会静音并短暂解码首帧，然后立即暂停；不会自动播放，也不会发出 `play` 事件。
+
 ### 自定义控制
 
 下面的事件/方法与内置控制条使用的是同一套 API。
 
 ```ts
 await player.load(url, { startTime: 0 }); // startTime: 毫秒
+await player.load(url, { previewFirstFrame: true }); // 只显示首帧
 await player.play();
 player.pause();
 await player.seek(30_000);                // 毫秒
