@@ -343,7 +343,7 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 ## 9. 复现方式
 
 ```bash
-cd /home/weichengmeng/project/kit
+cd /home/weichengmeng/project/fluxkit
 
 npm ci
 npm run typecheck          # 静态类型

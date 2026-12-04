@@ -3,7 +3,7 @@
 > vitest run --coverage
 
 
- RUN  v5.1.2 /home/weichengmeng/project/kit
+ RUN  v5.1.2 /home/weichengmeng/project/fluxkit
       Coverage enabled with v8
 
 
