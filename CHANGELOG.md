@@ -6,10 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.7] — 2026-12-10
+
 ### Added
 
 - Demo: local CORS/Range proxy (`npm run proxy`) for HTTP cameras, including
   HLS playlist rewriting, plus a visible version badge and a proxy toggle.
+
+### Fixed
+
+- `FluxKit.version` is now injected from `package.json` at build time instead
+  of being hardcoded to `0.1.0`.
 
 ## [0.1.6] — 2026-12-10
 

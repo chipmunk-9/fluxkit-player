@@ -39,7 +39,9 @@ import { ControlBar } from './ui/controls';
 import { SubtitleRenderer } from './render/subtitles';
 import { mimeTypeCandidatesFor } from './remux/fmp4';
 
-export const VERSION = '0.1.0';
+declare const __FLUXKIT_VERSION__: string;
+
+export const VERSION = typeof __FLUXKIT_VERSION__ === 'undefined' ? '0.0.0-dev' : __FLUXKIT_VERSION__;
 
 function sameBytes(a?: Uint8Array, b?: Uint8Array): boolean {
   if (a === b) return true;

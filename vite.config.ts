@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
 
 export default defineConfig(({ command }) => ({
   root: command === 'build' ? rootDir : `${rootDir}demo`,
+  define: { __FLUXKIT_VERSION__: JSON.stringify(pkg.version) },
   publicDir: command === 'build' ? false : `${rootDir}demo/public`,
   build: {
     outDir: `${rootDir}dist`,
