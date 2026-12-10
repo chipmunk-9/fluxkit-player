@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] — 2026-12-10
+
+### Changed
+
+- Prefer native HEVC playback for MP4 when the browser reports support,
+  instead of falling straight back to the WASM decoder.
+- Try canonical HEVC codec strings (`hvc1.*.B0`, `hev1.*.B0`) for MSE and
+  WebCodecs support checks, so platform/hardware decoders are not rejected
+  because of an exact hvcC constraint suffix.
+
 ## [0.1.5] — 2026-12-01
 
 ### Added

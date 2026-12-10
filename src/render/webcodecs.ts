@@ -10,7 +10,7 @@
 import type { AudioTrack, Renderer, RendererStats, Sample, Track, VideoTrack } from '../types';
 import { FluxKitError } from '../types';
 import { avcCodecString } from '../codec/h264';
-import { hevcCodecString } from '../codec/h265';
+import { hevcCodecCandidates } from '../codec/h265';
 import { AudioOutput } from './audio';
 
 const g = globalThis as any;
@@ -111,22 +111,26 @@ export class WebCodecsRenderer implements Renderer {
     const Ctor = g.VideoDecoder;
     if (!Ctor) throw new FluxKitError('WEBCODECS_UNAVAILABLE', 'WebCodecs VideoDecoder is not available');
 
-    const codec =
-      track.codec === 'hevc' ? hevcCodecString(track.codecPrivate) : avcCodecString(track.codecPrivate);
-    const base: Record<string, unknown> = {
-      codec,
-      description: track.codecPrivate,
-      optimizeForLatency: true,
-    };
+    const codecs =
+      track.codec === 'hevc' ? hevcCodecCandidates(track.codecPrivate) : [avcCodecString(track.codecPrivate)];
 
     // Chrome reports 'prefer-hardware' as unsupported when the machine has no
     // hardware decoder, even though a software decoder exists. Try the
-    // preference first, then fall back to letting the UA decide.
+    // preference first, then fall back to letting the UA decide. Also try
+    // canonical HEVC codec strings: some platforms reject the exact hvcC
+    // constraint suffix while supporting the same profile/level.
     const candidates: Record<string, unknown>[] = [];
-    if (this.options.hardwareAcceleration !== 'no-preference') {
-      candidates.push({ ...base, hardwareAcceleration: this.options.hardwareAcceleration });
+    for (const codec of codecs) {
+      const base: Record<string, unknown> = {
+        codec,
+        description: track.codecPrivate,
+        optimizeForLatency: true,
+      };
+      if (this.options.hardwareAcceleration !== 'no-preference') {
+        candidates.push({ ...base, hardwareAcceleration: this.options.hardwareAcceleration });
+      }
+      candidates.push(base);
     }
-    candidates.push(base);
 
     try {
       let chosen: Record<string, unknown> | null = null;
@@ -144,7 +148,7 @@ export class WebCodecsRenderer implements Renderer {
         }
       }
       if (!chosen) {
-        throw new FluxKitError('WEBCODECS_UNSUPPORTED', `WebCodecs cannot decode ${codec}`, lastSupport);
+        throw new FluxKitError('WEBCODECS_UNSUPPORTED', `WebCodecs cannot decode ${codecs[0]}`, lastSupport);
       }
       this.hardware = chosen.hardwareAcceleration === 'prefer-hardware' ? 'preferred' : 'software';
 
@@ -158,7 +162,11 @@ export class WebCodecsRenderer implements Renderer {
       this.videoDecoder.configure(chosen);
     } catch (err) {
       if (err instanceof FluxKitError) throw err;
-      throw new FluxKitError('WEBCODECS_CONFIG_FAILED', `failed to configure VideoDecoder for ${codec}`, err);
+      throw new FluxKitError(
+        'WEBCODECS_CONFIG_FAILED',
+        `failed to configure VideoDecoder for ${codecs[0]}`,
+        err,
+      );
     }
   }
 

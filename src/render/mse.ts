@@ -4,7 +4,7 @@
  */
 import type { Renderer, RendererStats, Sample, Track } from '../types';
 import { FluxKitError } from '../types';
-import { Fmp4Muxer, mimeTypeFor } from '../remux/fmp4';
+import { Fmp4Muxer, mimeTypeCandidatesFor, mimeTypeFor } from '../remux/fmp4';
 import { AudioOutput } from './audio';
 
 interface QueueItem {
@@ -96,7 +96,7 @@ export class MseRenderer implements Renderer {
 
     const supported = (track: Track): boolean => {
       try {
-        return MediaSource.isTypeSupported(mimeTypeFor(track));
+        return mimeTypeCandidatesFor(track).some((mime) => MediaSource.isTypeSupported(mime));
       } catch {
         return false;
       }
@@ -151,7 +151,7 @@ export class MseRenderer implements Renderer {
       this.addTrack(track);
       return;
     }
-    const mime = mimeTypeFor(track);
+    const mime = this.pickMime(track);
     const currentMime = this.mimeTypes.get(track.id);
     if (currentMime !== mime && typeof sb.changeType === 'function') {
       try {
@@ -212,9 +212,20 @@ export class MseRenderer implements Renderer {
     });
   }
 
+  private pickMime(track: Track): string {
+    for (const mime of mimeTypeCandidatesFor(track)) {
+      try {
+        if (MediaSource.isTypeSupported(mime)) return mime;
+      } catch {
+        // try the next candidate
+      }
+    }
+    return mimeTypeFor(track);
+  }
+
   private addTrack(track: Track): void {
     const ms = this.mediaSource!;
-    const mime = mimeTypeFor(track);
+    const mime = this.pickMime(track);
     if (!MediaSource.isTypeSupported(mime)) {
       throw new FluxKitError(
         'MSE_UNSUPPORTED_CODEC',

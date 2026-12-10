@@ -465,6 +465,9 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 - 默认 `muted: true` 是为了自动播放；demo 右下角有「取消静音」按钮，取消后
   G.711 / AAC 的 Web Audio 输出才会出声。
 - **软解性能**受设备 CPU 限制；H.264 Main/High 的 OpenH264 WASM 约 367 KB。
+  H.265 软解是单线程 WASM，1080p 通常只能接近 30fps，4K 不建议；海康 4200
+  等桌面客户端使用系统/GPU 硬解，性能不能直接对比。优先使用支持 HEVC 的
+  浏览器/系统解码器，或改用摄像机的 H.264 子码流。
 - **HLS ABR** 只在 MSE 路径生效；WebCodecs / 软解 / 原生路径保留当前 variant。
 - **HLS 音轨切换** 会从当前时间重启 HLS source（短暂重新缓冲），视频/字幕不重新下载；
 - **seek** 的画布路径只支持 HLS VOD；MP4/FLV 点播超出缓冲范围仍会报 `SEEK_UNSUPPORTED`；

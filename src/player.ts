@@ -37,7 +37,7 @@ import { WebCodecsRenderer, isWebCodecsSupported } from './render/webcodecs';
 import { SoftwareRenderer } from './render/software';
 import { ControlBar } from './ui/controls';
 import { SubtitleRenderer } from './render/subtitles';
-import { mimeTypeFor } from './remux/fmp4';
+import { mimeTypeCandidatesFor } from './remux/fmp4';
 
 export const VERSION = '0.1.0';
 
@@ -191,6 +191,7 @@ export class FluxKit {
   private previewPending = false;
   private previewDeferred: Deferred<void> | null = null;
   private primingPreview = false;
+  private probingNative = false;
   private autoplayForLoad = true;
   private seekShield: HTMLDivElement | null = null;
   private seekShieldUrl: string | null = null;
@@ -943,7 +944,7 @@ export class FluxKit {
     const mode = this.options.decoder;
     const mseSupports = (track: Track): boolean => {
       try {
-        return MediaSource.isTypeSupported(mimeTypeFor(track));
+        return mimeTypeCandidatesFor(track).some((mime) => MediaSource.isTypeSupported(mime));
       } catch {
         return false;
       }
@@ -995,6 +996,31 @@ export class FluxKit {
           this.lastRendererError = err instanceof Error ? err : new Error(String(err));
           this.logger.warn(`WebCodecs unavailable: ${this.lastRendererError.message}`);
         }
+      }
+    }
+
+    // Native HEVC (Safari, Edge/Chrome with the OS HEVC codec) is dramatically
+    // faster than the WASM fallback. Try it before software decoding when the
+    // browser says it can play the codec.
+    if (
+      !renderer &&
+      mode === 'auto' &&
+      this.protocol === 'mp4' &&
+      this.options.allowNativeFallback &&
+      videoTrack?.codec === 'hevc' &&
+      mimeTypeCandidatesFor(videoTrack).some((mime) => this.video.canPlayType(mime) !== '')
+    ) {
+      this.logger.info('native HEVC available; using native playback');
+      this.probingNative = true;
+      try {
+        await this.startNative(loadId);
+        return;
+      } catch (err) {
+        this.logger.warn(`native HEVC failed: ${String(err)}`);
+        this.lastRendererError = err instanceof Error ? err : new Error(String(err));
+        this.stopPipeline();
+      } finally {
+        this.probingNative = false;
       }
     }
 
@@ -1550,7 +1576,7 @@ export class FluxKit {
       this.emitter.emit('ended', undefined);
     });
     this.video.addEventListener('error', () => {
-      if (this.nativeMode) {
+      if (this.nativeMode && !this.probingNative) {
         this.emitter.emit(
           'error',
           new FluxKitError('MEDIA_ERROR', 'the media element reported an error', this.video.error),

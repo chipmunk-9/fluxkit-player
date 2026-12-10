@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildHvcC, hevcCodecString, parseHevcSps } from '../src/codec/h265';
+import { buildHvcC, hevcCodecCandidates, hevcCodecString, parseHevcSps } from '../src/codec/h265';
 import { parseHvcC } from '../src/codec/config';
+import { mimeTypeCandidatesFor } from '../src/remux/fmp4';
+import type { VideoTrack } from '../src/types';
 
 const VPS = 'QAEMAf//AWAAAAMAkAAAAwAAAwBdlZgJ';
 const SPS = 'QgEBAWAAAAMAkAAAAwAAAwBdoAKAgC0WWVmkkyvAQEAAAAMAQAAAB4I=';
@@ -38,5 +40,20 @@ describe('HEVC', () => {
   it('produces a valid RFC 6381 codec string', () => {
     const hvcC = buildHvcC(parseHevcSps(b64(SPS)), b64(VPS), b64(SPS), b64(PPS));
     expect(hevcCodecString(hvcC)).toBe('hvc1.1.6.L93.90');
+    const candidates = hevcCodecCandidates(hvcC);
+    expect(candidates).toContain('hvc1.1.6.L93.B0');
+    expect(candidates).toContain('hvc1.1.6.L93');
+    expect(candidates).toContain('hev1.1.6.L93.B0');
+
+    const track: VideoTrack = {
+      kind: 'video',
+      id: 1,
+      codec: 'hevc',
+      timescale: 90_000,
+      width: 1280,
+      height: 720,
+      codecPrivate: hvcC,
+    };
+    expect(mimeTypeCandidatesFor(track)).toContain('video/mp4; codecs="hvc1.1.6.L93.B0"');
   });
 });

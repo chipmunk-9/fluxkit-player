@@ -176,6 +176,26 @@ export function hevcCodecString(hvcC: Uint8Array): string {
   return out;
 }
 
+/**
+ * Codec-string candidates for WebCodecs / MSE support checks. Some platforms
+ * reject the exact constraint-byte suffix that we derive from hvcC while
+ * accepting the same profile/level in its canonical `B0` form.
+ */
+export function hevcCodecCandidates(hvcC: Uint8Array): string[] {
+  const exact = hevcCodecString(hvcC);
+  const parts = exact.split('.');
+  const out = new Set<string>([exact]);
+  if (parts.length >= 4) {
+    const core = parts.slice(0, 4).join('.');
+    const body = parts.slice(1, 4).join('.');
+    out.add(`${core}.B0`);
+    out.add(core);
+    out.add(`hev1.${body}.B0`);
+    out.add(`hev1.${body}`);
+  }
+  return [...out];
+}
+
 export function isHevcKeyframe(data: Uint8Array, lengthSize = 4): boolean {
   let off = 0;
   while (off + lengthSize <= data.length) {

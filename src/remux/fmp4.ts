@@ -12,7 +12,7 @@
 import type { AudioTrack, Sample, Track, VideoTrack } from '../types';
 import { ByteWriter, box, concatBytes, fixed1616, fullBox } from '../utils/bytes';
 import { avcCodecString, avcProfileLevel } from '../codec/h264';
-import { hevcCodecString } from '../codec/h265';
+import { hevcCodecCandidates, hevcCodecString } from '../codec/h265';
 import { aacCodecString } from '../codec/aac';
 
 const MATRIX = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000];
@@ -241,6 +241,14 @@ export function audioMimeType(track: AudioTrack): string {
 
 export function mimeTypeFor(track: Track): string {
   return track.kind === 'video' ? videoMimeType(track) : audioMimeType(track);
+}
+
+/** Support-check candidates, most specific first (HEVC constraint variants). */
+export function mimeTypeCandidatesFor(track: Track): string[] {
+  if (track.kind === 'video' && track.codec === 'hevc') {
+    return hevcCodecCandidates(track.codecPrivate).map((codec) => `video/mp4; codecs="${codec}"`);
+  }
+  return [mimeTypeFor(track)];
 }
 
 export function codecLabel(track: Track): string {
