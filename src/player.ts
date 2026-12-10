@@ -831,7 +831,10 @@ export class FluxKit {
     this.setLoading(false);
     this.loadId++;
     this.stopInternal();
-    this.readyDeferred?.reject(new FluxKitError('STOPPED', 'playback stopped'));
+    // Resolve rather than reject: a load()/restartAt() wait may already have
+    // returned (or be between awaits), and rejecting here would surface as an
+    // unhandled "playback stopped" promise from the stop button.
+    this.readyDeferred?.resolve();
     this.readyDeferred = null;
   }
 
@@ -843,7 +846,7 @@ export class FluxKit {
     this.subtitleRenderer?.destroy();
     this.subtitleRenderer = null;
     this.stopInternal();
-    this.readyDeferred?.reject(new FluxKitError('DESTROYED', 'this player has been destroyed'));
+    this.readyDeferred?.resolve();
     this.readyDeferred = null;
     this.controlsUI?.destroy();
     this.controlsUI = null;

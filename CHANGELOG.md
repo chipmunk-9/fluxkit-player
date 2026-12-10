@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.11] — 2026-12-10
+
+### Fixed
+
+- `stop()` / `destroy()` no longer reject a pending ready promise with
+  `playback stopped`, which could surface as an uncaught promise when the user
+  pressed the stop button during a load.
+
 ## [0.1.10] — 2026-12-10
 
 ### Changed

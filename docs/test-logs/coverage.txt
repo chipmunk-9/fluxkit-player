@@ -1,5 +1,5 @@
 
-> fluxkit-player@0.1.10 test:coverage
+> fluxkit-player@0.1.11 test:coverage
 > vitest run --coverage
 
 
@@ -9,8 +9,8 @@
 
  Test Files  17 passed (17)
       Tests  79 passed (79)
-   Start at  17:02:15
-   Duration  302ms (worker 48%, import 23%, tests 15%, transform 14%)
+   Start at  17:18:35
+   Duration  300ms (worker 47%, import 24%, tests 18%, transform 11%)
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------

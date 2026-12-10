@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-30
-- **被测代码**：`v0.1.10`（HLS 故障恢复、软解错误恢复、Worker WebGL YUV）
+- **被测代码**：`v0.1.11`（stop 未处理拒绝修复、HLS 故障恢复、Worker WebGL YUV）
 - **结论**：**通过**。静态检查、构建、79 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -13,7 +13,7 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 225.78 kB（gzip 59.02 kB）/ UMD 183.20 kB（gzip 53.33 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 225.70 kB（gzip 59.01 kB）/ UMD 183.12 kB（gzip 53.31 kB）+ `.d.ts` |
 | 单元测试 | ✅ **79 / 79** | 17 个文件；逻辑模块行覆盖率 52.9% |
 | 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 71 s；Firefox 158 59 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
