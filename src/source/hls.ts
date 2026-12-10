@@ -317,101 +317,139 @@ export class HlsSource implements MediaSourceLike {
   }
 
   private async runLoop(track: HlsTrack): Promise<void> {
-    try {
-      while (!this.stopped) {
-        if (!track.isAudio && this.switchTarget && track.partIndex === 0) {
-          const target = this.switchTarget;
-          this.switchTarget = null;
-          await this.switchVariant(track, target);
-        }
-
-        if (track.index >= track.playlist.segments.length) {
-          if (track.playlist.endList) break;
-          await sleep(Math.max(300, track.playlist.targetDuration * 500));
-          const last = track.playlist.segments[track.playlist.segments.length - 1];
-          const msn = last ? last.sequence + 1 : track.playlist.mediaSequence;
-          await this.reload(track, { msn, part: 0 });
-          continue;
-        }
-
-        const segment = track.playlist.segments[track.index];
-        this.assertKeySupported(segment.key);
-
-        // LL-HLS: play parts of an in-progress segment as soon as they appear.
-        // A completed segment is fetched whole unless we already started its
-        // parts (then fetching it again would duplicate media).
-        const useParts = !segment.complete || track.partIndex > 0;
-        if (useParts) {
-          if (track.partIndex < segment.parts.length) {
-            if (track.partIndex === 0) {
-              if (segment.discontinuity) {
-                track.demuxer.flush();
-                this.ctx.onDiscontinuity?.();
-              }
-              await this.refreshMap(track, segment);
-            }
-            const part = segment.parts[track.partIndex++];
-            if (!part.gap) {
-              const fetchStarted = performance.now();
-              let data = await this.fetchPart(part);
-              this.recordDownload(data.byteLength, performance.now() - fetchStarted);
-              if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
-              if (this.stopped) return;
-              this.ctx.onBytes?.(data.byteLength);
-              track.demuxer.push(data);
-            }
-            this.maybeAdapt(track);
-            if (track.playlist.endList) await this.waitForDemand();
-            else await this.paceLive();
-            continue;
-          }
-
-          if (segment.complete) {
-            track.index++;
-            track.partIndex = 0;
-            this.prunePlaylist(track);
-            this.maybeAdapt(track);
-            continue;
-          }
-
-          if (!track.playlist.canBlockReload) {
-            await sleep(Math.max(200, track.playlist.partTarget * 250));
-          }
-          await this.reload(track, { msn: segment.sequence, part: track.partIndex });
-          continue;
-        }
-
-        track.index++;
-        track.partIndex = 0;
-        this.prunePlaylist(track);
-        if (segment.discontinuity) {
-          // Finish the previous GOP, then tell the timeline that the next
-          // sample starts a new timestamp epoch.
-          track.demuxer.flush();
-          this.ctx.onDiscontinuity?.();
-        }
-        await this.refreshMap(track, segment);
-
-        const fetchStarted = performance.now();
-        let data = await this.fetchSegment(segment);
-        this.recordDownload(data.byteLength, performance.now() - fetchStarted);
-        if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
+    let failures = 0;
+    while (!this.stopped) {
+      try {
+        await this.runLoopOnce(track);
+        return;
+      } catch (err) {
         if (this.stopped) return;
-        this.ctx.onBytes?.(data.byteLength);
-        track.demuxer.push(data);
-        this.maybeAdapt(track);
+        if (!isRecoverableHlsError(err)) {
+          this.ctx.onError(err instanceof Error ? err : new Error(String(err)));
+          return;
+        }
+        failures++;
+        const message = err instanceof Error ? err.message : String(err);
+        this.ctx.onWarning?.(`HLS ${track.label}: ${message}; recovering (${failures})`);
+        if (this.ctx.getRendererMode?.() === 'mse' && failures <= 2) {
+          // An MSE gap stalls the <video> element. Retry the same segment a
+          // couple of times; after that skip it and let the player jump the
+          // gap rather than surfacing an error.
+          if (track.partIndex > 0) track.partIndex = Math.max(0, track.partIndex - 1);
+          else track.index = Math.max(0, track.index - 1);
+          await sleep(Math.min(1000 * failures, 8000));
+          continue;
+        }
+        // Canvas/software: skip the failed segment, reset to the next
+        // keyframe and keep the last rendered frame visible.
+        this.recoverTrack(track);
+        await sleep(Math.min(250 * failures, 2000));
+      }
+    }
+  }
 
-        if (!track.playlist.endList) await this.paceLive();
-        else await this.waitForDemand();
+  private async runLoopOnce(track: HlsTrack): Promise<void> {
+    while (!this.stopped) {
+      if (!track.isAudio && this.switchTarget && track.partIndex === 0) {
+        const target = this.switchTarget;
+        this.switchTarget = null;
+        await this.switchVariant(track, target);
       }
 
+      if (track.index >= track.playlist.segments.length) {
+        if (track.playlist.endList) break;
+        await sleep(Math.max(300, track.playlist.targetDuration * 500));
+        const last = track.playlist.segments[track.playlist.segments.length - 1];
+        const msn = last ? last.sequence + 1 : track.playlist.mediaSequence;
+        await this.reload(track, { msn, part: 0 });
+        continue;
+      }
+
+      const segment = track.playlist.segments[track.index];
+      this.assertKeySupported(segment.key);
+
+      // LL-HLS: play parts of an in-progress segment as soon as they appear.
+      // A completed segment is fetched whole unless we already started its
+      // parts (then fetching it again would duplicate media).
+      const useParts = !segment.complete || track.partIndex > 0;
+      if (useParts) {
+        if (track.partIndex < segment.parts.length) {
+          if (track.partIndex === 0) {
+            if (segment.discontinuity) {
+              track.demuxer.flush();
+              this.ctx.onDiscontinuity?.();
+            }
+            await this.refreshMap(track, segment);
+          }
+          const part = segment.parts[track.partIndex++];
+          if (!part.gap) {
+            const fetchStarted = performance.now();
+            let data = await this.fetchPart(part);
+            this.recordDownload(data.byteLength, performance.now() - fetchStarted);
+            if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
+            if (this.stopped) return;
+            this.ctx.onBytes?.(data.byteLength);
+            track.demuxer.push(data);
+          }
+          this.maybeAdapt(track);
+          if (track.playlist.endList) await this.waitForDemand();
+          else await this.paceLive();
+          continue;
+        }
+
+        if (segment.complete) {
+          track.index++;
+          track.partIndex = 0;
+          this.prunePlaylist(track);
+          this.maybeAdapt(track);
+          continue;
+        }
+
+        if (!track.playlist.canBlockReload) {
+          await sleep(Math.max(200, track.playlist.partTarget * 250));
+        }
+        await this.reload(track, { msn: segment.sequence, part: track.partIndex });
+        continue;
+      }
+
+      track.index++;
+      track.partIndex = 0;
+      this.prunePlaylist(track);
+      if (segment.discontinuity) {
+        // Finish the previous GOP, then tell the timeline that the next
+        // sample starts a new timestamp epoch.
+        track.demuxer.flush();
+        this.ctx.onDiscontinuity?.();
+      }
+      await this.refreshMap(track, segment);
+
+      const fetchStarted = performance.now();
+      let data = await this.fetchSegment(segment);
+      this.recordDownload(data.byteLength, performance.now() - fetchStarted);
+      if (segment.key) data = await this.decrypt(data, segment.key, segment.sequence);
       if (this.stopped) return;
-      track.ended = true;
-      track.demuxer.flush();
-      if (this.tracks.every((t) => t.ended)) this.ctx.onEnd();
-    } catch (err) {
-      if (!this.stopped) this.ctx.onError(err instanceof Error ? err : new Error(String(err)));
+      this.ctx.onBytes?.(data.byteLength);
+      track.demuxer.push(data);
+      this.maybeAdapt(track);
+
+      if (!track.playlist.endList) await this.paceLive();
+      else await this.waitForDemand();
     }
+
+    if (this.stopped) return;
+    track.ended = true;
+    track.demuxer.flush();
+    if (this.tracks.every((t) => t.ended)) this.ctx.onEnd();
+  }
+
+  private recoverTrack(track: HlsTrack): void {
+    track.demuxer.flush();
+    track.demuxer = this.createDemuxer(track.isFmp4, this.createSink(track.isAudio));
+    track.currentMap = undefined;
+    track.currentMapByterange = undefined;
+    track.partIndex = 0;
+    track.pendingDiscontinuity = false;
+    this.ctx.onDiscontinuity?.();
   }
 
   /** Fetch a new `EXT-X-MAP` init segment when it changes (fMP4 HLS). */
@@ -771,6 +809,23 @@ export class HlsSource implements MediaSourceLike {
   stop(): void {
     this.stopped = true;
   }
+}
+
+export function isRecoverableHlsError(err: unknown): boolean {
+  if (err instanceof FluxKitError) {
+    if (
+      err.code === 'HLS_ENCRYPTED' ||
+      err.code === 'HLS_KEY_INVALID' ||
+      err.code === 'HLS_DECRYPT_UNSUPPORTED' ||
+      err.code === 'HLS_UNSUPPORTED_TRACK' ||
+      err.code === 'HLS_NO_VARIANTS' ||
+      err.code === 'HLS_EMPTY'
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return true;
 }
 
 function relabelAudio(track: Track): Track {

@@ -30,6 +30,8 @@ export interface SoftVideoDecoder {
   /** `annexB` is one complete access unit (start codes included). */
   decode(annexB: Uint8Array, ptsUs: number, keyframe: boolean): SoftFrame[] | Promise<SoftFrame[]>;
   flush(): SoftFrame[] | Promise<SoftFrame[]>;
+  /** Drop decoder state; the next keyframe restarts decoding. */
+  reset?(): void;
   close(): void;
 }
 

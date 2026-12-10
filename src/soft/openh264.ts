@@ -100,6 +100,17 @@ export class OpenH264Decoder implements SoftVideoDecoder {
     return this.takeFrame(ptsUs);
   }
 
+  reset(): void {
+    const shim = this.shim;
+    if (!shim) return;
+    try {
+      shim.decoderDestroy(this.handle);
+      this.handle = shim.decoderCreate();
+    } catch {
+      this.handle = 0;
+    }
+  }
+
   flush(): SoftFrame[] {
     const shim = this.shim;
     if (!shim || !this.handle) return [];

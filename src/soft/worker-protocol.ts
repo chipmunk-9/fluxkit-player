@@ -49,7 +49,13 @@ export interface SoftWorkerError {
   message: string;
 }
 
-export type SoftWorkerResponse = SoftWorkerReady | SoftWorkerFrames | SoftWorkerError;
+export interface SoftWorkerWarning {
+  type: 'warning';
+  id?: number;
+  message: string;
+}
+
+export type SoftWorkerResponse = SoftWorkerReady | SoftWorkerFrames | SoftWorkerError | SoftWorkerWarning;
 
 /** The subset of DedicatedWorkerGlobalScope used by installSoftWorker. */
 export interface SoftWorkerScope {

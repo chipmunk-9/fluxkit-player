@@ -1040,6 +1040,7 @@ export class FluxKit {
               worker: this.options.softDecode.worker,
               modules: this.options.softDecode.modules,
               onError: (err) => this.emitter.emit('error', err),
+              onWarning: (message) => this.logger.warn(message),
               onFirstFrame: (width, height) => this.onFirstFrame(width, height),
             },
             this.canvas,
@@ -1342,6 +1343,9 @@ export class FluxKit {
       onError: (err) => {
         if (current()) this.onSourceError(err);
       },
+      onWarning: (message) => {
+        if (current()) this.logger.warn(message);
+      },
       onDiscontinuity: () => {
         if (current()) this.timeline.markDiscontinuity();
       },
@@ -1446,6 +1450,28 @@ export class FluxKit {
     return 0;
   }
 
+  private skipMseGap(): void {
+    if (this.renderer?.mode !== 'mse' || this.live || this.stopped || this.paused) return;
+    const video = this.video;
+    if (video.seeking || video.readyState < 2) return;
+    const t = video.currentTime;
+    const ranges = video.buffered;
+    for (let i = 0; i < ranges.length - 1; i++) {
+      const end = ranges.end(i);
+      const next = ranges.start(i + 1);
+      if (t < end - 0.1 || next <= end + 0.2) continue;
+      // A missing segment leaves an MSE gap. Jump it instead of freezing on
+      // the last decodable frame; keep the old frame on screen meanwhile.
+      void this.showSeekShield();
+      try {
+        video.currentTime = next + 0.02;
+      } catch {
+        // ignore
+      }
+      return;
+    }
+  }
+
   private updateStats(): void {
     if (this.destroyed) return;
     const now = performance.now();
@@ -1469,6 +1495,7 @@ export class FluxKit {
     this.lastBytes = this.bytes;
     this.lastStatsAt = now;
 
+    this.skipMseGap();
     const bufferAhead = this.bufferAhead;
 
     this.lastStats = {
@@ -1568,6 +1595,9 @@ export class FluxKit {
     });
     this.video.addEventListener('pause', () => {
       if (!this.primingPreview) this.emitter.emit('pause', undefined);
+    });
+    this.video.addEventListener('seeked', () => {
+      if (this.seekShield) this.hideSeekShield();
     });
     this.video.addEventListener('ended', () => {
       if (this.options.loop && !this.live) {

@@ -76,6 +76,15 @@ export class H264BsdDecoder implements SoftVideoDecoder {
     return pictures.map((picture) => this.toFrame(picture));
   }
 
+  reset(): void {
+    this.ptsById.clear();
+    try {
+      this.decoder?.reset?.();
+    } catch {
+      // ignore
+    }
+  }
+
   flush(): SoftFrame[] {
     return [];
   }

@@ -280,6 +280,7 @@ class BitmapConverter {
 export function installSoftWorker(scope: SoftWorkerScope): void {
   let decoder: SoftVideoDecoder | null = null;
   let chain: Promise<void> = Promise.resolve();
+  let awaitingKeyframe = false;
   const converter = new BitmapConverter();
 
   const post = (message: SoftWorkerResponse, transfer: Transferable[] = []): void => {
@@ -332,7 +333,23 @@ export function installSoftWorker(scope: SoftWorkerScope): void {
 
     if (!decoder) throw new Error('soft worker is not initialized');
     if (message.type === 'decode') {
-      sendFrames(message.id, await decoder.decode(message.data, message.ptsUs, message.keyframe));
+      if (awaitingKeyframe && !message.keyframe) {
+        post({ type: 'frames', id: message.id, frames: [] });
+        return;
+      }
+      try {
+        const frames = await decoder.decode(message.data, message.ptsUs, message.keyframe);
+        if (message.keyframe) awaitingKeyframe = false;
+        sendFrames(message.id, frames);
+      } catch (err) {
+        awaitingKeyframe = true;
+        decoder.reset?.();
+        post({
+          type: 'warning',
+          id: message.id,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
       return;
     }
     if (message.type === 'flush') {

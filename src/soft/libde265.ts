@@ -72,6 +72,14 @@ export class Libde265Decoder implements SoftVideoDecoder {
     return this.drain();
   }
 
+  reset(): void {
+    try {
+      this.decoder?.reset();
+    } catch {
+      // ignore
+    }
+  }
+
   flush(): SoftFrame[] {
     if (!this.decoder) return [];
     try {

@@ -28,6 +28,7 @@ export interface SoftwareOptions {
   worker?: string | (() => Worker);
   modules?: { avc?: string; openh264?: string; hevc?: string };
   onError?: (err: Error) => void;
+  onWarning?: (message: string) => void;
   onFirstFrame?: (width: number, height: number) => void;
 }
 
@@ -277,6 +278,16 @@ export class SoftwareRenderer implements Renderer {
       this.pumpWorker();
       return;
     }
+    if (message.type === 'warning') {
+      if (this.workerFlushPending && message.id === this.workerFlushId) {
+        this.workerFlushPending = false;
+      } else {
+        this.workerInFlight = Math.max(0, this.workerInFlight - 1);
+      }
+      this.options.onWarning?.(`video decode failed: ${message.message}; waiting for keyframe`);
+      this.dropBeforeUs = this.lastDecodedPtsUs + 1;
+      return;
+    }
     if (message.type === 'error') {
       if (this.workerFlushPending && message.id === this.workerFlushId) {
         this.workerFlushPending = false;
@@ -357,7 +368,15 @@ export class SoftwareRenderer implements Renderer {
     try {
       frames = await this.decoder.decode(next.annexB, next.ptsUs, next.keyframe);
     } catch (err) {
-      this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
+      // A corrupt/skipped access unit must not stop playback or black out the
+      // canvas. Drop the backlog and wait for the next keyframe.
+      const message = err instanceof Error ? err.message : String(err);
+      this.options.onWarning?.(`video decode failed: ${message}; waiting for keyframe`);
+      this.decoder.reset?.();
+      this.awaitingKeyframe = true;
+      this.backlog = [];
+      for (const item of this.present) item.bitmap?.close();
+      this.present = [];
     }
     this.decoding = false;
     if (this.destroyed) return;

@@ -75,6 +75,8 @@ export interface SourceContext {
   onSample(sample: Sample): void;
   onEnd(): void;
   onError(err: Error): void;
+  /** A recoverable issue (segment timeout, decoder reset, skipped data). */
+  onWarning?(message: string): void;
   /** The source discovered that the stream is live or VOD. */
   onLive?(live: boolean): void;
   /** Timestamps jump here (HLS `EXT-X-DISCONTINUITY`); rebase the timeline. */

@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.10] — 2026-12-10
+
+### Changed
+
+- Recoverable HLS segment/network failures no longer stop playback or emit a
+  fatal error. Software/canvas paths skip the failed segment, reset to the next
+  keyframe and keep the last frame visible; MSE retries briefly and then jumps
+  the resulting buffer gap.
+- Software decoder errors reset the decoder, drop the corrupt backlog and wait
+  for the next keyframe instead of blacking out or surfacing an error.
+
 ## [0.1.9] — 2026-12-10
 
 ### Changed
