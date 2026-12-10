@@ -137,9 +137,19 @@ export class HttpStream {
   }
 }
 
+function timeoutError(url: string, timeout: number, detail: unknown): FluxKitError {
+  return new FluxKitError('HTTP_TIMEOUT', `request timed out after ${timeout} ms: ${url}`, detail);
+}
+
 export async function fetchText(url: string, options: HttpOptions = {}): Promise<string> {
   const controller = new AbortController();
-  const timer = options.timeout ? setTimeout(() => controller.abort(), options.timeout) : null;
+  let timedOut = false;
+  const timer = options.timeout
+    ? setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, options.timeout)
+    : null;
   try {
     const res = await fetch(url, {
       headers: options.headers,
@@ -150,6 +160,9 @@ export async function fetchText(url: string, options: HttpOptions = {}): Promise
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return await res.text();
+  } catch (err) {
+    if (timedOut) throw timeoutError(url, options.timeout!, err);
+    throw err;
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -157,7 +170,13 @@ export async function fetchText(url: string, options: HttpOptions = {}): Promise
 
 export async function fetchBytes(url: string, options: HttpOptions = {}): Promise<Uint8Array> {
   const controller = new AbortController();
-  const timer = options.timeout ? setTimeout(() => controller.abort(), options.timeout) : null;
+  let timedOut = false;
+  const timer = options.timeout
+    ? setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, options.timeout)
+    : null;
   try {
     const res = await fetch(url, {
       headers: options.headers,
@@ -168,6 +187,9 @@ export async function fetchBytes(url: string, options: HttpOptions = {}): Promis
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return new Uint8Array(await res.arrayBuffer());
+  } catch (err) {
+    if (timedOut) throw timeoutError(url, options.timeout!, err);
+    throw err;
   } finally {
     if (timer) clearTimeout(timer);
   }

@@ -500,7 +500,7 @@ const player = new FluxKit('#stage', { decoder: 'software' });
 ```bash
 npm install
 npm run dev        # 打开 demo（Vite，默认 http://localhost:5173）
-npm run test               # 75 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / TS / AMF0 / G.711 / 软解 / 断点重排
+npm run test               # 77 个单元测试：FLV / MP4 / HEVC / fMP4 / HLS / TS / AMF0 / G.711 / 软解 / 断点重排
 npm run test:e2e           # 28 个 Chrome 场景
 npm run test:e2e:firefox   # 28 个 Firefox 场景（geckodriver / WebDriver）
 npm run typecheck
@@ -535,7 +535,7 @@ e2e/                   无头 Chrome 端到端脚本
 
 ## 质量
 
-- **75** 个单元测试（codec / demux / remux / pipeline / soft / G.711 / ABR / 字幕）
+- **77** 个单元测试（codec / demux / remux / pipeline / soft / G.711 / ABR / 字幕）
 - **28** 个真实 Chrome / Firefox E2E 场景（MSE / WebCodecs / WASM / HLS / 控制条 / 音频）
 - ESLint + Prettier，覆盖率阈值（statements 40% / branches 25%）
 - GitHub Actions：typecheck + lint + test + build + E2E；Release 自动发布

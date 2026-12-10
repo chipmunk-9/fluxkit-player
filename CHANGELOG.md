@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.8] — 2026-12-10
+
+### Fixed
+
+- HTTP playlist/segment timeouts now surface as `HTTP_TIMEOUT` with the URL
+  instead of leaking the browser's bare `signal is aborted without reason`
+  AbortError.
+
 ## [0.1.7] — 2026-12-10
 
 ### Added
