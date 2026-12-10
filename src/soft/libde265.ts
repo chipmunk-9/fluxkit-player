@@ -14,12 +14,25 @@ function copyPlane(plane: { width: number; height: number; stride: number; bytes
   };
 }
 
+export interface Libde265Options {
+  /**
+   * Copy planes out of WASM memory. Disable in a worker only when the caller
+   * consumes/renders each frame before the next decode call.
+   */
+  copyPlanes?: boolean;
+}
+
 export class Libde265Decoder implements SoftVideoDecoder {
   readonly name = 'libde265';
 
   private module: any = null;
   private decoder: any = null;
   private parameterSets: Uint8Array[] = [];
+  private readonly copyPlanes: boolean;
+
+  constructor(options: Libde265Options = {}) {
+    this.copyPlanes = options.copyPlanes ?? true;
+  }
 
   async configure(track: VideoTrack): Promise<void> {
     const parsed = parseHvcC(track.codecPrivate);
@@ -83,14 +96,23 @@ export class Libde265Decoder implements SoftVideoDecoder {
         const y = image.getImagePlane(0);
         const u = image.getImagePlane(1);
         const v = image.getImagePlane(2);
+        const plane = (value: typeof y) =>
+          this.copyPlanes
+            ? copyPlane(value)
+            : {
+                width: value.width,
+                height: value.height,
+                stride: value.stride,
+                bytes: value.bytes.subarray(0, value.stride * value.height),
+              };
         frames.push({
           ptsUs: Number(image.pts),
           width,
           height,
           crop: { left: 0, top: 0, width, height },
-          y: copyPlane(y),
-          u: copyPlane(u),
-          v: copyPlane(v),
+          y: plane(y),
+          u: plane(u),
+          v: plane(v),
         });
         image.delete();
       }

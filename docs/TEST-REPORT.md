@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-11-30
-- **被测代码**：`v0.1.8`（HTTP 超时诊断、版本号注入、演示代理、HEVC 原生优先）
+- **被测代码**：`v0.1.9`（Worker WebGL YUV 转换、零拷贝软解、HTTP 超时诊断）
 - **结论**：**通过**。静态检查、构建、77 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -13,7 +13,7 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 218.14 kB（gzip 57.45 kB）/ UMD 176.85 kB（gzip 52.08 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 222.96 kB（gzip 58.39 kB）/ UMD 180.95 kB（gzip 52.80 kB）+ `.d.ts` |
 | 单元测试 | ✅ **77 / 77** | 16 个文件；逻辑模块行覆盖率 55.5% |
 | 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 71 s；Firefox 158 59 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
@@ -22,6 +22,7 @@
 | 内置控制条 | ✅ | 截图 772 KB、1.2s 录制 257 KB、倍速 1.5x；软解 WebGL 截图 476 KB |
 | 软解 Worker | ✅ | 720p 34fps；1080p 30.7fps；ESM / UMD 均通过 |
 | 1080p 软解基准 | ✅ | Chrome 主线程 29.9fps / 85ms，Worker 30.7fps / 52ms |
+| 2K HEVC 软解 | ✅ | 2576×1150 24fps 源，Worker + WebGL YUV 约 24–25fps |
 | HLS ABR | ✅ | `setQuality(400k→2000k)` 实时切换，`qualitychange` 正确 |
 | 音轨 / 字幕 | ✅ | 2 条音轨切换 + WebVTT 字幕显示「Hello from FluxKit」 |
 | 画布 seek / 倍速 / PiP | ✅ | `canvas-seek` 到 6.3s；`software-rate` 实测 2.0× |
@@ -188,10 +189,10 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 | 指标 | 结果 | 阈值 |
 |---|---:|---:|
-| Statements | 53.00% | 40% |
-| Branches | 39.41% | 25% |
-| Functions | 54.88% | 40% |
-| Lines | 55.49% | 40% |
+| Statements | 51.04% | 40% |
+| Branches | 38.77% | 25% |
+| Functions | 53.93% | 40% |
+| Lines | 53.32% | 40% |
 
 ### 5.2 音频链路
 

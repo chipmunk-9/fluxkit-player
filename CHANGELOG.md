@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.9] — 2026-12-10
+
+### Changed
+
+- Software-decode Worker now converts YUV→RGBA on an OffscreenCanvas WebGL
+  shader and keeps decoded planes in WASM memory instead of copying them,
+  raising 2K HEVC playback from roughly 13fps to 24–25fps on the test machine.
+
 ## [0.1.8] — 2026-12-10
 
 ### Fixed
