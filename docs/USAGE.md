@@ -324,6 +324,25 @@ await player.seekToLive();                      // 直播回到最新
 player.setPlaybackRate(1.5);                    // MSE / native
 ```
 
+### 本地 HTTP 摄像机 / 跨域
+
+GitHub Pages demo 走 HTTPS，不能直接请求 `http://192.168.x.x/live.flv`；
+摄像机一般也没有 CORS 头。启动本机代理：
+
+```bash
+npm run proxy
+# http://127.0.0.1:8787/?url=<encoded-url>
+```
+
+demo 里勾选「本地代理」后直接填：
+
+```text
+http://192.168.1.64/live.flv
+```
+
+代理会补 CORS、转发 Range，并重写 HLS 播放列表中的相对分片地址。
+只监听 `127.0.0.1`；端口可用 `FLUXKIT_PROXY_PORT` 修改。
+
 ### 首帧预览（不播放）
 
 只需要显示第一帧、点播放后才真正开始播放时：

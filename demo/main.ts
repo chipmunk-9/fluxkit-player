@@ -13,6 +13,11 @@ const preset = $('#preset') as HTMLSelectElement;
 const decoder = $('#decoder') as HTMLSelectElement;
 const overlay = $('#overlay');
 const logEl = $('#log');
+const version = $('#version');
+const proxyToggle = $('#proxy') as HTMLInputElement;
+const proxyBaseInput = $('#proxyBase') as HTMLInputElement;
+
+version.textContent = `v${FluxKit.version}`;
 
 const player = new FluxKit(stage, {
   decoder: 'auto',
@@ -48,11 +53,18 @@ function showError(err: unknown): void {
     message +=
       '\n\n常见原因：\n' +
       '· 源站 HTTPS 是自签证书：浏览器在 fetch 阶段就会拦截，请先信任证书；\n' +
-      '· 跨域缺少 Access-Control-Allow-Origin：需要源站放行，或走同源反向代理。\n' +
-      '本地调试可把 https 源站代理到 http://localhost:5173 下再播放。';
+      '· 跨域缺少 Access-Control-Allow-Origin：需要源站放行，或走本地代理。\n' +
+      '· HTTPS 页面不能直接请求 HTTP 摄像机：请勾选“本地代理”，并在项目目录运行 npm run proxy。';
   }
   overlay.textContent = message;
   overlay.classList.remove('hidden');
+}
+
+function proxiedUrl(url: string): string {
+  if (!proxyToggle.checked || !/^http:\/\//i.test(url)) return url;
+  const base = proxyBaseInput.value.trim();
+  if (!base || url.startsWith(base)) return url;
+  return `${base}${encodeURIComponent(url)}`;
 }
 
 function formatBytes(bytes: number): string {
@@ -113,10 +125,20 @@ player.on('metadata', ({ width, height, live }) => {
 async function start(): Promise<void> {
   const url = urlInput.value.trim();
   if (!url) return;
+
+  if (location.protocol === 'https:' && /^http:\/\//i.test(url) && !proxyToggle.checked) {
+    showError(
+      new Error('HTTPS 页面不能直接请求 HTTP 摄像机。请勾选“本地代理”，并在项目目录运行 npm run proxy。'),
+    );
+    return;
+  }
+
+  const target = proxiedUrl(url);
   overlay.classList.add('hidden');
   logEl.textContent = '';
+  if (target !== url) appendLog('info', `proxy: ${target.slice(0, 120)}${target.length > 120 ? '…' : ''}`);
   try {
-    await player.load(url);
+    await player.load(target);
   } catch (err) {
     showError(err);
   }

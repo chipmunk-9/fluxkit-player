@@ -90,6 +90,12 @@ h1 {
   letter-spacing: 0.3px;
 }
 
+.badges .version {
+  color: #9db9ff;
+  border-color: rgba(91, 140, 255, 0.45);
+  background: rgba(91, 140, 255, 0.1);
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -269,6 +275,17 @@ select:focus {
 
 .gateways input {
   margin-top: 4px;
+}
+
+.gateways .hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.gateways code {
+  color: #b8c7e6;
 }
 
 .check {

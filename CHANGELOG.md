@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Demo: local CORS/Range proxy (`npm run proxy`) for HTTP cameras, including
+  HLS playlist rewriting, plus a visible version badge and a proxy toggle.
+
 ## [0.1.6] — 2026-12-10
 
 ### Changed

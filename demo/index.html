@@ -16,6 +16,7 @@
         </div>
       </div>
       <div class="badges">
+        <span id="version" class="version">v0.1.6</span>
         <span>HTTP-FLV</span><span>WS-FLV</span><span>MP4</span><span>HTTP-FMP4</span><span>HLS</span
         ><span>H.264</span><span>H.265</span>
       </div>
@@ -88,6 +89,22 @@
             <input id="logDebug" type="checkbox" />
             调试日志
           </label>
+
+          <details class="gateways">
+            <summary>本地 HTTP 摄像机 / 跨域</summary>
+            <label class="check">
+              <input id="proxy" type="checkbox" checked />
+              通过本机代理播放 http:// 地址
+            </label>
+            <label>
+              代理地址
+              <input id="proxyBase" type="text" spellcheck="false" value="http://127.0.0.1:8787/?url=" />
+            </label>
+            <p class="hint">
+              先在项目目录运行 <code>npm run proxy</code>，然后直接填
+              <code>http://192.168.x.x/live.flv</code>。HTTPS 页面不能直接请求 HTTP 摄像机。
+            </p>
+          </details>
         </div>
 
         <div class="card">

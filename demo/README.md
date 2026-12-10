@@ -41,6 +41,37 @@ FLUXKIT_DEV_PROXY_TARGET=https://192.168.1.10 npx vite
 
 生产环境请使用受信任证书，或把播放页与媒体放在同一域名下。
 
+## 本地 HTTP 摄像机 / 跨域
+
+GitHub Pages 的 demo 是 HTTPS 页面，浏览器不允许它直接 `fetch` 一个
+`http://192.168.x.x/live.flv`（mixed content），而且大多数摄像机也不返回
+`Access-Control-Allow-Origin`。
+
+在本机启动代理：
+
+```bash
+npm run proxy
+# FluxKit demo proxy: http://127.0.0.1:8787/?url=<encoded-url>
+```
+
+然后在 demo 里勾选「本地代理」，直接填：
+
+```text
+http://192.168.1.64/live.flv
+```
+
+页面会自动转换成：
+
+```text
+http://127.0.0.1:8787/?url=http%3A%2F%2F192.168.1.64%2Flive.flv
+```
+
+代理会转发 `Range` 请求、补上 CORS 头，并重写 HLS 播放列表里的相对分片地址；
+FLV / MP4 / HLS 都可以走它。
+
+> 代理只监听 `127.0.0.1`，不会暴露到局域网。端口可用
+> `FLUXKIT_PROXY_PORT=8888 npm run proxy` 修改，同时改 demo 里的代理地址。
+
 ## 素材版权
 
 `bbb-hevc.mp4` 为 **Big Buck Bunny**（© Blender Foundation），

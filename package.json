@@ -53,6 +53,7 @@
   "sideEffects": false,
   "scripts": {
     "dev": "vite",
+    "proxy": "node demo/proxy.mjs",
     "build": "vite build && tsc -p tsconfig.build.json",
     "build:demo": "vite build --config vite.demo.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
