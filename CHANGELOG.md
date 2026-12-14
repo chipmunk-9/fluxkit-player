@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.13] — 2026-12-14
+
+### Changed
+
+- Examples and docs now load FluxKit and optional WASM decoders from local
+  files / import maps instead of unpkg/jsdelivr CDN URLs.
+
 ## [0.1.12] — 2026-12-14
 
 ### Fixed

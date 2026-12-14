@@ -143,7 +143,7 @@ await player.load('https://example.com/live/room1.flv');
 ### `<script>` 直接引入
 
 ```html
-<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+<script src="./dist/fluxkit.umd.cjs"></script>
 <script>
   // UMD 全局是所有导出的命名空间，播放器类在 .FluxKit 上
   const { FluxKit } = window.FluxKit;
@@ -152,6 +152,11 @@ await player.load('https://example.com/live/room1.flv');
   player.load('/live/stream.flv');
 </script>
 ```
+
+> H.265 / WASM 软解依赖不会从 CDN 拉取。直接使用 UMD 时，请把
+> `@yume-chan/libde265`、`@yume-chan/h264bsd`、`@enaium/openh264-kmp`
+> 的 `.mjs` / `.wasm` 部署到自己的静态目录，并用 import map 或
+> `softDecode.loaders` 指向本地文件。
 
 ### 播放各种源
 
@@ -290,9 +295,9 @@ const player = new FluxKit('#stage', {
   softDecode: {
     worker: '/soft-worker.js', // 或 () => new Worker(...)
     modules: {
-      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
-      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
-      openh264: 'https://cdn.jsdelivr.net/npm/@enaium/openh264-kmp@1.0.1-fixed.2.7.0/openh264_kmp_glue.js',
+      hevc: '/vendor/libde265/libde265.mjs',
+      avc: '/vendor/h264bsd/h264bsd.mjs',
+      openh264: '/vendor/openh264/openh264_kmp_glue.js',
     },
   },
 });

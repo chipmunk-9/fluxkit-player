@@ -71,13 +71,18 @@ the container automatically.
 ### Browser (UMD)
 
 ```html
-<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+<script src="./dist/fluxkit.umd.cjs"></script>
 <script>
   const { FluxKit } = window.FluxKit;
   const player = new FluxKit('#stage', { autoplay: true, muted: true });
   player.load('/live/stream.flv');
 </script>
 ```
+
+> H.265 / WASM dependencies are not fetched from a CDN. When using the UMD
+> build directly, deploy the `@yume-chan/libde265`, `@yume-chan/h264bsd` and
+> `@enaium/openh264-kmp` `.mjs` / `.wasm` files locally and point an import
+> map or `softDecode.loaders` at them.
 
 ## Decoder negotiation
 
@@ -120,8 +125,8 @@ const player = new FluxKit('#stage', {
   softDecode: {
     worker: '/soft-worker.js', // or () => new Worker(...)
     modules: {
-      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
-      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+      hevc: '/vendor/libde265/libde265.mjs',
+      avc: '/vendor/h264bsd/h264bsd.mjs',
     },
   },
 });

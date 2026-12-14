@@ -3,7 +3,7 @@
 | 文件 | 说明 |
 |---|---|
 | [minimal.html](./minimal.html) | 单文件 UMD 示例：输入 URL、播放、错误提示 |
-| [cdn-flv.html](./cdn-flv.html) | 独立 CDN 播放页：HTTP-FLV / H.265，带 WASM loader URLs |
+| [local-flv.html](./local-flv.html) | 本地 UMD 播放页：HTTP-FLV / H.265，WASM 解码器来自本地 node_modules |
 | [react/FluxPlayer.tsx](./react/FluxPlayer.tsx) | React 函数组件封装 |
 | [vue/FluxPlayer.vue](./vue/FluxPlayer.vue) | Vue 3 `<script setup>` 封装 |
 | [soft-worker.js](./soft-worker.js) | 软解 Worker 入口（配合 `softDecode.worker`） |
@@ -16,7 +16,14 @@ python3 -m http.server 8080
 # 打开 http://localhost:8080/examples/minimal.html
 ```
 
-`minimal.html` 默认引用 CDN；本地调试把 script 改成 `../dist/fluxkit.umd.cjs`。
+两个 HTML 示例都从 `../dist/fluxkit.umd.cjs` 和 `../node_modules/` 加载，不访问任何 CDN。
+
+首次使用先安装依赖并构建：
+
+```bash
+npm install
+npm run build
+```
 
 ## Worker 软解
 
@@ -31,8 +38,9 @@ new FluxKit('#stage', {
   softDecode: {
     worker: '/soft-worker.js',
     modules: {
-      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
-      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+      // 部署时把 node_modules 里的 WASM 模块复制到自己的静态目录
+      hevc: '/vendor/libde265/libde265.mjs',
+      avc: '/vendor/h264bsd/h264bsd.mjs',
     },
   },
 });
@@ -45,22 +53,18 @@ import SoftWorker from './soft-worker?worker';
 softDecode: { worker: () => new SoftWorker(), modules: { ... } }
 ```
 
-## 独立 CDN 播放页
+## 本地独立播放页
 
-`cdn-flv.html` 不依赖构建，直接双击打开即可。它使用 unpkg 的 UMD 包，并为
-可选 WASM 解码器提供绝对 CDN loader 地址：
+`local-flv.html` 不依赖构建工具，但需要先执行 `npm install && npm run build`，
+并通过本地静态服务器打开（不能直接 `file://`，否则 ESM/WASM 会被拦截）：
 
-```ts
-softDecode: {
-  loaders: {
-    hevc: () => import('https://unpkg.com/@yume-chan/libde265@1.0.0/libde265.mjs'),
-    avc: () => import('https://unpkg.com/@yume-chan/h264bsd@1.1.1/h264bsd.mjs'),
-    openh264: () => import('https://unpkg.com/@enaium/openh264-kmp@1.0.1-fixed.2.7.0/openh264_kmp_glue.js'),
-  },
-}
+```bash
+python3 -m http.server 8080
+# http://localhost:8080/examples/local-flv.html
 ```
 
-HTTP 摄像机仍需 CORS，或通过同源反向代理播放。
+页面通过 import map 把可选 WASM 解码器映射到本地的 `node_modules`，
+不会请求 unpkg/jsdelivr。HTTP 摄像机仍需 CORS，或通过同源反向代理播放。
 
 ## 更完整的示例
 

@@ -14,14 +14,22 @@
   </head>
   <body>
     <div class="row">
-      <input id="url" spellcheck="false"
-        value="https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/flv/xgplayer-demo-360p.flv" />
+      <input id="url" spellcheck="false" placeholder="http://192.168.1.64/live.flv" />
       <button id="load">播放</button>
     </div>
     <div id="stage"></div>
 
-    <!-- 发布后可直接用 CDN；本地开发改成 ../dist/fluxkit.umd.cjs -->
-    <script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+    <!-- 从仓库根目录启动静态服务器后打开本页；所有依赖都在本地。 -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@yume-chan/libde265": "../node_modules/@yume-chan/libde265/libde265.mjs",
+          "@yume-chan/h264bsd": "../node_modules/@yume-chan/h264bsd/h264bsd.mjs",
+          "@enaium/openh264-kmp": "../node_modules/@enaium/openh264-kmp/openh264_kmp_glue.js"
+        }
+      }
+    </script>
+    <script src="../dist/fluxkit.umd.cjs"></script>
     <script>
       const { FluxKit } = window.FluxKit;
       const player = new FluxKit('#stage', {
@@ -43,7 +51,6 @@
         if (url) player.load(url).catch(console.error);
       });
 
-      player.load(document.querySelector('#url').value).catch(console.error);
     </script>
   </body>
 </html>

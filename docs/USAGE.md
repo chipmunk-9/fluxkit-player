@@ -171,8 +171,8 @@ const player = new FluxKit('#stage', {
   softDecode: {
     worker: '/soft-worker.js', // 或 () => new Worker('/soft-worker.js', { type: 'module' })
     modules: {
-      hevc: 'https://cdn.jsdelivr.net/npm/@yume-chan/libde265@1.0.0/libde265.mjs',
-      avc: 'https://cdn.jsdelivr.net/npm/@yume-chan/h264bsd@1.1.1/h264bsd.mjs',
+      hevc: '/vendor/libde265/libde265.mjs',
+      avc: '/vendor/h264bsd/h264bsd.mjs',
     },
   },
 });
@@ -259,7 +259,7 @@ onBeforeUnmount(() => player?.destroy());
 ## 9. 直接 `<script>` 引入（UMD）
 
 ```html
-<script src="https://unpkg.com/fluxkit-player/dist/fluxkit.umd.cjs"></script>
+<script src="./dist/fluxkit.umd.cjs"></script>
 <script>
   // 全局是命名空间，类在 .FluxKit 上
   const { FluxKit } = window.FluxKit;
@@ -268,6 +268,9 @@ onBeforeUnmount(() => player?.destroy());
   player.load('/live/stream.flv');
 </script>
 ```
+
+> 可选 WASM 解码器不要引用 CDN；把依赖的 `.mjs` / `.wasm` 作为本地静态资源部署，
+> 通过 import map 或 `softDecode.loaders` 指向它们。
 
 可直接打开的完整页面：[`examples/minimal.html`](../examples/minimal.html)。
 
