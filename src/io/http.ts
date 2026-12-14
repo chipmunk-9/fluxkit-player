@@ -46,87 +46,130 @@ export class HttpStream {
     const retry = options.retry ?? { maxRetries: 3, delay: 500, maxDelay: 5000 };
     const headers = { ...(options.headers ?? {}) };
 
+    let watchdog: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+    const disarm = () => {
+      if (watchdog !== null) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+    };
+    const arm = () => {
+      if (!options.timeout || controller.signal.aborted) return;
+      disarm();
+      watchdog = setTimeout(() => {
+        // Backpressure pauses are intentional and can last much longer than a
+        // read timeout; do not abort a paused stream.
+        if (this.paused) {
+          arm();
+          return;
+        }
+        timedOut = true;
+        controller.abort();
+      }, options.timeout);
+    };
+
     let attempt = 0;
     let received = 0;
 
-    while (!controller.signal.aborted) {
-      try {
-        const res = await fetch(url, {
-          method: 'GET',
-          headers,
-          signal: controller.signal,
-          cache: 'no-store',
-          credentials: 'omit',
-          mode: 'cors',
-        });
+    try {
+      while (!controller.signal.aborted) {
+        try {
+          arm();
+          const res = await fetch(url, {
+            method: 'GET',
+            headers,
+            signal: controller.signal,
+            cache: 'no-store',
+            credentials: 'omit',
+            mode: 'cors',
+          });
+          arm();
 
-        sink.onResponse?.({
-          status: res.status,
-          contentType: res.headers.get('content-type'),
-          contentLength: res.headers.get('content-length') ? Number(res.headers.get('content-length')) : null,
-          url: res.url || url,
-        });
+          sink.onResponse?.({
+            status: res.status,
+            contentType: res.headers.get('content-type'),
+            contentLength: res.headers.get('content-length')
+              ? Number(res.headers.get('content-length'))
+              : null,
+            url: res.url || url,
+          });
 
-        if (!res.ok) {
-          // Surface a JSON error from media servers (ZLMediaKit, nginx, ...)
-          // instead of a bare "HTTP 404".
-          let detail = '';
-          try {
-            const text = await res.text();
-            if (text) {
-              try {
-                const parsed = JSON.parse(text) as Record<string, unknown>;
-                const message = parsed.message ?? parsed.msg ?? parsed.error;
-                if (typeof message === 'string') detail = message;
-              } catch {
-                detail = text.slice(0, 200).replace(/\s+/g, ' ').trim();
+          if (!res.ok) {
+            // Surface a JSON error from media servers (ZLMediaKit, nginx, ...)
+            // instead of a bare "HTTP 404".
+            let detail = '';
+            try {
+              const text = await res.text();
+              if (text) {
+                try {
+                  const parsed = JSON.parse(text) as Record<string, unknown>;
+                  const message = parsed.message ?? parsed.msg ?? parsed.error;
+                  if (typeof message === 'string') detail = message;
+                } catch {
+                  detail = text.slice(0, 200).replace(/\s+/g, ' ').trim();
+                }
               }
+            } catch {
+              // ignore body read errors
             }
-          } catch {
-            // ignore body read errors
+            throw new FluxKitError(
+              'HTTP_STATUS',
+              `HTTP ${res.status}${detail ? `: ${detail}` : ` ${res.statusText}`}`.trim(),
+              { status: res.status },
+            );
           }
-          throw new FluxKitError(
-            'HTTP_STATUS',
-            `HTTP ${res.status}${detail ? `: ${detail}` : ` ${res.statusText}`}`.trim(),
-            { status: res.status },
-          );
-        }
-        if (!res.body) throw new Error('response has no body (streaming not supported)');
+          if (!res.body) throw new Error('response has no body (streaming not supported)');
 
-        const reader = res.body.getReader();
-        for (;;) {
-          await this.waitIfPaused();
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value && value.byteLength > 0) {
-            received += value.byteLength;
-            sink.onData(value);
+          const reader = res.body.getReader();
+          for (;;) {
+            if (this.paused) {
+              disarm();
+              await this.waitIfPaused();
+            }
+            arm();
+            const { done, value } = await reader.read();
+            if (done) break;
+            arm();
+            if (value && value.byteLength > 0) {
+              received += value.byteLength;
+              sink.onData(value);
+            }
           }
-        }
-        if (!controller.signal.aborted) sink.onEnd();
-        return;
-      } catch (err) {
-        if (controller.signal.aborted) return;
+          disarm();
+          if (!controller.signal.aborted) sink.onEnd();
+          return;
+        } catch (err) {
+          disarm();
+          if (controller.signal.aborted && !timedOut) return;
 
-        // Client errors (404/403/...) are not transient; surface them at once.
-        if (err instanceof FluxKitError && err.code === 'HTTP_STATUS') {
-          const status = (err.detail as { status?: number } | undefined)?.status ?? 0;
-          if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
-            sink.onError(err);
+          if (timedOut) {
+            sink.onError(new FluxKitError('HTTP_TIMEOUT', `no data for ${options.timeout} ms: ${url}`, err));
             return;
           }
-        }
 
-        // Retry only if we never got data: reconnecting mid-stream would
-        // duplicate bytes the demuxer has already consumed.
-        if (received > 0 || attempt >= retry.maxRetries) {
-          sink.onError(err instanceof Error ? err : new Error(String(err)));
-          return;
+          // Client errors (404/403/...) are not transient; surface them at once.
+          if (err instanceof FluxKitError && err.code === 'HTTP_STATUS') {
+            const status = (err.detail as { status?: number } | undefined)?.status ?? 0;
+            if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+              sink.onError(err);
+              return;
+            }
+          }
+
+          // Retry only if we never got data: reconnecting mid-stream would
+          // duplicate bytes the demuxer has already consumed.
+          if (received > 0 || attempt >= retry.maxRetries) {
+            sink.onError(err instanceof Error ? err : new Error(String(err)));
+            return;
+          }
+          attempt++;
+          const delay = Math.min(retry.delay * Math.pow(2, attempt - 1), retry.maxDelay);
+          await new Promise((r) => setTimeout(r, delay));
         }
-        attempt++;
-        const delay = Math.min(retry.delay * Math.pow(2, attempt - 1), retry.maxDelay);
-        await new Promise((r) => setTimeout(r, delay));
       }
+    } finally {
+      disarm();
     }
   }
 
@@ -158,7 +201,8 @@ export async function fetchText(url: string, options: HttpOptions = {}): Promise
       credentials: 'omit',
       mode: 'cors',
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    if (!res.ok)
+      throw new FluxKitError('HTTP_STATUS', `HTTP ${res.status} for ${url}`, { status: res.status });
     return await res.text();
   } catch (err) {
     if (timedOut) throw timeoutError(url, options.timeout!, err);
@@ -185,7 +229,8 @@ export async function fetchBytes(url: string, options: HttpOptions = {}): Promis
       credentials: 'omit',
       mode: 'cors',
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    if (!res.ok)
+      throw new FluxKitError('HTTP_STATUS', `HTTP ${res.status} for ${url}`, { status: res.status });
     return new Uint8Array(await res.arrayBuffer());
   } catch (err) {
     if (timedOut) throw timeoutError(url, options.timeout!, err);

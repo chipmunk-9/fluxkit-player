@@ -113,7 +113,7 @@ export class Libde265Decoder implements SoftVideoDecoder {
                 stride: value.stride,
                 bytes: value.bytes.subarray(0, value.stride * value.height),
               };
-        frames.push({
+        const frame: SoftFrame = {
           ptsUs: Number(image.pts),
           width,
           height,
@@ -121,8 +121,10 @@ export class Libde265Decoder implements SoftVideoDecoder {
           y: plane(y),
           u: plane(u),
           v: plane(v),
-        });
-        image.delete();
+        };
+        if (this.copyPlanes) image.delete();
+        else frame.release = () => image.delete();
+        frames.push(frame);
       }
       if (!result.more) break;
     }

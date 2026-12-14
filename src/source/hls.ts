@@ -59,6 +59,8 @@ interface HlsTrack {
   pendingDiscontinuity: boolean;
   variant?: HlsVariant;
   isFmp4: boolean;
+  /** Consecutive recoverable failures; reset after a successful segment. */
+  recoveryFailures: number;
 }
 
 export class HlsSource implements MediaSourceLike {
@@ -313,11 +315,12 @@ export class HlsSource implements MediaSourceLike {
       pendingDiscontinuity: false,
       variant,
       isFmp4,
+      recoveryFailures: 0,
     };
   }
 
   private async runLoop(track: HlsTrack): Promise<void> {
-    let failures = 0;
+    track.recoveryFailures = 0;
     while (!this.stopped) {
       try {
         await this.runLoopOnce(track);
@@ -328,7 +331,8 @@ export class HlsSource implements MediaSourceLike {
           this.ctx.onError(err instanceof Error ? err : new Error(String(err)));
           return;
         }
-        failures++;
+        track.recoveryFailures++;
+        const failures = track.recoveryFailures;
         const message = err instanceof Error ? err.message : String(err);
         this.ctx.onWarning?.(`HLS ${track.label}: ${message}; recovering (${failures})`);
         if (this.ctx.getRendererMode?.() === 'mse' && failures <= 2) {
@@ -390,6 +394,7 @@ export class HlsSource implements MediaSourceLike {
             if (this.stopped) return;
             this.ctx.onBytes?.(data.byteLength);
             track.demuxer.push(data);
+            track.recoveryFailures = 0;
           }
           this.maybeAdapt(track);
           if (track.playlist.endList) await this.waitForDemand();
@@ -430,6 +435,7 @@ export class HlsSource implements MediaSourceLike {
       if (this.stopped) return;
       this.ctx.onBytes?.(data.byteLength);
       track.demuxer.push(data);
+      track.recoveryFailures = 0;
       this.maybeAdapt(track);
 
       if (!track.playlist.endList) await this.paceLive();
@@ -823,9 +829,20 @@ export function isRecoverableHlsError(err: unknown): boolean {
     ) {
       return false;
     }
-    return true;
+    return (
+      err.code === 'HTTP_TIMEOUT' ||
+      err.code === 'HTTP_STATUS' ||
+      err.code === 'HLS_KEY_FAILED' ||
+      err.code === 'HLS_DECRYPT_FAILED'
+    );
   }
-  return true;
+  if (err instanceof DOMException) {
+    return err.name === 'AbortError' || err.name === 'NetworkError';
+  }
+  if (err instanceof TypeError) {
+    return /fetch|network|load failed|failed to fetch/i.test(err.message);
+  }
+  return false;
 }
 
 function relabelAudio(track: Track): Track {

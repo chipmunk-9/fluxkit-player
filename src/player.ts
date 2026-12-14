@@ -989,7 +989,7 @@ export class FluxKit {
               fit: this.options.webcodecs.fit,
               volume: this.options.volume,
               onError: (err) => this.emitter.emit('error', err),
-              onFirstFrame: (width, height) => this.onFirstFrame(width, height),
+              onFirstFrame: (width, height) => this.onFirstFrame(width, height, loadId),
             },
             this.canvas,
           );
@@ -1044,7 +1044,7 @@ export class FluxKit {
               modules: this.options.softDecode.modules,
               onError: (err) => this.emitter.emit('error', err),
               onWarning: (message) => this.logger.warn(message),
-              onFirstFrame: (width, height) => this.onFirstFrame(width, height),
+              onFirstFrame: (width, height) => this.onFirstFrame(width, height, loadId),
             },
             this.canvas,
           );
@@ -1602,6 +1602,8 @@ export class FluxKit {
     this.video.addEventListener('seeked', () => {
       if (this.seekShield) this.hideSeekShield();
     });
+    this.video.addEventListener('waiting', () => this.skipMseGap());
+    this.video.addEventListener('stalled', () => this.skipMseGap());
     this.video.addEventListener('ended', () => {
       if (this.options.loop && !this.live) {
         this.video.currentTime = 0;
@@ -1680,9 +1682,10 @@ export class FluxKit {
   /** Keep the last decoded frame visible while an HLS seek reloads the source. */
   private async showSeekShield(): Promise<void> {
     if (this.seekShield || this.destroyed) return;
+    const loadId = this.loadId;
     try {
       const blob = await this.snapshot('image/jpeg', 0.85);
-      if (this.destroyed || this.seekShield) return;
+      if (loadId !== this.loadId || this.destroyed || this.seekShield) return;
       const url = URL.createObjectURL(blob);
       const shield = document.createElement('div');
       shield.className = 'fk-seek-shield';
@@ -1719,7 +1722,8 @@ export class FluxKit {
     }
   }
 
-  private onFirstFrame(width: number, height: number): void {
+  private onFirstFrame(width: number, height: number, loadId?: number): void {
+    if (loadId !== undefined && loadId !== this.loadId) return;
     this.emitter.emit('loaded', { width, height });
     if (!this.previewPending) return;
     this.previewPending = false;

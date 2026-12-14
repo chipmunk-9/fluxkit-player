@@ -19,6 +19,8 @@ export interface SoftFrame {
   y: SoftPlane;
   u: SoftPlane;
   v: SoftPlane;
+  /** Release decoder-owned memory after the frame has been consumed. */
+  release?: () => void;
 }
 
 export interface SoftVideoDecoder {

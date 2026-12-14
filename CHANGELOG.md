@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.12] — 2026-12-14
+
+### Fixed
+
+- HTTP-FLV connections that stop receiving data now hit a read-idle watchdog
+  and surface `HTTP_TIMEOUT` instead of freezing forever.
+- HLS recovery classification is narrowed to network/HTTP/decrypt failures;
+  internal programming errors are no longer hidden as recoverable.
+- HLS recovery counters reset after a successful segment, and seek/preview
+  overlays are guarded by the active load generation.
+- Worker HEVC frames release the libde265 image only after the `ImageBitmap`
+  has been produced, avoiding dangling zero-copy plane views.
+- MSE gap detection also runs on `waiting` / `stalled`, not only the 1 s stats
+  tick.
+
 ## [0.1.11] — 2026-12-10
 
 ### Fixed

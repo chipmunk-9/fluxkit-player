@@ -216,6 +216,7 @@ class BitmapConverter {
   private width = 0;
   private height = 0;
   private glConverter: GlBitmapConverter | null = null;
+  private glFailed = false;
 
   private readonly luma = new Int32Array(256);
   private readonly cbBlue = new Int32Array(256);
@@ -235,11 +236,14 @@ class BitmapConverter {
   }
 
   convert(frame: SoftFrame): ImageBitmap {
-    if (!this.glConverter) this.glConverter = new GlBitmapConverter();
-    try {
-      return this.glConverter.convert(frame);
-    } catch {
-      this.glConverter = null;
+    if (!this.glFailed && !this.glConverter) this.glConverter = new GlBitmapConverter();
+    if (!this.glFailed && this.glConverter) {
+      try {
+        return this.glConverter.convert(frame);
+      } catch {
+        this.glFailed = true;
+        this.glConverter = null;
+      }
     }
     const width = frame.crop.width;
     const height = frame.crop.height;
@@ -288,7 +292,13 @@ export function installSoftWorker(scope: SoftWorkerScope): void {
   };
 
   const sendFrames = (id: number, frames: SoftFrame[]): void => {
-    const out = frames.map((frame) => ({ ptsUs: frame.ptsUs, bitmap: converter.convert(frame) }));
+    const out = frames.map((frame) => {
+      try {
+        return { ptsUs: frame.ptsUs, bitmap: converter.convert(frame) };
+      } finally {
+        frame.release?.();
+      }
+    });
     const message: SoftWorkerFrames = { type: 'frames', id, frames: out };
     post(message, out.map((frame) => frame.bitmap) as Transferable[]);
   };

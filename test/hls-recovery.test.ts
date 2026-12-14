@@ -6,7 +6,14 @@ describe('HLS recovery classification', () => {
   it('recovers from transient network and segment errors', () => {
     expect(isRecoverableHlsError(new TypeError('Failed to fetch'))).toBe(true);
     expect(isRecoverableHlsError(new FluxKitError('HTTP_TIMEOUT', 'timeout'))).toBe(true);
+    expect(isRecoverableHlsError(new FluxKitError('HTTP_STATUS', 'HTTP 404'))).toBe(true);
     expect(isRecoverableHlsError(new FluxKitError('HLS_DECRYPT_FAILED', 'bad segment'))).toBe(true);
+    expect(isRecoverableHlsError(new DOMException('Aborted', 'AbortError'))).toBe(true);
+  });
+
+  it('does not hide programming errors', () => {
+    expect(isRecoverableHlsError(new TypeError('cannot read properties of undefined'))).toBe(false);
+    expect(isRecoverableHlsError(new Error('internal invariant'))).toBe(false);
   });
 
   it('keeps unsupported encryption/profile errors fatal', () => {

@@ -1,8 +1,8 @@
 # FluxKit 全量测试报告
 
-- **日期**：2026-11-30
-- **被测代码**：`v0.1.11`（stop 未处理拒绝修复、HLS 故障恢复、Worker WebGL YUV）
-- **结论**：**通过**。静态检查、构建、79 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
+- **日期**：2026-12-14
+- **被测代码**：`v0.1.12`（流停滞看门狗、Worker 零拷贝释放、HLS 恢复收紧）
+- **结论**：**通过**。静态检查、构建、82 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
 
@@ -13,9 +13,9 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 225.70 kB（gzip 59.01 kB）/ UMD 183.12 kB（gzip 53.31 kB）+ `.d.ts` |
-| 单元测试 | ✅ **79 / 79** | 17 个文件；逻辑模块行覆盖率 52.9% |
-| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 71 s；Firefox 158 59 s |
+| 库构建 | ✅ | ESM 227.14 kB（gzip 59.38 kB）/ UMD 184.24 kB（gzip 53.62 kB）+ `.d.ts` |
+| 单元测试 | ✅ **82 / 82** | 17 个文件；逻辑模块行覆盖率 52.7% |
+| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 72 s；Firefox 158 61 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -96,7 +96,7 @@ dist/types/*.d.ts
 
 ---
 
-## 4. 单元测试（79 / 79）
+## 4. 单元测试（82 / 82）
 
 | 文件 | 用例 | 结果 |
 |---|---|:--:|
@@ -127,7 +127,7 @@ dist/types/*.d.ts
 ## 5. 端到端测试（Chrome，28 / 28）
 
 真实 `google-chrome --headless=new`，通过 CDP 断言「播放时间前进 + 解码帧数 + 分辨率 +
-音频峰值」。Chrome 总墙钟时间 **71 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
+音频峰值」。Chrome 总墙钟时间 **72 s**（含公网拉流、本地 fixture、LL-HLS、HLS 不连续、两组 1080p 基准、UMD 构建和一次断线重连）。Firefox 见 5.4。
 
 | # | 场景 | 协议 | 解码 | 分辨率 | fps* | 帧* | 丢帧 | 音频 | 耗时 | 结果 |
 |---|---|---|---|:--:|---|--:|--:|---|--:|:--:|
@@ -190,10 +190,10 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 | 指标 | 结果 | 阈值 |
 |---|---:|---:|
-| Statements | 50.65% | 40% |
-| Branches | 38.53% | 25% |
-| Functions | 53.48% | 40% |
-| Lines | 52.89% | 40% |
+| Statements | 50.50% | 40% |
+| Branches | 38.34% | 25% |
+| Functions | 53.33% | 40% |
+| Lines | 52.73% | 40% |
 
 ### 5.2 音频链路
 
@@ -226,7 +226,7 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 ### 5.4 Firefox 158 矩阵
 
-同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **59 s**，
+同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **61 s**，
 全部通过。与 Chrome 的关键差异：
 
 | 指标 | Chrome 154 | Firefox 158 |
@@ -350,7 +350,7 @@ cd /home/weichengmeng/project/fluxkit
 
 npm ci
 npm run typecheck          # 静态类型
-npm test                   # 79 个单元测试
+npm test                   # 82 个单元测试
 npm run build              # ESM + UMD + d.ts
 npm run lint               # ESLint
 npm run format:check       # Prettier
