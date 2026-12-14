@@ -4,6 +4,7 @@ import { FluxKitError } from '../types';
 import { Libde265Decoder } from './libde265';
 import { H264BsdDecoder } from './h264bsd';
 import { OpenH264Decoder } from './openh264';
+import { defaultAvcLoader, defaultHevcLoader, defaultOpenH264Loader } from './loaders';
 import type { SoftModuleLoader, SoftVideoDecoder } from './types';
 
 export interface SoftLoaders {
@@ -13,10 +14,6 @@ export interface SoftLoaders {
   openh264?: SoftModuleLoader;
   hevc?: SoftModuleLoader;
 }
-
-const defaultHevcLoader: SoftModuleLoader = () => import('@yume-chan/libde265');
-const defaultAvcLoader: SoftModuleLoader = () => import('@yume-chan/h264bsd');
-const defaultOpenH264Loader: SoftModuleLoader = () => import('@enaium/openh264-kmp');
 
 export async function createSoftwareDecoder(
   track: VideoTrack,

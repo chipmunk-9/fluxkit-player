@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.15] — 2026-12-14
+
+### Fixed
+
+- Avoid the `const location` TDZ crash in the bundled OpenH264 glue when the
+  UMD build defines `import.meta.url`.
+- Reuse a single `OPENH264_WASM_URL`, removing the duplicated inlined OpenH264
+  WASM payload (~500 KB smaller build).
+
 ## [0.1.14] — 2026-12-14
 
 ### Changed

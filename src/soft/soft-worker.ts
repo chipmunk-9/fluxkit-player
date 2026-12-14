@@ -14,6 +14,7 @@ import type { VideoTrack } from '../types';
 import { Libde265Decoder } from './libde265';
 import { H264BsdDecoder } from './h264bsd';
 import { OpenH264Decoder } from './openh264';
+import { defaultAvcLoader, defaultHevcLoader, defaultOpenH264Loader } from './loaders';
 import type { SoftFrame, SoftVideoDecoder } from './types';
 import type {
   SoftWorkerFrames,
@@ -320,11 +321,7 @@ export function installSoftWorker(scope: SoftWorkerScope): void {
       const loader = moduleUrl ? () => import(/* @vite-ignore */ moduleUrl) : undefined;
       await instance.init(
         loader ??
-          (track.codec === 'hevc'
-            ? () => import('@yume-chan/libde265')
-            : baseline
-              ? () => import('@yume-chan/h264bsd')
-              : () => import('@enaium/openh264-kmp')),
+          (track.codec === 'hevc' ? defaultHevcLoader : baseline ? defaultAvcLoader : defaultOpenH264Loader),
       );
       decoder = instance;
       post({ type: 'ready', name: instance.name });

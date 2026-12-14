@@ -1,7 +1,7 @@
 # FluxKit 全量测试报告
 
 - **日期**：2026-12-14
-- **被测代码**：`v0.1.14`（内置 WASM 解码器、本地示例、流停滞看门狗）
+- **被测代码**：`v0.1.15`（OpenH264 UMD TDZ 修复、内置解码器去重）
 - **结论**：**通过**。静态检查、构建、82 个单元测试、Chrome 与 Firefox 各 28 个真实浏览器端到端场景全部通过；
   音频链路用 1 kHz G.711 测试音验证（峰值 49.2%），4K 摄像机、静音、错误透传专项通过。
 - **原始日志**：[`test-logs/`](./test-logs/)（unit / e2e / build / typecheck / environment）
@@ -13,9 +13,9 @@
 | 检查项 | 结果 | 说明 |
 |---|:--:|---|
 | 静态类型检查 | ✅ | `tsc --noEmit`，strict + noUnusedLocals，0 error |
-| 库构建 | ✅ | ESM 1,943 kB（gzip 680.61 kB）/ UMD 1,882 kB（gzip 672.26 kB）+ `.d.ts` |
+| 库构建 | ✅ | ESM 1,443 kB（gzip 502.24 kB）/ UMD 1,382 kB（gzip 493.79 kB）+ `.d.ts` |
 | 单元测试 | ✅ **82 / 82** | 17 个文件；逻辑模块行覆盖率 52.7% |
-| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 73 s；Firefox 158 62 s |
+| 端到端测试 | ✅ **28 / 28 × 2** | Chrome 154 73 s；Firefox 158 61 s |
 | 代码规范 | ✅ | ESLint + Prettier，`npm run lint` 0 error |
 | CI / 发布 | ✅ | GitHub Actions：typecheck/lint/test/build + E2E + Release 发布 |
 | 音频链路 | ✅ | 1 kHz G.711 测试音，峰值 49.2%，Web Audio 调度正常 |
@@ -226,7 +226,7 @@ renderer/source/player 依赖 DOM/网络，由 E2E 覆盖。
 
 ### 5.4 Firefox 158 矩阵
 
-同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **62 s**，
+同一套 28 个场景通过 geckodriver / WebDriver 跑 Firefox 158，总墙钟 **61 s**，
 全部通过。与 Chrome 的关键差异：
 
 | 指标 | Chrome 154 | Firefox 158 |

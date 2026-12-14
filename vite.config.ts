@@ -7,9 +7,31 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
+// @enaium/openh264-kmp declares `const location` inside loadBytes(). Our UMD
+// build defines import.meta.url as location.href, which then hits the TDZ of
+// that local binding. Rename it before bundling.
+const fixOpenH264Glue = {
+  name: 'fluxkit-fix-openh264-glue',
+  enforce: 'pre' as const,
+  transform(code: string, id: string) {
+    if (!id.includes('openh264_kmp_glue.js')) return null;
+    const fixed = code
+      .replace(/\bconst location\b/g, 'const wasmLocation')
+      .replace(/\breadFile\(location\)/g, 'readFile(wasmLocation)')
+      .replace(/\bfetch\(location\)/g, 'fetch(wasmLocation)')
+      .replace(/new URL\(['"]\.\/openh264_wasm\.wasm['"], import\.meta\.url\)/g, 'OPENH264_WASM_URL');
+    return `const OPENH264_WASM_URL = new URL('./openh264_wasm.wasm', import.meta.url);\n${fixed}`;
+  },
+};
+
 export default defineConfig(({ command }) => ({
+  plugins: [fixOpenH264Glue],
   root: command === 'build' ? rootDir : `${rootDir}demo`,
-  define: { __FLUXKIT_VERSION__: JSON.stringify(pkg.version), 'import.meta.url': 'location.href' },
+  define: {
+    __FLUXKIT_VERSION__: JSON.stringify(pkg.version),
+    'import.meta.url':
+      '(typeof globalThis.location !== "undefined" ? globalThis.location.href : "http://localhost/")',
+  },
   publicDir: command === 'build' ? false : `${rootDir}demo/public`,
   build: {
     outDir: `${rootDir}dist`,
