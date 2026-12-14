@@ -1,6 +1,6 @@
 {
   "name": "fluxkit-player",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "One player for every stream — H.264/H.265 hardware-accelerated playback plus WASM software fallback for HTTP-FLV, WS-FLV, MP4, HTTP-FMP4 and HLS on the web.",
   "repository": {
     "type": "git",
@@ -88,21 +88,5 @@
   },
   "engines": {
     "node": ">=18"
-  },
-  "peerDependencies": {
-    "@yume-chan/h264bsd": "^1.1.0",
-    "@yume-chan/libde265": "^1.0.0",
-    "@enaium/openh264-kmp": "^1.0.1-fixed.2.7.0"
-  },
-  "peerDependenciesMeta": {
-    "@yume-chan/libde265": {
-      "optional": true
-    },
-    "@yume-chan/h264bsd": {
-      "optional": true
-    },
-    "@enaium/openh264-kmp": {
-      "optional": true
-    }
   }
 }

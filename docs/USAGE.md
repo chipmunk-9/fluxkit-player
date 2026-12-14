@@ -11,13 +11,7 @@
 npm install fluxkit-player
 ```
 
-需要 **WASM 软解**（H.265 在无平台解码器的浏览器上）时再装：
-
-```bash
-npm install @yume-chan/libde265 @yume-chan/h264bsd @enaium/openh264-kmp
-```
-
-> 软解是可选依赖；不装也能正常播 H.264（MSE/WebCodecs）。
+> WASM 软解解码器已打进包内，按需动态加载，无需单独安装。
 
 ---
 
@@ -269,8 +263,7 @@ onBeforeUnmount(() => player?.destroy());
 </script>
 ```
 
-> 可选 WASM 解码器不要引用 CDN；把依赖的 `.mjs` / `.wasm` 作为本地静态资源部署，
-> 通过 import map 或 `softDecode.loaders` 指向它们。
+> WASM 解码器已包含在本地 `dist` 中，不需要 CDN 或额外静态资源。
 
 可直接打开的完整页面：[`examples/minimal.html`](../examples/minimal.html)。
 

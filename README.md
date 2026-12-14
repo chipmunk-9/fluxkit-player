@@ -18,7 +18,7 @@
 - 包名：**`fluxkit-player`** · 类 / 全局变量：`FluxKit` · 中文名：**流光 Kit**
 - ESM / UMD 双格式，完整 TypeScript 类型
 - Chrome 154 / Firefox 158 真实浏览器矩阵，各 28 个 E2E 场景
-- 软解是可选依赖：不装也不影响 H.264 的 MSE 播放
+- WASM 软解已内置，按需动态加载；无需单独安装解码器
 
 [![FluxKit 在线演示](docs/assets/demo.jpg)](https://chipmunk-9.github.io/fluxkit-player/)
 
@@ -113,9 +113,6 @@ G.711 是 IP 摄像机最常见的音频（8 kHz 单声道）。它在 MSE 里�
 
 ```bash
 npm install fluxkit-player
-
-# 需要软解时再装（可选）：
-npm install @yume-chan/libde265 @yume-chan/h264bsd @enaium/openh264-kmp
 ```
 
 ### ESM
@@ -153,10 +150,7 @@ await player.load('https://example.com/live/room1.flv');
 </script>
 ```
 
-> H.265 / WASM 软解依赖不会从 CDN 拉取。直接使用 UMD 时，请把
-> `@yume-chan/libde265`、`@yume-chan/h264bsd`、`@enaium/openh264-kmp`
-> 的 `.mjs` / `.wasm` 部署到自己的静态目录，并用 import map 或
-> `softDecode.loaders` 指向本地文件。
+> H.265 / WASM 解码器已经打进 `dist`，按需从本地包内加载，不需要额外安装或引用 CDN。
 
 ### 播放各种源
 
@@ -330,7 +324,7 @@ player.startRecording(); // WebM
 const video = await player.stopRecording(); // Blob | null
 ```
 
-软解加载器示例（推荐显式传入，打包器才能静态分析）：
+默认解码器已内置；只有要替换成自己的 WASM 构建时才需要 `loaders`：
 
 ```ts
 const player = new FluxKit('#stage', {

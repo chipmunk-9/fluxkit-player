@@ -20,15 +20,6 @@
     <div id="stage"></div>
 
     <!-- 从仓库根目录启动静态服务器后打开本页；所有依赖都在本地。 -->
-    <script type="importmap">
-      {
-        "imports": {
-          "@yume-chan/libde265": "../node_modules/@yume-chan/libde265/libde265.mjs",
-          "@yume-chan/h264bsd": "../node_modules/@yume-chan/h264bsd/h264bsd.mjs",
-          "@enaium/openh264-kmp": "../node_modules/@enaium/openh264-kmp/openh264_kmp_glue.js"
-        }
-      }
-    </script>
     <script src="../dist/fluxkit.umd.cjs"></script>
     <script>
       const { FluxKit } = window.FluxKit;

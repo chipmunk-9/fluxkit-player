@@ -14,9 +14,9 @@ export interface SoftLoaders {
   hevc?: SoftModuleLoader;
 }
 
-const defaultHevcLoader: SoftModuleLoader = () => import(/* @vite-ignore */ '@yume-chan/libde265');
-const defaultAvcLoader: SoftModuleLoader = () => import(/* @vite-ignore */ '@yume-chan/h264bsd');
-const defaultOpenH264Loader: SoftModuleLoader = () => import(/* @vite-ignore */ '@enaium/openh264-kmp');
+const defaultHevcLoader: SoftModuleLoader = () => import('@yume-chan/libde265');
+const defaultAvcLoader: SoftModuleLoader = () => import('@yume-chan/h264bsd');
+const defaultOpenH264Loader: SoftModuleLoader = () => import('@enaium/openh264-kmp');
 
 export async function createSoftwareDecoder(
   track: VideoTrack,

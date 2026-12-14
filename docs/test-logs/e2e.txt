@@ -3,10 +3,10 @@
 {
   "name": "hls-mse",
   "ok": true,
-  "elapsedMs": 2411,
+  "elapsedMs": 2014,
   "probe": null,
   "snapshot": {
-    "currentTime": 1191.94,
+    "currentTime": 934.26,
     "duration": 634567,
     "decoder": "mse",
     "reconnects": 0,
@@ -38,7 +38,7 @@
       "width": 1920,
       "height": 1080,
       "fps": 57,
-      "kbps": 42476,
+      "kbps": 199932,
       "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
@@ -47,7 +47,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 9.1
+      "bufferAhead": 29
     },
     "error": null
   },
@@ -61,10 +61,10 @@
 {
   "name": "flv-mse",
   "ok": true,
-  "elapsedMs": 1213,
+  "elapsedMs": 1215,
   "probe": null,
   "snapshot": {
-    "currentTime": 1008.5,
+    "currentTime": 1019.59,
     "duration": 90120,
     "decoder": "mse",
     "reconnects": 0,
@@ -96,7 +96,7 @@
       "width": 640,
       "height": 360,
       "fps": 25,
-      "kbps": 44080,
+      "kbps": 44084,
       "frames": 25,
       "dropped": 0,
       "audioFrames": 0,
@@ -105,7 +105,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 89.2
+      "bufferAhead": 89.21
     },
     "error": null
   },
@@ -119,10 +119,10 @@
 {
   "name": "mp4-mse",
   "ok": true,
-  "elapsedMs": 1612,
+  "elapsedMs": 2413,
   "probe": null,
   "snapshot": {
-    "currentTime": 964.62,
+    "currentTime": 918.15,
     "duration": 5071.732,
     "decoder": "mse",
     "reconnects": 0,
@@ -153,9 +153,9 @@
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 31,
-      "kbps": 9023,
-      "frames": 31,
+      "fps": 30,
+      "kbps": 9022,
+      "frames": 30,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -163,7 +163,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 4.16
+      "bufferAhead": 4.17
     },
     "error": null
   },
@@ -177,13 +177,13 @@
 {
   "name": "hevc-software",
   "ok": true,
-  "elapsedMs": 1242,
+  "elapsedMs": 1227,
   "probe": {
     "ok": true,
-    "shot": 477865
+    "shot": 476741
   },
   "snapshot": {
-    "currentTime": 1163.17,
+    "currentTime": 1136.77,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -210,8 +210,8 @@
       "videoCodec": "HEVC",
       "width": 1280,
       "height": 720,
-      "fps": 33,
-      "kbps": 8472,
+      "fps": 32.8,
+      "kbps": 8424,
       "frames": 33,
       "dropped": 0,
       "audioFrames": 0,
@@ -234,14 +234,14 @@
 {
   "name": "h264-high-software",
   "ok": true,
-  "elapsedMs": 1234,
+  "elapsedMs": 1246,
   "probe": {
     "ok": true,
-    "shot": 36103,
-    "avg": 240
+    "shot": 36264,
+    "avg": 242
   },
   "snapshot": {
-    "currentTime": 1156.17,
+    "currentTime": 1175.87,
     "duration": "inf",
     "decoder": "software",
     "reconnects": 0,
@@ -268,9 +268,9 @@
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 64,
+      "fps": 65,
       "kbps": 24144,
-      "frames": 64,
+      "frames": 65,
       "dropped": 5,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -292,10 +292,10 @@
 {
   "name": "h264-high-worker",
   "ok": true,
-  "elapsedMs": 1210,
+  "elapsedMs": 1208,
   "probe": null,
   "snapshot": {
-    "currentTime": 1137.27,
+    "currentTime": 1144.77,
     "duration": "inf",
     "decoder": "software",
     "reconnects": 0,
@@ -322,10 +322,10 @@
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 64,
-      "kbps": 24144,
-      "frames": 64,
-      "dropped": 15,
+      "fps": 63,
+      "kbps": 24142,
+      "frames": 63,
+      "dropped": 3,
       "audioFrames": 0,
       "audioPeak": 0,
       "audioState": "none",
@@ -346,14 +346,14 @@
 {
   "name": "hevc-software-worker",
   "ok": true,
-  "elapsedMs": 1233,
+  "elapsedMs": 1243,
   "probe": {
     "ok": true,
     "avg": 86,
-    "shot": 574468
+    "shot": 574047
   },
   "snapshot": {
-    "currentTime": 1124.37,
+    "currentTime": 1058.47,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -380,17 +380,17 @@
       "videoCodec": "HEVC",
       "width": 1280,
       "height": 720,
-      "fps": 33,
+      "fps": 32,
       "kbps": 8471,
-      "frames": 33,
-      "dropped": 1,
+      "frames": 32,
+      "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
       "audioState": "none",
       "audioVolume": 1,
       "audioPath": "none",
       "decodeWorker": true,
-      "bufferAhead": 8.61
+      "bufferAhead": 8.63
     },
     "error": null
   },
@@ -404,10 +404,10 @@
 {
   "name": "hevc-umd-worker",
   "ok": true,
-  "elapsedMs": 1210,
+  "elapsedMs": 1216,
   "probe": null,
   "snapshot": {
-    "currentTime": 1136.37,
+    "currentTime": 1091.57,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -435,7 +435,7 @@
       "width": 1280,
       "height": 720,
       "fps": 33,
-      "kbps": 8472,
+      "kbps": 8464,
       "frames": 33,
       "dropped": 0,
       "audioFrames": 0,
@@ -458,17 +458,17 @@
 {
   "name": "hevc-1080p-main",
   "ok": true,
-  "elapsedMs": 5266,
+  "elapsedMs": 5311,
   "probe": {
     "ok": true,
     "fps": 29.9,
     "frames": 152,
-    "dropped": 1,
-    "maxGap": 86,
+    "dropped": 2,
+    "maxGap": 84,
     "maxBacklog": 8.5
   },
   "snapshot": {
-    "currentTime": 1137.17,
+    "currentTime": 1184.07,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -495,8 +495,8 @@
       "videoCodec": "HEVC",
       "width": 1920,
       "height": 1080,
-      "fps": 31.8,
-      "kbps": 16713,
+      "fps": 31.6,
+      "kbps": 16593,
       "frames": 32,
       "dropped": 1,
       "audioFrames": 0,
@@ -505,7 +505,7 @@
       "audioVolume": 1,
       "audioPath": "none",
       "decodeWorker": false,
-      "bufferAhead": 8.54
+      "bufferAhead": 8.53
     },
     "error": null
   },
@@ -519,17 +519,17 @@
 {
   "name": "hevc-1080p-worker",
   "ok": true,
-  "elapsedMs": 5214,
+  "elapsedMs": 5220,
   "probe": {
     "ok": true,
-    "fps": 30,
-    "frames": 145,
-    "dropped": 12,
+    "fps": 28.2,
+    "frames": 138,
+    "dropped": 4,
     "maxGap": 50,
     "maxBacklog": 8.6
   },
   "snapshot": {
-    "currentTime": 1035.27,
+    "currentTime": 1041.17,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -566,7 +566,7 @@
       "audioVolume": 1,
       "audioPath": "none",
       "decodeWorker": true,
-      "bufferAhead": 8.61
+      "bufferAhead": 8.59
     },
     "error": null
   },
@@ -580,15 +580,132 @@
 {
   "name": "software-rate",
   "ok": true,
-  "elapsedMs": 3237,
+  "elapsedMs": 3235,
   "probe": {
     "ok": true,
     "ratio": 2,
-    "media": 4.03,
-    "elapsed": 2.01
+    "media": 4,
+    "elapsed": 2
   },
   "snapshot": {
-    "currentTime": 1162.37,
+    "currentTime": 1165.57,
+    "duration": 10000,
+    "decoder": "software",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "hevc"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 640,
+      "height": 360,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "mp4",
+      "decoder": "software",
+      "videoCodec": "HEVC",
+      "width": 1280,
+      "height": 720,
+      "fps": 33,
+      "kbps": 8471,
+      "frames": 33,
+      "dropped": 0,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 1,
+      "audioPath": "none",
+      "decodeWorker": false,
+      "bufferAhead": 8.58
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
+    "info: decoder: software (libde265)"
+  ]
+}
+
+=== canvas-seek (webcodecs) ===
+{
+  "name": "canvas-seek",
+  "ok": true,
+  "elapsedMs": 1626,
+  "probe": {
+    "ok": true,
+    "time": 6345,
+    "decoder": "webcodecs",
+    "frames": 0
+  },
+  "snapshot": {
+    "currentTime": 1006.67,
+    "duration": 12000,
+    "decoder": "webcodecs",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 0,
+      "height": 0,
+      "readyState": 0,
+      "display": "none"
+    },
+    "canvas": {
+      "width": 960,
+      "height": 540,
+      "display": "block"
+    },
+    "stats": {
+      "protocol": "hls",
+      "decoder": "webcodecs",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 56,
+      "kbps": 26076,
+      "frames": 56,
+      "dropped": 19,
+      "audioFrames": 69,
+      "audioPeak": 0.7114844918251038,
+      "audioState": "running",
+      "audioVolume": 1,
+      "audioPath": "webaudio",
+      "decodeWorker": false,
+      "bufferAhead": 0.13
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading hls http://127.0.0.1:8123/fixtures/master.m3u8",
+    "info: decoder: WebCodecs"
+  ]
+}
+
+=== hevc-auto (auto) ===
+{
+  "name": "hevc-auto",
+  "ok": true,
+  "elapsedMs": 1222,
+  "probe": null,
+  "snapshot": {
+    "currentTime": 1158.47,
     "duration": 10000,
     "decoder": "software",
     "reconnects": 0,
@@ -631,123 +748,6 @@
   },
   "logs": [
     "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
-    "info: decoder: software (libde265)"
-  ]
-}
-
-=== canvas-seek (webcodecs) ===
-{
-  "name": "canvas-seek",
-  "ok": true,
-  "elapsedMs": 1620,
-  "probe": {
-    "ok": true,
-    "time": 6335,
-    "decoder": "webcodecs",
-    "frames": 0
-  },
-  "snapshot": {
-    "currentTime": 1038.67,
-    "duration": 12000,
-    "decoder": "webcodecs",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "avc"
-      },
-      {
-        "kind": "audio",
-        "codec": "aac"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 960,
-      "height": 540,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "hls",
-      "decoder": "webcodecs",
-      "videoCodec": "H.264",
-      "width": 960,
-      "height": 540,
-      "fps": 59,
-      "kbps": 26076,
-      "frames": 59,
-      "dropped": 18,
-      "audioFrames": 69,
-      "audioPeak": 0.7114844918251038,
-      "audioState": "running",
-      "audioVolume": 1,
-      "audioPath": "webaudio",
-      "decodeWorker": false,
-      "bufferAhead": 0.17
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading hls http://127.0.0.1:8123/fixtures/master.m3u8",
-    "info: decoder: WebCodecs"
-  ]
-}
-
-=== hevc-auto (auto) ===
-{
-  "name": "hevc-auto",
-  "ok": true,
-  "elapsedMs": 1210,
-  "probe": null,
-  "snapshot": {
-    "currentTime": 1163.07,
-    "duration": 10000,
-    "decoder": "software",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "hevc"
-      }
-    ],
-    "video": {
-      "width": 0,
-      "height": 0,
-      "readyState": 0,
-      "display": "none"
-    },
-    "canvas": {
-      "width": 640,
-      "height": 360,
-      "display": "block"
-    },
-    "stats": {
-      "protocol": "mp4",
-      "decoder": "software",
-      "videoCodec": "HEVC",
-      "width": 1280,
-      "height": 720,
-      "fps": 33,
-      "kbps": 8471,
-      "frames": 33,
-      "dropped": 0,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 1,
-      "audioPath": "none",
-      "decodeWorker": false,
-      "bufferAhead": 8.58
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading mp4 http://127.0.0.1:8123/fixtures/bbb-hevc.mp4",
     "warn: WebCodecs unavailable: WebCodecs cannot decode hvc1.1.6.L93.90",
     "info: decoder: software (libde265)"
   ]
@@ -757,10 +757,10 @@
 {
   "name": "mp4-webcodecs",
   "ok": true,
-  "elapsedMs": 1619,
+  "elapsedMs": 1618,
   "probe": null,
   "snapshot": {
-    "currentTime": 974.67,
+    "currentTime": 985.33,
     "duration": 5055,
     "decoder": "webcodecs",
     "reconnects": 0,
@@ -792,7 +792,7 @@
       "width": 960,
       "height": 540,
       "fps": 29,
-      "kbps": 9023,
+      "kbps": 9024,
       "frames": 29,
       "dropped": 0,
       "audioFrames": 237,
@@ -801,7 +801,7 @@
       "audioVolume": 1,
       "audioPath": "webaudio",
       "decodeWorker": false,
-      "bufferAhead": 0.35
+      "bufferAhead": 0.34
     },
     "error": null
   },
@@ -815,99 +815,10 @@
 {
   "name": "hls-fmp4",
   "ok": true,
-  "elapsedMs": 1211,
+  "elapsedMs": 1216,
   "probe": null,
   "snapshot": {
-    "currentTime": 1127.42,
-    "duration": 12060.666,
-    "decoder": "mse",
-    "reconnects": 0,
-    "tracks": [
-      {
-        "kind": "video",
-        "codec": "avc"
-      },
-      {
-        "kind": "audio",
-        "codec": "aac"
-      }
-    ],
-    "video": {
-      "width": 960,
-      "height": 540,
-      "readyState": 4,
-      "display": "block"
-    },
-    "canvas": {
-      "width": 300,
-      "height": 150,
-      "display": "none"
-    },
-    "stats": {
-      "protocol": "hls",
-      "decoder": "mse",
-      "videoCodec": "H.264",
-      "width": 960,
-      "height": 540,
-      "fps": 60,
-      "kbps": 26076,
-      "frames": 60,
-      "dropped": 0,
-      "audioFrames": 0,
-      "audioPeak": 0,
-      "audioState": "none",
-      "audioVolume": 0,
-      "audioPath": "mse",
-      "decodeWorker": false,
-      "bufferAhead": 11.08
-    },
-    "error": null
-  },
-  "logs": [
-    "info: loading hls http://127.0.0.1:8123/fixtures/master.m3u8",
-    "info: decoder: MSE"
-  ]
-}
-
-=== hls-tracks (mse) ===
-{
-  "name": "hls-tracks",
-  "ok": true,
-  "elapsedMs": 2828,
-  "probe": {
-    "ok": true,
-    "audio": [
-      {
-        "id": "audio-0",
-        "label": "English",
-        "language": "en",
-        "default": true,
-        "active": false
-      },
-      {
-        "id": "audio-1",
-        "label": "Spanish",
-        "language": "es",
-        "default": false,
-        "active": true
-      }
-    ],
-    "subtitle": [
-      {
-        "id": "subtitle-0",
-        "label": "English",
-        "language": "en",
-        "default": true,
-        "active": true,
-        "uri": "http://127.0.0.1:8123/fixtures/subs.m3u8"
-      }
-    ],
-    "text": "Hello from FluxKit",
-    "time": 1811,
-    "audioOk": true
-  },
-  "snapshot": {
-    "currentTime": 1135.85,
+    "currentTime": 1101.54,
     "duration": 12060.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -939,7 +850,96 @@
       "width": 960,
       "height": 540,
       "fps": 61,
-      "kbps": 26076,
+      "kbps": 26074,
+      "frames": 61,
+      "dropped": 0,
+      "audioFrames": 0,
+      "audioPeak": 0,
+      "audioState": "none",
+      "audioVolume": 0,
+      "audioPath": "mse",
+      "decodeWorker": false,
+      "bufferAhead": 11.08
+    },
+    "error": null
+  },
+  "logs": [
+    "info: loading hls http://127.0.0.1:8123/fixtures/master.m3u8",
+    "info: decoder: MSE"
+  ]
+}
+
+=== hls-tracks (mse) ===
+{
+  "name": "hls-tracks",
+  "ok": true,
+  "elapsedMs": 2833,
+  "probe": {
+    "ok": true,
+    "audio": [
+      {
+        "id": "audio-0",
+        "label": "English",
+        "language": "en",
+        "default": true,
+        "active": false
+      },
+      {
+        "id": "audio-1",
+        "label": "Spanish",
+        "language": "es",
+        "default": false,
+        "active": true
+      }
+    ],
+    "subtitle": [
+      {
+        "id": "subtitle-0",
+        "label": "English",
+        "language": "en",
+        "default": true,
+        "active": true,
+        "uri": "http://127.0.0.1:8123/fixtures/subs.m3u8"
+      }
+    ],
+    "text": "Hello from FluxKit",
+    "time": 1802,
+    "audioOk": true
+  },
+  "snapshot": {
+    "currentTime": 1127.39,
+    "duration": 12060.666,
+    "decoder": "mse",
+    "reconnects": 0,
+    "tracks": [
+      {
+        "kind": "video",
+        "codec": "avc"
+      },
+      {
+        "kind": "audio",
+        "codec": "aac"
+      }
+    ],
+    "video": {
+      "width": 960,
+      "height": 540,
+      "readyState": 4,
+      "display": "block"
+    },
+    "canvas": {
+      "width": 300,
+      "height": 150,
+      "display": "none"
+    },
+    "stats": {
+      "protocol": "hls",
+      "decoder": "mse",
+      "videoCodec": "H.264",
+      "width": 960,
+      "height": 540,
+      "fps": 61,
+      "kbps": 26074,
       "frames": 61,
       "dropped": 0,
       "audioFrames": 0,
@@ -962,7 +962,7 @@
 {
   "name": "hls-abr",
   "ok": true,
-  "elapsedMs": 3119,
+  "elapsedMs": 3115,
   "probe": {
     "ok": true,
     "changes": [
@@ -970,10 +970,10 @@
       2000000
     ],
     "bandwidth": 2000000,
-    "time": 3046
+    "time": 3035
   },
   "snapshot": {
-    "currentTime": 1141.12,
+    "currentTime": 1130.38,
     "duration": 192000,
     "decoder": "mse",
     "reconnects": 0,
@@ -1000,9 +1000,9 @@
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 64,
-      "kbps": 84477,
-      "frames": 64,
+      "fps": 63,
+      "kbps": 84468,
+      "frames": 63,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1024,15 +1024,15 @@
 {
   "name": "hls-discontinuity",
   "ok": true,
-  "elapsedMs": 4220,
+  "elapsedMs": 4219,
   "probe": {
     "ok": true,
-    "time": 13139.69,
+    "time": 13119.32,
     "duration": 24016.67,
     "error": null
   },
   "snapshot": {
-    "currentTime": 1135.78,
+    "currentTime": 1127.01,
     "duration": 24016.666,
     "decoder": "mse",
     "reconnects": 0,
@@ -1083,17 +1083,17 @@
 {
   "name": "llhls-parts",
   "ok": true,
-  "elapsedMs": 1620,
+  "elapsedMs": 1616,
   "probe": {
     "ok": true,
-    "time": 1557,
+    "time": 1570,
     "parts": 4,
     "full": 0,
     "blocked": 3,
     "keys": 1
   },
   "snapshot": {
-    "currentTime": 1148.9,
+    "currentTime": 1163.85,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1144,16 +1144,16 @@
 {
   "name": "hls-aes128",
   "ok": true,
-  "elapsedMs": 2618,
+  "elapsedMs": 2623,
   "probe": {
     "ok": true,
-    "time": 6727,
+    "time": 6715,
     "duration": 12039,
     "keys": 1,
     "error": null
   },
   "snapshot": {
-    "currentTime": 1131.28,
+    "currentTime": 1117.77,
     "duration": 12039.282,
     "decoder": "mse",
     "reconnects": 0,
@@ -1181,7 +1181,7 @@
       "width": 960,
       "height": 540,
       "fps": 63,
-      "kbps": 36213,
+      "kbps": 36210,
       "frames": 63,
       "dropped": 0,
       "audioFrames": 0,
@@ -1204,16 +1204,16 @@
 {
   "name": "hls-aes256",
   "ok": true,
-  "elapsedMs": 2617,
+  "elapsedMs": 2621,
   "probe": {
     "ok": true,
-    "time": 6727,
+    "time": 6713,
     "duration": 12017,
     "gcm": 1,
     "error": null
   },
   "snapshot": {
-    "currentTime": 1129.72,
+    "currentTime": 1115.85,
     "duration": 12016.666000000001,
     "decoder": "mse",
     "reconnects": 0,
@@ -1241,7 +1241,7 @@
       "width": 960,
       "height": 540,
       "fps": 63,
-      "kbps": 24134,
+      "kbps": 24136,
       "frames": 63,
       "dropped": 0,
       "audioFrames": 0,
@@ -1250,7 +1250,7 @@
       "audioVolume": 0,
       "audioPath": "none",
       "decodeWorker": false,
-      "bufferAhead": 11.04
+      "bufferAhead": 11.03
     },
     "error": null
   },
@@ -1264,10 +1264,10 @@
 {
   "name": "ws-flv",
   "ok": true,
-  "elapsedMs": 1209,
+  "elapsedMs": 1214,
   "probe": null,
   "snapshot": {
-    "currentTime": 1059.69,
+    "currentTime": 1030.43,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1299,7 +1299,7 @@
       "width": 640,
       "height": 360,
       "fps": 25,
-      "kbps": 16248,
+      "kbps": 16246,
       "frames": 25,
       "dropped": 0,
       "audioFrames": 0,
@@ -1308,7 +1308,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 24.68
+      "bufferAhead": 24.7
     },
     "error": null
   },
@@ -1322,10 +1322,10 @@
 {
   "name": "http-fmp4",
   "ok": true,
-  "elapsedMs": 1212,
+  "elapsedMs": 1219,
   "probe": null,
   "snapshot": {
-    "currentTime": 1134.99,
+    "currentTime": 1128.04,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1353,7 +1353,7 @@
       "width": 960,
       "height": 540,
       "fps": 64,
-      "kbps": 24142,
+      "kbps": 24140,
       "frames": 64,
       "dropped": 0,
       "audioFrames": 0,
@@ -1376,10 +1376,10 @@
 {
   "name": "g711-tone",
   "ok": true,
-  "elapsedMs": 1214,
+  "elapsedMs": 1215,
   "probe": null,
   "snapshot": {
-    "currentTime": 1088.29,
+    "currentTime": 1081.18,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 0,
@@ -1434,16 +1434,16 @@
 {
   "name": "controls",
   "ok": true,
-  "elapsedMs": 2833,
+  "elapsedMs": 2840,
   "probe": {
     "ok": true,
     "hasBar": true,
-    "shot": 776636,
-    "rec": 248762,
+    "shot": 788959,
+    "rec": 253678,
     "rate": 1.5
   },
   "snapshot": {
-    "currentTime": 1162.38,
+    "currentTime": 976.39,
     "duration": 5071.732,
     "decoder": "mse",
     "reconnects": 0,
@@ -1474,9 +1474,9 @@
       "videoCodec": "H.264",
       "width": 960,
       "height": 540,
-      "fps": 30,
-      "kbps": 9023,
-      "frames": 30,
+      "fps": 28,
+      "kbps": 9024,
+      "frames": 28,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1484,7 +1484,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 4.17
+      "bufferAhead": 4.24
     },
     "error": null
   },
@@ -1498,10 +1498,10 @@
 {
   "name": "reconnect",
   "ok": true,
-  "elapsedMs": 2015,
+  "elapsedMs": 2013,
   "probe": null,
   "snapshot": {
-    "currentTime": 1825.32,
+    "currentTime": 1843.09,
     "duration": "inf",
     "decoder": "mse",
     "reconnects": 1,
@@ -1558,7 +1558,7 @@
 {
   "name": "error-json",
   "ok": true,
-  "elapsedMs": 412,
+  "elapsedMs": 405,
   "probe": null,
   "snapshot": {
     "currentTime": 0,
@@ -1610,10 +1610,10 @@
 {
   "name": "hls-auto",
   "ok": true,
-  "elapsedMs": 2476,
+  "elapsedMs": 2023,
   "probe": null,
   "snapshot": {
-    "currentTime": 1384.8,
+    "currentTime": 1063.71,
     "duration": 634567,
     "decoder": "mse",
     "reconnects": 0,
@@ -1644,9 +1644,9 @@
       "videoCodec": "H.264",
       "width": 1920,
       "height": 1080,
-      "fps": 58.5,
-      "kbps": 195115,
-      "frames": 60,
+      "fps": 57,
+      "kbps": 199912,
+      "frames": 57,
       "dropped": 0,
       "audioFrames": 0,
       "audioPeak": 0,
@@ -1654,7 +1654,7 @@
       "audioVolume": 0,
       "audioPath": "mse",
       "decodeWorker": false,
-      "bufferAhead": 19.09
+      "bufferAhead": 28.99
     },
     "error": null
   },

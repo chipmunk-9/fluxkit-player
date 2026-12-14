@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.14] — 2026-12-14
+
+### Changed
+
+- WASM H.265/H.264 decoders are now bundled into `dist`; the optional peer
+  dependencies were removed. `npm i fluxkit-player` is self-contained and no
+  longer requires a second install or CDN URLs.
+- The UMD build inlines the decoders as well, so a single local
+  `fluxkit.umd.cjs` works without import maps.
+
 ## [0.1.13] — 2026-12-14
 
 ### Changed

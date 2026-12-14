@@ -1,19 +1,27 @@
 
-> fluxkit-player@0.1.13 build
+> fluxkit-player@0.1.14 build
 > vite build && tsc -p tsconfig.build.json
 
 vite v8.3.8 building client environment for production...
-transforming...
-✓ 46 modules transformed.
-rendering chunks...
-computing gzip size...
-dist/fluxkit.js  227.14 kB │ gzip: 59.38 kB │ map: 615.48 kB
+
+ WARN  inlineDynamicImports option is deprecated, please use codeSplitting: false instead.
 
 transforming...
-✓ 46 modules transformed.
+[plugin rolldown:vite-resolve] Module "node:fs/promises" has been externalized for browser compatibility, imported by "/home/weichengmeng/project/fluxkit/node_modules/@enaium/openh264-kmp/openh264_kmp_glue.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 50 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/fluxkit.umd.cjs  184.24 kB │ gzip: 53.62 kB │ map: 612.22 kB
+dist/fluxkit.js  1,943.00 kB │ gzip: 680.61 kB │ map: 813.73 kB
 
-✓ built in 491ms
+
+ WARN  inlineDynamicImports option is ignored because codeSplitting: false is set.
+
+transforming...
+[plugin rolldown:vite-resolve] Module "node:fs/promises" has been externalized for browser compatibility, imported by "/home/weichengmeng/project/fluxkit/node_modules/@enaium/openh264-kmp/openh264_kmp_glue.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 50 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/fluxkit.umd.cjs  1,882.06 kB │ gzip: 672.26 kB │ map: 809.48 kB
+
+✓ built in 262ms
 exit:0

@@ -38,9 +38,6 @@ software decoder** — and only then falls back to a plain `<video>`.
 
 ```bash
 npm install fluxkit-player
-
-# optional WASM software decoding
-npm install @yume-chan/libde265 @yume-chan/h264bsd
 ```
 
 ## Quick start
@@ -79,10 +76,8 @@ the container automatically.
 </script>
 ```
 
-> H.265 / WASM dependencies are not fetched from a CDN. When using the UMD
-> build directly, deploy the `@yume-chan/libde265`, `@yume-chan/h264bsd` and
-> `@enaium/openh264-kmp` `.mjs` / `.wasm` files locally and point an import
-> map or `softDecode.loaders` at them.
+> H.265 / WASM decoders are bundled in `dist` and loaded on demand from the
+> package; no extra install or CDN reference is required.
 
 ## Decoder negotiation
 

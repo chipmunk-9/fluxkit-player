@@ -9,7 +9,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig(({ command }) => ({
   root: command === 'build' ? rootDir : `${rootDir}demo`,
-  define: { __FLUXKIT_VERSION__: JSON.stringify(pkg.version) },
+  define: { __FLUXKIT_VERSION__: JSON.stringify(pkg.version), 'import.meta.url': 'location.href' },
   publicDir: command === 'build' ? false : `${rootDir}demo/public`,
   build: {
     outDir: `${rootDir}dist`,
@@ -23,8 +23,7 @@ export default defineConfig(({ command }) => ({
       fileName: (format) => (format === 'umd' ? 'fluxkit.umd.cjs' : 'fluxkit.js'),
     },
     rollupOptions: {
-      external: ['@yume-chan/libde265', '@yume-chan/h264bsd', '@enaium/openh264-kmp'],
-      output: { exports: 'named' },
+      output: { exports: 'named', inlineDynamicImports: true },
     },
   },
   optimizeDeps: {
